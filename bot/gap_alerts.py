@@ -60,7 +60,7 @@ class GapAlerter:
                              "session": session_of(t[i]) if self.sessions else "Weekend", "close3": c[i]}
             p.update(self.swing_sl(h, l, t, i, side))
             if p["session"] != "Off":                      # سشن Off: هشدار نمی‌دهد
-                events.append(("gap", dict(p, window=closed.tail(PICTURE_BARS))))
+                events.append(("gap", dict(p, window=closed.tail(PICTURE_BARS), hist=closed.tail(300))))
         self.last_closed = t[-1]
         return events
 
@@ -84,6 +84,66 @@ class GapAlerter:
             if s >= 1 and lower(x[e], x[e + 1]) and lower(x[e], x[s - 1]):
                 return {"sl": _r(x[e] - pp if side > 0 else x[e] + pp), "sl_t": t[s]}
         return {"sl": None, "sl_t": None}
+
+    # ------------------------------------------------------------ رنج‌های «جعبه‌ی ATR» (bot/ranges.py)
+    def ranges_of(self, g, m5w):
+        """رنج ۱ دقیقه (۳۰۰ کندل آخر تا کندل ۳) و رنج ۵ دقیقه (کندل‌های M5 بسته‌شده) — یک بار حساب و در g نگه داشته می‌شود."""
+        from .ranges import nearest_range
+        if "rng1" not in g:
+            g["rng1"] = nearest_range(g.get("hist"))
+            g["rng5"] = nearest_range(m5w.rename(columns=str.title) if m5w is not None else None)
+        return g["rng1"], g["rng5"]
+
+    def range_caption(self, g):
+        """خط‌های متن رنج: کجای رنج است (نیمه‌ی بالا یا پایین)."""
+        out = ""
+        for name, r, unit in (("M1", g.get("rng1"), 1), ("M5", g.get("rng5"), 5)):
+            if not r:
+                continue
+            half = "in the UPPER half" if g["close3"] >= (r["top"] + r["bot"]) / 2 else "in the LOWER half"
+            if g["close3"] > r["top"]:
+                half = "ABOVE it"
+            elif g["close3"] < r["bot"]:
+                half = "BELOW it"
+            state = "" if r["live"] else " (ended)"
+            out += (f"\n📦 {name} range {self._fmt(r['bot'])}–{self._fmt(r['top'])} ({r['mins'] * unit} min){state}"
+                    f" · gap closed {half}")
+        return out
+
+    def _draw_ranges(self, ax, g, m5w, w, lo, hi):
+        import matplotlib.patches as patches
+        r1, r5 = self.ranges_of(g, m5w)
+        hist, n = g.get("hist"), len(w)
+        ylo, yhi = lo, hi
+        if r5 is not None and m5w is not None:            # رنج ۵ دقیقه: جعبه‌ی خاکستری کم‌رنگ روی زمان‌های همان رنج
+            t0, t1 = m5w.index[r5["s"]], m5w.index[r5["e"]] + pd.Timedelta(minutes=5)
+            x0 = max(w.index.searchsorted(t0), 0) - 0.5
+            x1 = min(w.index.searchsorted(t1), n) - 0.5
+            if x1 > -0.5:
+                ax.add_patch(patches.Rectangle((x0, r5["bot"]), x1 - x0, r5["top"] - r5["bot"], facecolor="#9CA3AF",
+                                               alpha=0.18, edgecolor="#6B7280", lw=1.2, zorder=2))
+                ax.text(max(x0, -0.5) + 0.3, r5["top"], f"M5 range {self._fmt(r5['bot'])}–{self._fmt(r5['top'])}",
+                        fontsize=8.5, color="#4B5563", va="bottom", zorder=9)
+                ylo, yhi = min(ylo, r5["bot"]), max(yhi, r5["top"])
+        if r1 is not None and hist is not None:            # رنج ۱ دقیقه: جعبه‌ی آبی، نقطه‌های برخورد، خط ۵۰٪
+            off = len(hist) - n
+            s, e = r1["s"] - off, r1["e"] - off
+            if e >= 0:
+                s = max(s, 0)
+                top, bot = r1["top"], r1["bot"]
+                ax.add_patch(patches.Rectangle((s - 0.5, bot), e - s + 1, top - bot, facecolor="#93C5FD", alpha=0.35,
+                                               edgecolor="#1D4ED8", lw=2, zorder=3))
+                ax.hlines((top + bot) / 2, s - 0.5, e + 0.5, color="#1D4ED8", lw=1, alpha=0.6, zorder=4)
+                ax.text(e + 0.7, (top + bot) / 2, "50%", fontsize=8, color="#1D4ED8", va="center", zorder=9)
+                hh, ll = hist["High"].values, hist["Low"].values
+                for idx, arr, col in ((r1["top_hits"], hh, "#DC2626"), (r1["bot_hits"], ll, "#16A34A")):
+                    for k in idx:
+                        if k - off >= 0:
+                            ax.plot(k - off, arr[k], "o", ms=6, color=col, zorder=8)
+                ax.text(s - 0.3, top, f" {r1['mins']} min · ${top - bot:.2f} · {self._fmt(bot)}–{self._fmt(top)}",
+                        va="bottom", fontsize=9.5, color="#1D4ED8", fontweight="bold", zorder=9)
+                ylo, yhi = min(ylo, bot), max(yhi, top)
+        g["_ylim"] = (ylo, yhi)
 
     # ------------------------------------------------------------ روند (داخلی؛ نام شاخص به کاربر گفته نمی‌شود)
     @staticmethod
@@ -129,8 +189,9 @@ class GapAlerter:
         return (f"🔔 {'🔴 SELL' if s < 0 else '🟢 BUY'} gap · {self.sym} M1 · Leg {g['leg']} · {g['session']}{m5}\n"
                 f"Candle 3 closed {when} Tehran · gap {self._fmt(g['gap_lo'])}–{self._fmt(g['gap_hi'])}{sl}{tr}{hint}")
 
-    def picture(self, g, m5=None):
-        """m5: کندل‌های M5 بسته‌شده (اختیاری) → جعبه‌های ساختار M5 زیر کندل‌های M1؛ نامش در g['m5_state']."""
+    def picture(self, g, m5=None, ranges=False):
+        """m5: کندل‌های M5 بسته‌شده (اختیاری) → جعبه‌های ساختار M5 زیر کندل‌های M1؛ نامش در g['m5_state'].
+        ranges: رنج‌های «جعبه‌ی ATR» (bot/ranges.py) هم کشیده شوند (کاربر، ۱ دسامبر؛ با دکمه‌ی 📦 خاموش می‌شود)."""
         from .gap_pictures import draw_m5, m5_at
         import matplotlib
         matplotlib.use("Agg")
@@ -154,6 +215,11 @@ class GapAlerter:
         m5w = m5_at(m5, w.index[-1] + pd.Timedelta(minutes=1)) if m5 is not None else None
         g["m5_state"] = draw_m5(ax, self.sym, m5w, w.index, lo, hi, span, pad, labels_left=True, fill=BOX)
         g["m5_range"] = range_bounds(m5w)                  # فقط برای متن: رنج از چه عددی تا چه عددی
+        if ranges:
+            try:
+                self._draw_ranges(ax, g, m5w, w, lo, hi)
+            except Exception as e:
+                print("range box error:", e)
         for i in range(n):
             up = c[i] >= o[i]
             ax.vlines(i, l[i], h[i], color=EDGE, lw=1, zorder=5)
@@ -191,7 +257,8 @@ class GapAlerter:
         ax.set_xticks(range(0, n, step))
         ax.set_xticklabels([d.strftime("%H:%M") for d in w.index.tz_convert(TEHRAN)[::step]], fontsize=9)
         ax.set_xlim(-1, n + (9 if g.get("sl") is not None else 2))
-        ax.set_ylim(lo - pad, hi + pad * 3)
+        rl, rh = g.get("_ylim", (lo, hi))
+        ax.set_ylim(min(lo, rl) - pad, max(hi, rh) + pad * 3)
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")

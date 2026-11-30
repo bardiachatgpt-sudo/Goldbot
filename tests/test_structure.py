@@ -136,7 +136,7 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🔔 Gold gap alerts"])                     # فقط هشدار گپ (کاربر، ۲۲ نوامبر)
+                         ["🔔 Gold gap alerts", "📦 Range boxes"])   # هشدار گپ + روشن/خاموش رنج‌ها
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
@@ -607,6 +607,34 @@ class TestGapAlerts(unittest.TestCase):
         self.assertIsNone(w.hint(ev(-1, 51)))
         g = dict(ev(-1, 47), gap_hi=4001, gap_lo=4000, leg=1, session="London", sl=4002, m5_hint="with")
         self.assertIn("likely TP", GapAlerter().gap_caption(g))
+
+    def test_range_boxes_in_the_alert_and_the_off_switch(self):
+        from bot.ranges import nearest_range
+        rng = np.random.default_rng(4)
+        n = 200
+        c = np.r_[np.linspace(4000, 4030, 120), 4030 + 0.8 * np.sin(np.linspace(0, 6 * np.pi, 80))] + rng.normal(0, .1, n)
+        o = np.r_[c[0], c[:-1]]
+        df = pd.DataFrame({"Open": o, "High": np.maximum(o, c) + .4, "Low": np.minimum(o, c) - .4, "Close": c},
+                          index=pd.date_range("2026-11-23 08:00", periods=n, freq="1min", tz="UTC"))
+        r = nearest_range(df)
+        self.assertIsNotNone(r)
+        self.assertTrue(r["live"])
+        self.assertGreater(r["s"], 110)                                 # فقط بخش رنج، نه بالا رفتن قبلش
+        self.assertLess(r["bot"], 4029.6); self.assertGreater(r["top"], 4030.4)
+        tg = make_bot()
+        tg.alert_chats, tg.range_off = {1, 2}, {2}
+        from bot.gap_alerts import GapAlerter
+        rows = self.FLAT + self.SELL
+        a = GapAlerter("XAUUSD")
+        df2 = self.frame(rows[:36])
+        tg.alert_tick(a, df2)
+        tg.alert_tick(a, self.frame(rows[:39]))
+        caps = {k.args[0]: k.kwargs["caption"] for k in tg.bot.send_photo.call_args_list}
+        self.assertEqual(set(caps), {1, 2})
+        self.assertNotIn("📦", caps[2])                                 # خاموش: مثل قبل
+        with mock.patch.object(telegram_bot, "RANGE_OFF_FILE", os.devnull):
+            tg.toggle_ranges(2)
+        self.assertNotIn(2, tg.range_off)
 
     def test_swing_stop_with_equal_lows(self):
         from bot.gap_alerts import GapAlerter

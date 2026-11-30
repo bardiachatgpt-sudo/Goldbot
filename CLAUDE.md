@@ -35,6 +35,15 @@ candle before and the candle after the group (bot `swing_sl` and EA `SwingSL` v1
 structure inside were tried and REVERTED the same day: "no, keep the old picture, only say in the caption from what
 price to what price the trading range is"). When the last M5 phase is a TRADING RANGE the caption reads
 "M5: TRADING RANGE (<lowest low>–<highest high>)" of the M5 candles of that phase (`gap_pictures.range_bounds`).
+**📦 Range boxes in the gap alerts (1 Dec, user: "put it in the bot, but so I can go back if it's not good"):**
+second button **📦 Range boxes** toggles them PER CHAT (default ON; `Telegram.range_off` = chats that turned them off,
+file `range_off.json` + env `RANGE_OFF_CHAT_IDS`, lost on redeploy → back to ON). `bot/ranges.py` = the ATR-box
+detector (`nearest_range`: the range ending at the last closed candle, else the last one that ended within 45 candles).
+M1 range from the event's `hist` (300 closed M1 candles), M5 range from the closed M5 candles. Picture (`picture(...,
+ranges=True)`, `_draw_ranges`): M1 range = blue box + red/green dots on top/bottom visits + 50% line + "N min · $h ·
+low–high"; M5 range = faint grey box with its prices; y-axis widened to show them. Caption lines (`range_caption`):
+"📦 M1 range low–high (N min)[ (ended)] · gap closed in the UPPER/LOWER half / ABOVE it / BELOW it", same for M5.
+Chats with ranges OFF get exactly the old picture and caption (two pictures are rendered when both kinds exist).
 5-min gap pictures unchanged (no SL).
 **"Likely TP" label (22 Nov, user, 2nd version: "for now I only want the TP ones"):** all 1-min gaps are still sent;
 after every new 5-min gap (not a chained one; a new 5-min gap replaces the old one), once the 5-MIN ENTRY HAS TRIGGERED

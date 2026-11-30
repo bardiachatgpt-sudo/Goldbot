@@ -19,6 +19,8 @@ MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
 MENU_ALERTS = "🔔 Gold gap alerts"
 MENU_RUNNER = "🔥 Runner alerts"
+MENU_RANGES = "📦 Range boxes"
+RANGE_OFF_FILE = "range_off.json"       # چت‌هایی که رنج‌ها را در هشدار خاموش کرده‌اند (پیش‌فرض روشن؛ با دیپلوی پاک می‌شود)
 RUNNER_FILE = "runner_subs.json"        # چت‌هایی که هشدار رانر را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
 ALERT_FILE = "alert_subs.json"          # چت‌هایی که هشدار گپ طلا را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
 ALERT_POLL = 15                         # ثانیه بین هر بار گرفتن کندل‌ها
@@ -35,6 +37,7 @@ class Telegram:
         self.losers = {}                # چت → آخرین بک‌تست M1: نماد، کندل‌ها، M5، باخت‌ها، بردها، رقم اعشار
         self.bot = telebot.TeleBot(token, parse_mode=None) if token else None
         self.alert_chats = self._load_alert_chats()
+        self.range_off = self._load_alert_chats(RANGE_OFF_FILE, "RANGE_OFF_CHAT_IDS")
         self.runner_chats = self._load_alert_chats(RUNNER_FILE, "RUNNER_CHAT_IDS")
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
@@ -45,6 +48,7 @@ class Telegram:
         """دکمه‌ی ثابت پایین چت."""
         kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
+        kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
         return kb
 
     # ------------------------------------------------------------ هشدار گپ طلا
@@ -72,6 +76,15 @@ class Telegram:
         self.bot.send_message(chat_id, "🔔 Gold M1 gap alerts are ON: a picture with the M5 structure each time a gap "
                                        "forms (candle 3 closed; not in the Off session). Tap again to turn off." if on else
                               "🔕 Gold gap alerts are OFF.")
+
+    def toggle_ranges(self, chat_id):
+        """کاربر، ۱ دسامبر: رنج‌ها در هشدار گپ، با امکان برگشت به حالت قبل با یک دکمه."""
+        on = chat_id in self.range_off                    # الان خاموش است → روشن کن
+        (self.range_off.discard if on else self.range_off.add)(chat_id)
+        self._save_alert_chats(RANGE_OFF_FILE, self.range_off)
+        self.bot.send_message(chat_id, "📦 Range boxes ON: gap pictures show the 1-min range (blue) and the 5-min range "
+                                       "(grey) with their prices. Tap again to go back to the old picture." if on else
+                              "📦 Range boxes OFF: gap pictures are back to the old style.")
 
     def toggle_runner(self, chat_id, on=None):
         on = (chat_id not in self.runner_chats) if on is None else on
@@ -146,14 +159,22 @@ class Telegram:
             except Exception as e:
                 print("alert M5 error:", e)
             # برچسب «با روند / خلاف روند» حذف شد (کاربر، ۲۲ نوامبر)
-            try:
-                png = alerter.picture(ev, m5)
-            except Exception as e:
-                print("alert picture error:", e)
-                png = alerter.picture(ev)
-            for chat in list(self.alert_chats):
+            chats = list(self.alert_chats)
+            pics = {}
+            for rng in sorted({c not in self.range_off for c in chats}):
                 try:
-                    self.bot.send_photo(chat, png, caption=alerter.gap_caption(ev))
+                    e2 = dict(ev)
+                    png = alerter.picture(e2, m5, ranges=rng)
+                except Exception as e:
+                    print("alert picture error:", e)
+                    e2 = dict(ev)
+                    png = alerter.picture(e2)
+                cap = alerter.gap_caption(e2) + (alerter.range_caption(e2) if rng else "")
+                pics[rng] = (png, cap)
+            for chat in chats:
+                png, cap = pics[chat not in self.range_off]
+                try:
+                    self.bot.send_photo(chat, png, caption=cap)
                 except Exception as e:
                     print("alert send error:", chat, e)
 
@@ -506,6 +527,9 @@ class Telegram:
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if (m.text or "").strip() == MENU_ALERTS:
                 self.toggle_alerts(m.chat.id)
+                return
+            if (m.text or "").strip() == MENU_RANGES:
+                self.toggle_ranges(m.chat.id)
                 return
             bot.send_message(m.chat.id, HELP, reply_markup=self.menu())
 
