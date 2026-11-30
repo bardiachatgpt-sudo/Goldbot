@@ -424,3 +424,13 @@ drops the gap (like the EA). Script `ny90.py`.
 + "stop for the day after 2 winners" (user 22 Nov; NY 90 min, one at a time; `ny90w.py`): after 2 wins that day
 769 trades 47.9% −33R (−49 spread), $1,000 at 1% → $590; after 2 wins IN A ROW 838 trades 48.7% −22R (−39), → $648.
 Without the rule −37R (−59), $526. Slightly less loss, still negative; sells ≈ +2…+6R, buys −28…−35R.
+
+## Kaufman Efficiency Ratio (ER) vs gap results (user, 30 Nov) — gold 2 Jan → 17 Nov, EA v1.70 rules
+(colour-free gaps, all legs, swing stop, 1:1, one at a time, all hours; 9,316 trades, 48.2%, −0.037R/trade).
+ER at candle-3 close = |net move| / sum of |bar-to-bar moves|: 5-min (20 bars, forming bar = candle-3 close),
+1-min 20 and 60 bars. Script scratchpad `erbt.py`.
+- ER 5-min buckets 0–0.1 … 0.5–0.7: win 47.7–49.7% everywhere, same in Jan–Jun and Jul–Nov → **ER does not separate
+  good from bad gaps.** Only the extreme: ER5 > 0.7 (very straight 5-min move) → 138 trades 39.9% (41.1% / 37.5%).
+- ER 1-min (20): > 0.5 → 1,217 trades ≈ 45.7% (both halves 45–47%); 0.3–0.4 best 49.9% but flips between halves.
+- With/against the 5-min ER direction: no difference (47.5–49.2%).
+→ ER is not a filter for this setup; the only stable hint = gaps right after a very straight run (climax) are worse.
