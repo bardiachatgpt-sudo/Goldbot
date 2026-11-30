@@ -267,6 +267,14 @@ var is set on Render it overrides the default — it must then be changed there 
   **v1.50 (22 Nov): candle-3 colour switch** (user): input `InpC3LikeC2` (default false = colour does not matter) +
   chart button "Candle 3: SAME colour as 2 / any colour" → when on, a gap counts only if candle 3 has the same colour
   as candle 2 (both bullish or both bearish); candle 1 never matters. Applies to the gaps used for legs too.
+  **v1.70 (30 Nov, user, for live demo trading this week):** (1) `InpHours = HOURS_CUSTOM` + `InpCustomHours`
+  "10:30-12:30; 16:30-19:00" in TEHRAN time (UTC+3:30; windows may cross midnight; `CustomHoursOk`). (2) CONFIRM
+  mode (`InpConfirm` + chart button "Entry: AUTO / CONFIRM each gap"; never in the tester): AS SOON AS a gap is seen
+  (candle 3 closed, user: "must be confirmed the moment the gap is seen") the chart shows "BUY/SELL gap hh:mm · gap
+  lo-hi · SL now … · take it?" with TAKE / SKIP buttons + Alert + push notification (`InpPush`, needs the MetaQuotes ID
+  in MT5 options); nothing trades until TAKE (`pApproved`), then the normal trigger/entry; SKIP drops the gap; a new gap
+  replaces the question; `InpConfirmSecs` > 0 = auto-skip after that many seconds (0 = wait); gaps outside the trading
+  hours are not asked. AUTO = as before.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).

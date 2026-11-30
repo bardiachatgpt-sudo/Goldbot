@@ -19,7 +19,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.60"
+#property version   "1.70"
 
 #include <Trade\Trade.mqh>
 
@@ -32,7 +32,8 @@ enum ENUM_SL { SL_CANDLE1 = 0,    // Beyond candle 1 (the setup)
 
 enum ENUM_HOURS { HOURS_ALL = 0,          // All hours
                   HOURS_SESSIONS = 1,     // Tokyo / London / New York (no Off)
-                  HOURS_FIRST90 = 2 };    // First 90 minutes of each session
+                  HOURS_FIRST90 = 2,      // First 90 minutes of each session
+                  HOURS_CUSTOM = 3 };     // My own hours (Tehran time, see "Custom hours")
 
 input double     InpRiskPct      = 1.0;              // Risk per trade (% of balance)
 input bool       InpEveryTrade   = true;             // Take EVERY trade (many open at once); false = one trade at a time
@@ -45,6 +46,10 @@ input bool       InpNoFilters    = false;            // ALL FILTERS OFF (structu
 input bool       InpUseStructure = false;            // M5 structure filter (TP inside the M5 box)
 input int        InpMaxLeg       = 0;                // Max leg (0 = all legs)
 input ENUM_HOURS InpHours        = HOURS_ALL;        // Trading hours
+input string     InpCustomHours  = "10:30-12:30; 16:30-19:00"; // Custom hours, TEHRAN time ("HH:MM-HH:MM; ...")
+input bool       InpConfirm      = false;            // CONFIRM mode (live): ask me to accept each gap before it can trade
+input int        InpConfirmSecs  = 0;                // Confirm: seconds to wait for my answer (0 = until the gap is replaced)
+input bool       InpPush         = true;             // Confirm: push notification to my phone (MetaQuotes ID)
 input int        InpServerMinusNY = 99;              // Server time minus New York time (hours; 99 = auto-detect)
 input double     InpPipette      = 0.0;              // Pipette (0 = auto: gold 0.01, else Point)
 input bool       InpDraw         = true;             // Draw gaps and trades on the chart
@@ -81,6 +86,9 @@ int      pSide;                  // -1 sell, +1 buy
 datetime pT1, pT3, pChain;
 double   pC1High, pC1Low, pC2High, pC2Low, pGapHi, pGapLo;
 int      pLeg;
+bool     pApproved = true;       // CONFIRM mode: has the user accepted this gap?
+datetime pAskedAt = 0;
+bool     gConfirm = false;       // CONFIRM mode on (input or button; never in the Strategy Tester)
 
 // open trade bookkeeping (for drawing the result)
 // open trades the EA follows (to draw their result when they close)
@@ -146,8 +154,89 @@ void DrawFilterButton()
    ChartRedraw();
 }
 
+#define QBTN "GBG_confirm_btn"
+#define ASKT "GBG_ask_txt"
+#define ASKY "GBG_ask_yes"
+#define ASKN "GBG_ask_no"
+void DrawConfirmButton()
+{
+   if(MQLInfoInteger(MQL_TESTER)) return;
+   if(ObjectFind(0, QBTN) < 0) ObjectCreate(0, QBTN, OBJ_BUTTON, 0, 0, 0);
+   ObjectSetInteger(0, QBTN, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, QBTN, OBJPROP_XDISTANCE, 640);
+   ObjectSetInteger(0, QBTN, OBJPROP_YDISTANCE, 30);
+   ObjectSetInteger(0, QBTN, OBJPROP_XSIZE, 230);
+   ObjectSetInteger(0, QBTN, OBJPROP_YSIZE, 24);
+   ObjectSetString(0, QBTN, OBJPROP_TEXT, gConfirm ? "Entry: CONFIRM each gap" : "Entry: AUTO");
+   ObjectSetInteger(0, QBTN, OBJPROP_BGCOLOR, gConfirm ? clrGold : clrLightGreen);
+   ObjectSetInteger(0, QBTN, OBJPROP_COLOR, clrBlack);
+   ObjectSetInteger(0, QBTN, OBJPROP_STATE, false);
+   ChartRedraw();
+}
+
+void MakeBtn(string name, int x, int w, string text, color bg)
+{
+   if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
+   ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, x);
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 90);
+   ObjectSetInteger(0, name, OBJPROP_XSIZE, w);
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, 30);
+   ObjectSetString(0, name, OBJPROP_TEXT, text);
+   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bg);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clrBlack);
+   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 11);
+   ObjectSetInteger(0, name, OBJPROP_STATE, false);
+}
+
+void HideAsk()
+{
+   if(ObjectFind(0, ASKT) < 0) return;
+   ObjectDelete(0, ASKT); ObjectDelete(0, ASKY); ObjectDelete(0, ASKN);
+   ChartRedraw();
+}
+
+// CONFIRM mode: as soon as the gap is seen (candle 3 closed) ask the user (user, 30 Nov). Nothing trades until "Take".
+void AskGap()
+{
+   double sl = SwingSL(pSide, pSide > 0 ? 1e12 : 0);           // the stop known now (same swing rule as the trade)
+   string msg = StringFormat("%s gap %s · gap %s-%s · SL now %s · take it?", pSide < 0 ? "SELL" : "BUY",
+                             TimeToString(pT3 + 60, TIME_MINUTES), DoubleToString(pGapLo, _Digits),
+                             DoubleToString(pGapHi, _Digits), sl > 0 ? DoubleToString(sl, _Digits) : "-");
+   if(ObjectFind(0, ASKT) < 0) ObjectCreate(0, ASKT, OBJ_LABEL, 0, 0, 0);
+   ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, ASKT, OBJPROP_XDISTANCE, 10);
+   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, 62);
+   ObjectSetString(0, ASKT, OBJPROP_TEXT, msg);
+   ObjectSetInteger(0, ASKT, OBJPROP_COLOR, pSide < 0 ? clrCrimson : clrSeaGreen);
+   ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, 12);
+   MakeBtn(ASKY, 10, 150, "TAKE", clrLimeGreen);
+   MakeBtn(ASKN, 170, 150, "SKIP", clrSalmon);
+   ChartRedraw();
+   pAskedAt = TimeCurrent();
+   Alert(_Symbol, " ", msg);
+   if(InpPush) SendNotification(_Symbol + " " + msg);
+}
+
 void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
 {
+   if(id == CHARTEVENT_OBJECT_CLICK && sparam == ASKY)
+   {
+      if(pend) { pApproved = true; Print("gap accepted: waiting for the entry trigger"); }
+      HideAsk();
+   }
+   if(id == CHARTEVENT_OBJECT_CLICK && sparam == ASKN)
+   {
+      if(pend) { pend = false; Print("gap skipped by me"); }
+      HideAsk();
+   }
+   if(id == CHARTEVENT_OBJECT_CLICK && sparam == QBTN)
+   {
+      gConfirm = !gConfirm;
+      if(!gConfirm) { pApproved = true; HideAsk(); }
+      PrintFormat("entry mode: %s", gConfirm ? "CONFIRM each gap" : "AUTO");
+      DrawConfirmButton();
+   }
    if(id == CHARTEVENT_OBJECT_CLICK && sparam == CBTN)
    {
       gC3LikeC2 = !gC3LikeC2;
@@ -173,6 +262,8 @@ int OnInit()
    gNoFilters = InpNoFilters;
    gEvery = InpEveryTrade;
    gC3LikeC2 = InpC3LikeC2;
+   gConfirm = InpConfirm && !MQLInfoInteger(MQL_TESTER);      // asking makes no sense in the Strategy Tester
+   DrawConfirmButton();
    DrawFilterButton();
    DrawC3Button();
    DrawModeButton();
@@ -193,6 +284,8 @@ void OnDeinit(const int reason)
 {
    ObjectDelete(0, FBTN);
    ObjectDelete(0, MBTN);
+   ObjectDelete(0, QBTN);
+   HideAsk();
    ObjectDelete(0, CBTN);
 }
 
@@ -368,9 +461,32 @@ int SessionMinutes(datetime local, int openH, int closeH)
    return (d.hour - openH) * 60 + d.min;
 }
 
+// custom hours in Tehran time (UTC+3:30, no DST): "10:30-12:30; 16:30-19:00"; a window may cross midnight
+bool CustomHoursOk(datetime server)
+{
+   MqlDateTime d; TimeToStruct(ToUTC(server) + 3 * 3600 + 30 * 60, d);
+   int now = d.hour * 60 + d.min;
+   string parts[];
+   int k = StringSplit(InpCustomHours, ';', parts);
+   for(int i = 0; i < k; i++)
+   {
+      string w = parts[i]; StringTrimLeft(w); StringTrimRight(w);
+      string ab[];
+      if(StringSplit(w, '-', ab) != 2) continue;
+      StringTrimLeft(ab[0]); StringTrimRight(ab[0]); StringTrimLeft(ab[1]); StringTrimRight(ab[1]);
+      string a1[], b1[];
+      if(StringSplit(ab[0], ':', a1) != 2 || StringSplit(ab[1], ':', b1) != 2) continue;
+      int a = (int)StringToInteger(a1[0]) * 60 + (int)StringToInteger(a1[1]);
+      int b = (int)StringToInteger(b1[0]) * 60 + (int)StringToInteger(b1[1]);
+      if(a <= b ? (now >= a && now < b) : (now >= a || now < b)) return true;
+   }
+   return false;
+}
+
 bool HoursOk(datetime server)
 {
    if(Hours() == HOURS_ALL) return true;
+   if(Hours() == HOURS_CUSTOM) return CustomHoursOk(server);
    datetime utc = ToUTC(server);
    int m[3];
    m[0] = SessionMinutes(utc + 9 * 3600, 9, 18);                               // Tokyo
@@ -920,6 +1036,12 @@ void OnNewBar()
    pLeg = LegNumber(o, h, l, c, n, side);
    DrawBox("GBG" + TimeToString(pT1, TIME_DATE | TIME_MINUTES), pT1, pT3 + 60, pGapHi, pGapLo,
            side < 0 ? InpColSellGap : InpColBuyGap);
+   pApproved = !gConfirm;
+   if(gConfirm)
+   {
+      if(HoursOk(t[i] + 60)) AskGap();                         // outside my hours: not asked, never traded
+      else HideAsk();
+   }
 }
 
 // Stop at the last M1 swing (user, 22 Nov): going back from now, the nearest CLOSED candle whose low is lower than the
@@ -963,7 +1085,14 @@ void OnTick()
    CheckClosedTrade();
    datetime bar = iTime(_Symbol, PERIOD_M1, 0);
    if(bar != lastBar) { lastBar = bar; OnNewBar(); }
-   if(!pend || (!gEvery && HasPosition()) || bar <= pT3) return;
+   if(!pend) { HideAsk(); return; }
+   if(!pApproved)                                               // CONFIRM mode: waiting for my answer
+   {
+      if(InpConfirmSecs > 0 && pAskedAt > 0 && TimeCurrent() - pAskedAt > InpConfirmSecs)
+      { pend = false; HideAsk(); Print("no answer in time: gap skipped"); }
+      return;
+   }
+   if((!gEvery && HasPosition()) || bar <= pT3) return;
 
    double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID), ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
    double prevH = iHigh(_Symbol, PERIOD_M1, 1), prevL = iLow(_Symbol, PERIOD_M1, 1);
