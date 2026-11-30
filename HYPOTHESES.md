@@ -444,3 +444,7 @@ median height $12.50. First close outside within 2 h, then within the next hour:
 detector finds only small boxes (≤ 3 ATR): wider, older ranges the eye sees are cut. Not used anywhere yet.
 Same ATR-box detector on M1 directly (`rangebox_m1.py`): 11,258 ranges, 14% of the time, median 16 min, median height
 $5.35; failed breakouts (back inside within 12 min) 70% (7,930) vs held 30% (3,123).
+M1 detector v2 (`range_m1_nice.py`, user 30 Nov "show the 1-min ranges more nicely"): min 15 candles, height ≥ 1 ATR,
+neighbouring overlapping ranges merged → 5,036 ranges, median 19 min, $5.81; failed breakouts 67% (3,310) vs held 33%.
+Pictures: 40-candle zoom, red/green dots = visits to the top/bottom zone, 50% line, "N min · $height · low–high",
+arrow on the breakout candle (held / failed → back inside), the M5 range of that time as a faint grey box.
