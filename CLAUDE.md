@@ -223,6 +223,14 @@ var is set on Render it overrides the default — it must then be changed there 
   bid/ask for gold; define the "turn"; Render must stay on). A "floating" entry offset (ATR / wick / step-down) was
   discussed but parked.
 
+## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
+Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
+back while highest high − lowest low ≤ 3 × ATR14; ≥ 15 candles; height ≥ 1 ATR; price visited the top 20% and the
+bottom 20% of the box at least twice each; ER of the closes inside ≤ 0.30; neighbouring overlapping boxes merged.
+Picture the user praised (16 Jun 09:08–09:27 M1): blue box + "N min · $h · low–high", red/green dots on the top/bottom
+visits, 50% line, arrow on the breakout candle (held / failed → back inside), M5 range as a faint grey box.
+Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of breakouts come back inside.
+
 ## Structure rules (v3, `bot/structure3.py`, from the user's own drawn charts)
 - Closes only (line chart); a swing = a pullback ≥ 10% of the chart height.
 - Every bar is a spike (fast straight leg), a channel (HH+HL or LH+LL) or a trading range (everything else; may be a
