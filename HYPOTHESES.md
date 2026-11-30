@@ -442,3 +442,5 @@ ER of the closes inside ≤ 0.30. Result: 2,342 ranges, price in a range 15% of 
 median height $12.50. First close outside within 2 h, then within the next hour: **back inside (failed breakout)
 71%** (1,621) vs held 29% (653); up and down alike. 6 random pictures looked right (tight 1–2 h ranges) but the
 detector finds only small boxes (≤ 3 ATR): wider, older ranges the eye sees are cut. Not used anywhere yet.
+Same ATR-box detector on M1 directly (`rangebox_m1.py`): 11,258 ranges, 14% of the time, median 16 min, median height
+$5.35; failed breakouts (back inside within 12 min) 70% (7,930) vs held 30% (3,123).
