@@ -434,3 +434,11 @@ ER at candle-3 close = |net move| / sum of |bar-to-bar moves|: 5-min (20 bars, f
 - ER 1-min (20): > 0.5 → 1,217 trades ≈ 45.7% (both halves 45–47%); 0.3–0.4 best 49.9% but flips between halves.
 - With/against the 5-min ER direction: no difference (47.5–49.2%).
 → ER is not a filter for this setup; the only stable hint = gaps right after a very straight run (climax) are worse.
+
+## Range detector test — "ATR box" (user, 30 Nov; setup ignored) — gold M5 from the broker M1, 2 Jan → 17 Nov
+Rule (past candles only, scratchpad `rangebox.py`): from each M5 candle walk back while (highest high − lowest low)
+≤ 3 × ATR14; ≥ 12 candles (1 h); price visited the top 20% AND the bottom 20% of the box at least twice each;
+ER of the closes inside ≤ 0.30. Result: 2,342 ranges, price in a range 15% of the time, median length 80 min,
+median height $12.50. First close outside within 2 h, then within the next hour: **back inside (failed breakout)
+71%** (1,621) vs held 29% (653); up and down alike. 6 random pictures looked right (tight 1–2 h ranges) but the
+detector finds only small boxes (≤ 3 ATR): wider, older ranges the eye sees are cut. Not used anywhere yet.
