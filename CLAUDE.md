@@ -263,6 +263,14 @@ scratchpad `ctxbt.py`):** 1,467 gaps, 49.5%, −15R. By M5 context: no clear str
 +8R; range edge toward the middle (fading the edge) 80 / 45% / −8R; range edge toward outside 260 / 52% / +10R; just
 broke a range, gap WITH the breakout 37 / 62% / +9R (Jan +2, Feb +7); M5 channel WITH 61 / 39% / −13R, AGAINST
 47 / +3R; after an M5 spike WITH 59 / −3R. All within noise (±16R ≈ 1 sd for 260 trades) → no rule from it yet.
+**Day review "hindsight vs live" (user's method, 2 Dec: pick a random day, look at every signal with the future
+known, then at what was visible at that moment, compare, find signs of the next move):** `research/dayreview.py
+<date>` (rows: every gap + edge alert, live M5 view past-only, hindsight M5 phase, next 30 min) + `daypics.py <date>`
+(4-h hindsight pictures, numbered signals). Day 1 = Wed 18 Feb 2026 (random): 49 gaps, 30 W / 18 L, 4 edge alerts.
+Hindsight: M5 channel WITH 13 W / 4 L, AGAINST 1 W / 6 L, range 5 W / 1 L. Live: most channel gaps were "nothing
+clear" — the M5 channel needs ≥ 15 M5 bars (75 min) so it is seen too late. Losers: sells against the 15:10 rally
+(23, 24, 28), buys at the top after a climax spike (27, 34), chop in an undetected tight M5 range 13:00–15:00 (20, 22).
+Idea to test: an EARLY channel sign (breakout of the M5 range + M1 spike + higher lows) to label gaps with/against.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
