@@ -437,7 +437,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   only really broken by the candle's BODY beyond it (user confirmed: "no, it must be broken with the body"). User 3 Dec
   confirmed: the LAST PULLBACK-END point (orange) may be taken by a WICK = the moment we know we are in the CORRECTION
   (this replaces the earlier "last point broken by a body"); only the VALID high/low (extreme of the main phase) needs a
-  BODY break before the structure counts as changed (wick → level moved). Pullback starts: wick counts too.
+  BODY break before the STRUCTURE IS BROKEN (wick → level moved). User's word: the structure "breaks"
+  (ساختار می‌شکند), never "changes". Pullback starts: wick counts too.
   PURPOSE (user 3 Dec): all this is to tell the MAIN phase from the CORRECTION. The main phase is known only once the
   correction is known; the correction is known when an orange point is taken (wick enough) → the highest high = valid
   high, the move against it = correction.
