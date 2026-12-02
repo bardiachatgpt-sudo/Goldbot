@@ -462,6 +462,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   → correction end; from the correction end the new MAIN leg starts (normal colour). `research/msnest2.py <seed>`: after
   the outer valid extreme, the opposite structure runs as sequential cycles main → valid → correction (pale) → body
   break of the valid (wick moves the level) → main from the correction end …; "main"/"valid" labels, trend reversed.
+- **Swing high / swing low = FRACTAL (user 3 Dec, "just listen" mode — nothing drawn yet):** 3 candles; the middle
+  candle's high higher than both neighbours' highs = swing high; middle low lower than both = swing low.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
