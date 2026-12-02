@@ -447,8 +447,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   (when an inner purple point is taken). Sent 10 Feb 2026 picture (seed 5, #2).
   END OF THE CORRECTION (user 3 Dec): the valid high is later broken (body) by a move that starts from a low → that
   low = end of the correction; from that low, the move that breaks the previous valid high is the MAIN leg again (main
-  phase counted from the correction's lowest low, known at the body break). Still not taught: a body beyond the MS
-  start (uptrend: below the MS low) during the correction.
+  phase counted from the correction's lowest low, known at the body break). TREND FLIP (user 3 Dec): a body beyond the MS
+  start (uptrend: below the MS low) during the correction = the trend has reversed (now a downtrend).
   Open (asked 3 Dec, not answered): a big mother bar can hold many candles as inside bars (20 Apr 18:15 M15 held 12
   candles) so their own pullbacks are not marked — when to stop comparing with the mother?
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
