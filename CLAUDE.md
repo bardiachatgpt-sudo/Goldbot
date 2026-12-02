@@ -380,7 +380,7 @@ FVG, entry zone / SL / 1R + liq target, label "with / against the M15 trend") fo
 not answered. Open questions: Telegram channel instead of bot chat? BTC weekends for the new alerts?
 
 
-## User's candle-by-candle structure (3 Dec, being TAUGHT by the user — keep exactly; `research/pullback2.py`,
+## User's candle-by-candle structure (3 Dec, being TAUGHT by the user — **user: "I'm not talking about setups and stops yet" → only learn and draw the structure, NO trade tests until the user asks**; keep exactly; `research/pullback2.py`,
 `pullback_down.py` draw it on gold M15, 9 h windows)
 - Uptrend = every candle's high AND low above the previous candle's; downtrend = mirror. Two phases: MAIN and
   CORRECTIVE (pullback). A pullback on M15 = a range on the lower timeframe.
