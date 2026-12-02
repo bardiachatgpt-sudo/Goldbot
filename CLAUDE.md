@@ -370,6 +370,10 @@ last two swing highs and lows rising):** M15 WITH helps for SW 15 / 20 / 30 in b
 64% / +23R (t 2.5, 9/11 months)**, 2R 89 / +23R; SW 30 → 1R 57 / 67% / +18R; SW 15 → liq 124 / +24R (9/11), 1R 55%.
 SW 10 lh (2.5/day overall, +28R) + M15 WITH ≈ 0. Adding "M5 against" (pullback visible on M5) halves the count for a
 small gain. M5 trend WITH is rare (0.1–0.4/day). H1 WITH/AGAINST mixed. Count only ~0.4–0.5 a day (SW 20 / 15).
+**End of 2 Dec (user: "enough for today"):** NOT deployed yet (branch only, tests pass): M5 range edge alerts, M5
+structure-change alerts, structure picture. Open proposal: an alert for the M1 sweep-reversal setup (SW 15/20, lh,
+FVG, entry zone / SL / 1R + liq target, label "with / against the M15 trend") for demo forward-testing; user has
+not answered. Open questions: Telegram channel instead of bot chat? BTC weekends for the new alerts?
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
