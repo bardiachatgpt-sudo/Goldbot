@@ -468,6 +468,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   them, sellers above with stops over them; the market maker runs the stops above, then brings price down to run the
   stops below (one candle with long wicks both sides) = liquidity. It need not be ONE candle: it can take several
   candles to run the stops on both sides.
+- **FVG (user 3 Dec, listen mode):** FVG = our own gap (`find_gap`, colours do not matter). Market-maker view: price
+  must pass through every price TWICE; a gap = price passed once = INEFFICIENT; when price comes back into it (even
+  only with a wick) the gap is filled = EFFICIENT.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
