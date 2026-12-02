@@ -343,6 +343,14 @@ lh 326 / 42% / **+74R** (avg +0.23R, 8/11 months +, Jan–May +17 / Jun–Nov +5
 (SW 20): EURUSD (Jan–Jun) lh 164 / 30% / −24R after spread (no lh −35R), every variant negative even before spread;
 USDJPY (Jan–Jun) lh 151 / 35% / −10R (no lh −6R).** → The gold result does NOT carry over to FX; ~25 variants were
 tried on gold → likely partly overfit or gold-specific. Not a rule yet.
+**More ICT on GOLD only (user: "just gold"), on the SW 20 lh setup:** killzones / Silver Bullet by NY entry hour
+(edge, liq, after spread): London KZ 02–05 57 / +1R, NY KZ 07–10 81 / +9R, the three SB hours 71 / +7R, OUTSIDE the
+killzones 188 / +64R → no help. Premium/discount (`pd` = entry position in the leg sweep-low → highest high since the
+sweep): with the liq target, discount (≤ 0.5) edge 108 / 31% / +47R (avg +0.43) and mid 131 / +64R (avg +0.49, 8/11
+months +, t ≈ 2.0) vs premium edge 218 / +28R (avg +0.13); with a fixed 2R target discount is no better (+3R vs
++38R) → the gain comes from the larger reward to the liquidity target, not a higher win rate (31% vs 47%). Asian
+range + Judas swing (`asia`: level = Asian low 19:00–24:00 NY, sweep 00:00–12:00 NY, reclaim within 30 min, target =
+Asian high): 467 trades, 13% win, −132R (liq), 1R ≈ 0, 2R −67R → no edge.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")

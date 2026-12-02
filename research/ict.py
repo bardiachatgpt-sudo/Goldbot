@@ -22,6 +22,13 @@ RECLAIM, MSS_WIN, FILL_WIN, LOOK, CAP = 3, 30, 30, 240, 1440
 sess = np.array([session_of(x) for x in T])
 okses = np.array([("London" in s) or ("NY" in s) for s in sess])
 
+ASIA = "asia" in sys.argv
+_ny = T.tz_convert("America/New_York")
+nyh = np.asarray(_ny.hour); nyd = np.asarray(_ny.normalize().tz_localize(None).values.astype("datetime64[D]"))
+# روز معاملاتی = تاریخ نیویورک؛ رنج آسیا = ۱۹:۰۰ تا ۲۴:۰۰ نیویورکِ شب قبل
+tday = np.where(nyh >= 19, nyd + np.timedelta64(1, "D"), nyd)
+asia_bar = nyh >= 19
+
 def run(side):
     """side=+1 خرید (شکار کف)، -1 فروش (شکار سقف)."""
     # به شکل قرینه: برای فروش قیمت‌ها را منفی کن
@@ -32,6 +39,13 @@ def run(side):
     highs = []                  # confirmed 2-bar fractal swing highs (index)
     big_highs = []              # significant swing highs (targets)
     st = None                   # active setup
+    if ASIA:
+        a_lo, a_hi = {}, {}
+        for i in np.where(asia_bar)[0]:
+            d = tday[i]
+            if d not in a_lo or l[i] < l[a_lo[d]]: a_lo[d] = i
+            if d not in a_hi or h[i] > h[a_hi[d]]: a_hi[d] = i
+        swept_day = set()
     for i in range(30, n):
         # confirm swings (past only): bar j=i-SW is a significant low if min of [j-SW, j+SW]
         j = i - SW
@@ -41,12 +55,16 @@ def run(side):
         if h[k] > h[k - 1] and h[k] > h[k - 2] and h[k] >= h[k + 1] and h[k] >= h[k + 2]: highs.append(k)
         levels = [(a, p) for a, p in levels if i - a <= LOOK and l[a + 1:i].min(initial=np.inf) >= p] if levels else levels
         big_highs = [(a, p) for a, p in big_highs if i - a <= LOOK * 2 and h[a + 1:i + 1].max(initial=-np.inf) <= p]
+        if ASIA:            # فقط کف آسیا، از ۰۰:۰۰ تا ۱۲:۰۰ نیویورک، یک بار در روز
+            d = tday[i]
+            levels = [(a_lo[d], l[a_lo[d]])] if (d in a_lo and 0 <= nyh[i] < 12 and d not in swept_day) else []
         if st is None:
             # sweep: this bar trades below a clear low and closes back above it (or within RECLAIM bars)
             swept = [(a, p) for a, p in levels if l[i] < p - PP + 1e-9 and a < i - 1]
             if swept:
                 lvl = max(p for a, p in swept)
                 st = dict(stage="reclaim", sweep_i=i, lvl=lvl, low=l[i], deadline=i + RECLAIM)
+                if ASIA: st["asia_hi"] = h[a_hi[tday[i]]]; st["deadline"] = i + 30   # Judas: برگشت تا ۳۰ دقیقه
                 levels = [(a, p) for a, p in levels if p < l[i]]
             else:
                 continue
@@ -72,6 +90,7 @@ def run(side):
                 if not gaps: st = None; continue
                 g3, (ztop, zbot) = gaps[-1]
                 tg = [p for a, p in big_highs if p > c[i]]
+                if ASIA and st["asia_hi"] > c[i]: tg = [st["asia_hi"]]
                 st.update(stage="fill", mss_i=i, ztop=ztop, zmid=(ztop + zbot) / 2, deadline=i + FILL_WIN,
                           sl=st["low"] - PP, liq=min(tg) if tg else None)
             elif i >= st["deadline"]: st = None
@@ -87,6 +106,7 @@ def run(side):
                 st["done_" + name] = True
                 if not okses[i]: continue
                 risk = ent - st["sl"]
+                leg_hi = h[st["sweep_i"]:i + 1].max(); pd_pos = (ent - st["low"]) / max(leg_hi - st["low"], 1e-9)
                 if risk <= 0: continue
                 res = {}
                 for tname, tp in (("2R", ent + 2 * risk), ("1R", ent + risk), ("liq", st["liq"])):
@@ -100,14 +120,14 @@ def run(side):
                         if r is None:
                             kk = min(i + CAP, n) - 1; r = (c[kk] - ent) / risk
                     res[tname] = r
-                out.append(dict(T=T[i], side=side, entry=name, idm=bool(st.get("idm")), risk=risk, cost=SP[i] / risk, sess=sess[i], **res))
+                out.append(dict(T=T[i], side=side, entry=name, idm=bool(st.get("idm")), pd=pd_pos, risk=risk, cost=SP[i] / risk, sess=sess[i], **res))
             if (st.get("done_edge") and st.get("done_mid")) or l[i] < st["sl"] or i >= st["deadline"] or \
                     (st["liq"] is not None and h[i] >= st["liq"]):
                 st = None
     return out
 
 rows = run(1) + run(-1)
-g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SYM}_{SW}{'_idm' if 'idm' in sys.argv else ''}{'_lh' if LH else ''}{'_body' if BODY else ''}.pkl", "wb"))
+g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SYM}_{SW}{'_idm' if 'idm' in sys.argv else ''}{'_lh' if LH else ''}{'_body' if BODY else ''}{'_asia' if ASIA else ''}.pkl", "wb"))
 g["mo"] = g["T"].dt.month
 print(f"{SYM} SW={SW} LH={LH} BODY={BODY}: setups filled", len(g), "| median stop", round(g.risk.median(), 5), "median spread/stop", round(g.cost.median(), 3))
 for ent in ("edge", "mid"):
