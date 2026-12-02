@@ -359,6 +359,10 @@ targets 1R / 2R / liq (highest high since the HL); no Off session. H1+M5: 11.4/d
 +0.02R; 2R +62R on 2,599 = +0.024R); "first" = only the first FVG after each HL: 1.7/day, 2R +25R (avg +0.065, 7/11),
 others negative. M15+M1: 70/day ≈ 0; first: 7.4/day, all negative after spread. Stops are wide (H1 median $22–38,
 M15 $11–17). → No edge in trend continuation; the sweep-reversal setup (SW 20 lh, ~1.4/day) stays the best.
+**Sweep-reversal setup on M5 candles (`TF=5 python ict.py <SW> [lh]`, LOOK 96 bars, cap 1 day):** SW 10 lh 98 / −8R,
+SW 20 lh 56 / −4R, SW 10 / SW 20 without lh ≈ 0 (0.2–0.4 setups a day, median stop $11–16, t < 0) → no edge on M5;
+the gold M1 SW 20 lh result stays alone (and with FX negative, partly-overfit is likely). 2–3 good setups a day not
+reached: SW 10 on M1 gives ~2.3/day but ≈ 0R.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")

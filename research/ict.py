@@ -14,11 +14,15 @@ df = pd.read_csv(G, sep="\t"); df.columns = [x.strip("<>") for x in df.columns]
 t = pd.to_datetime(df.DATE + " " + df.TIME)
 ny = (t - pd.Timedelta(hours=7)).dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="shift_forward")
 df.index = pd.DatetimeIndex(ny).tz_convert("UTC"); df = df[df.index.notna()]; df = df[~df.index.duplicated()]
+TF = int(os.environ.get("TF", "1"))
+if TF > 1:
+    df = df.resample(f"{TF}min", label="left", closed="left").agg(
+        {"OPEN": "first", "HIGH": "max", "LOW": "min", "CLOSE": "last", "SPREAD": "last"}).dropna()
 O, H, L, C, SP = (df[k].values.astype(float) for k in ("OPEN", "HIGH", "LOW", "CLOSE", "SPREAD")); SP *= POINT
 T = df.index; n = len(C); PP = POINT
 SW = int(sys.argv[1]) if len(sys.argv) > 1 else 10          # «کف واضح»: کمترین کف در ±SW کندل
 LH, BODY = "lh" in sys.argv, "body" in sys.argv
-RECLAIM, MSS_WIN, FILL_WIN, LOOK, CAP = 3, 30, 30, 240, 1440
+RECLAIM, MSS_WIN, FILL_WIN, LOOK, CAP = 3, 30, 30, (240 if TF == 1 else 96), 1440 // TF
 sess = np.array([session_of(x) for x in T])
 okses = np.array([("London" in s) or ("NY" in s) for s in sess])
 
@@ -127,9 +131,9 @@ def run(side):
     return out
 
 rows = run(1) + run(-1)
-g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SYM}_{SW}{'_idm' if 'idm' in sys.argv else ''}{'_lh' if LH else ''}{'_body' if BODY else ''}{'_asia' if ASIA else ''}.pkl", "wb"))
+g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SYM}{'' if TF == 1 else f'_M{TF}'}_{SW}{'_idm' if 'idm' in sys.argv else ''}{'_lh' if LH else ''}{'_body' if BODY else ''}{'_asia' if ASIA else ''}.pkl", "wb"))
 g["mo"] = g["T"].dt.month
-print(f"{SYM} SW={SW} LH={LH} BODY={BODY}: setups filled", len(g), "| median stop", round(g.risk.median(), 5), "median spread/stop", round(g.cost.median(), 3))
+print(f"{SYM} M{TF} SW={SW} LH={LH} BODY={BODY}: setups filled", len(g), "| median stop", round(g.risk.median(), 5), "median spread/stop", round(g.cost.median(), 3))
 for ent in ("edge", "mid"):
     for tg in ("1R", "2R", "liq"):
         s = g[(g.entry == ent) & g[tg].notna()]
