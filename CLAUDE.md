@@ -449,6 +449,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   low = end of the correction; from that low, the move that breaks the previous valid high is the MAIN leg again (main
   phase counted from the correction's lowest low, known at the body break). TREND FLIP (user 3 Dec): a body beyond the MS
   start (uptrend: below the MS low) during the correction = the trend has reversed (now a downtrend).
+  ORANGE DOTS IN THE CORRECTION TOO (user 3 Dec): uptrend correction → orange pullback-end dots on the HIGHS (same
+  colour as the main phase, purple dropped); when the first one is taken → probably a higher low follows = new main leg
+  that goes to break the previous valid high. msnest.py draws that and labels "end of correction? new main leg likely".
   Open (asked 3 Dec, not answered): a big mother bar can hold many candles as inside bars (20 Apr 18:15 M15 held 12
   candles) so their own pullbacks are not marked — when to stop comparing with the mother?
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the

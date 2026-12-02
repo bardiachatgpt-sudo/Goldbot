@@ -73,13 +73,13 @@ for _ in range(20000):
             ax.plot([rc, vi], [LOW(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
     for (rc, vi) in pv: ax.plot([rc, vi], [HIGH(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
     for i in po: ax.plot(i, HIGH(i), "o", color="#F5B04A", ms=11, zorder=5)
-    for (rc, vi) in iv: ax.plot([rc, vi], [HIGH(rc)] * 2, ls=(0, (3, 3)), color="#7C3AED", lw=1.2, zorder=4)
-    for i in io: ax.plot(i, HIGH(i), "o", color="#A78BFA", ms=9, zorder=5)
+    for (rc, vi) in iv: ax.plot([rc, vi], [HIGH(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
+    for i in io: ax.plot(i, HIGH(i), "o", color="#F5B04A", ms=11, zorder=5)
     if ib is not None:
         il = mh + int(np.argmin(l[mh:ib]))                              # کف معتبر داخل کارکشن
-        ax.plot(il, LOW(il), "o", color="#7C3AED", ms=10, zorder=6)
-        ax.text(il, LOW(il), "  valid low\n  (inside)" if side > 0 else "  valid high\n  (inside)", color="#7C3AED", fontsize=8, va="top" if side > 0 else "bottom")
-        ax.plot([io[-1], ib], [HIGH(io[-1])] * 2, color="#7C3AED", lw=1.1, zorder=4)
+        ax.plot([io[-1], ib], [HIGH(io[-1])] * 2, color="#111827", lw=1.1, zorder=4)
+        ax.text(ib, HIGH(io[-1]), "  end of correction?\n  new main leg likely", color="#B91C1C", fontsize=9, fontweight="bold",
+                va="bottom" if side < 0 else "top")
     ax.text(b + 1, HIGH(mh), "correction", color="#6B7280", fontsize=10, fontweight="bold", va="top" if side > 0 else "bottom")
     G, O_ = "#86C98A", "#F5B04A"
     for i in (p, mh): ax.plot(i, HIGH(i), "o", color=G, ms=13, zorder=5)
@@ -93,6 +93,6 @@ for _ in range(20000):
     ax.set_xticks(range(0, W, 10)); ax.set_xticklabels([x.strftime("%a %H:%M") for x in tt[::10]], fontsize=8)
     ax.set_xlim(-1, W + 1); ax.grid(color="#C9CDD6")
     ax.set_title(f"XAUUSD M15 candles · {tt[0]:%d %b %Y} Tehran · {'uptrend' if side > 0 else 'downtrend'} · "
-                 "purple = structure inside the correction", loc="left", fontsize=10.5, fontweight="bold")
+                 "orange in the correction = its pullback ends", loc="left", fontsize=10.5, fontweight="bold")
     plt.tight_layout(); plt.savefig(f"pb/nest_{made}.png", facecolor=BGc); plt.close(fig)
 print("made", made)
