@@ -432,6 +432,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   orange dots) until the FIRST time one of the uptrend points (the last one) is violated in the future; only from that
   candle is it the corrective phase, and inside the correction we track the HIGHS (mirror: dashed lines on highs,
   pullback-end dots on highs). My wrong version started the correction at the MS high.
+- **Wick breaks (user 3 Dec):** if a structural low (in a down move; mirror for highs) is taken only by a WICK, it is
+  NOT accepted as broken — the low is MOVED to that wick's low (it can keep moving lower and lower); the level is
+  only really broken by a candle that closes beyond it (my reading — asked the user to confirm, and whether this also
+  applies to the candle-by-candle pullback start, where the user earlier said a wick counts).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
