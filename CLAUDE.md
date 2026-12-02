@@ -436,6 +436,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   NOT accepted as broken — the low is MOVED to that wick's low (it can keep moving lower and lower); the level is
   only really broken by the candle's BODY beyond it (user confirmed: "no, it must be broken with the body"). Still to
   confirm: whether this also applies to the candle-by-candle pullback start, where the user earlier said a wick counts.
+- **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
+  chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
+  no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
+  below the MS low is shown as "?" (not taught yet).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
