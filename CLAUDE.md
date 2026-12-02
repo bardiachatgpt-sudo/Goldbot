@@ -452,8 +452,12 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   ORANGE DOTS IN THE CORRECTION TOO (user 3 Dec): uptrend correction → orange pullback-end dots on the HIGHS (same
   colour as the main phase, purple dropped); when the first one is taken → probably a higher low follows = new main leg
   that goes to break the previous valid high. msnest.py draws that and labels "end of correction? new main leg likely".
-  Open (asked 3 Dec, not answered): a big mother bar can hold many candles as inside bars (20 Apr 18:15 M15 held 12
-  candles) so their own pullbacks are not marked — when to stop comparing with the mother?
+  NO MOTHER BAR IN THE STRUCTURE (user 3 Dec, after 10 Feb 19:00 M15 swallowed 6 candles: "in the structure don't draw
+  it because of the mother candle, otherwise you saw it right"): an inside bar itself does nothing, but the NEXT candle
+  is compared with the inside bar (the previous candle), not with the mother. msnest.py does this (msfull_c etc. still
+  use the mother rule). User's own reading of 10 Feb: 19:00 low 4998.88 → main up to 5040.20 (valid, 21:15) → correction
+  to 5004.87 (22:00) → main again; matches the rules without the mother bar. msnest.py also marks "trend reversed"
+  (close beyond the MS start during the correction) and "valid" at the correction's extreme.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body

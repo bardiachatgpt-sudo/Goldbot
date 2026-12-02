@@ -13,7 +13,7 @@ def main_phase(h, l, s0):
     for i in range(s0 + 1, len(h)):
         c = cmp_i
         if last is not None and l[i] < l[last]: return oranges, i
-        if h[i] <= h[c] and l[i] >= l[c]: continue
+        if h[i] <= h[c] and l[i] >= l[c]: cmp_i = i; continue   # اینساید بار: کاری نمی‌کند ولی کندل بعدی با خودش مقایسه می‌شود (کاربر: کندل مادر نه)
         if phase == "main":
             if l[i] < l[c]: phase, ext_i = "pb", i; VIOLS.append((c, i))
         else:
@@ -25,7 +25,7 @@ def leg_pb(h, l, a, e):
     """پولبک‌های یک لگ (بدون توقف) از a تا e: (VIOLS, oranges)."""
     vi, orn, c, ph, ext = [], [], a, "main", None
     for i in range(a + 1, e + 1):
-        if h[i] <= h[c] and l[i] >= l[c]: continue
+        if h[i] <= h[c] and l[i] >= l[c]: c = i; continue
         if ph == "main":
             if l[i] < l[c]: ph, ext = "pb", i; vi.append((c, i))
         else:
@@ -43,7 +43,7 @@ for _ in range(20000):
     p = int(np.argmax(h[:35]))                                         # سقف قبلی
     br = next((k for k in range(p + 1, W) if h[k] > h[p]), None)       # BOS
     if br is None or br - p < 4: continue
-    s0 = p + int(np.argmin(l[p:br]))                                   # کف مارکت استراکچر
+    s0 = p + int(np.argmin(l[p:br + 1]))                                   # کف مارکت استراکچر
     if (h[p] - l[s0]) < 3 * np.mean(h[p:br] - l[p:br]): continue      # حرکت واضح
     oranges, b = main_phase(h, l, s0); OV = list(VIOLS)
     if b is None or len(oranges) < 2 or b > W - 20 or br > b: continue   # BOS باید قبل از پایان فاز اصلی باشد
@@ -78,8 +78,15 @@ for _ in range(20000):
     if ib is not None:
         il = mh + int(np.argmin(l[mh:ib]))                              # کف معتبر داخل کارکشن
         ax.plot([io[-1], ib], [HIGH(io[-1])] * 2, color="#111827", lw=1.1, zorder=4)
+        vh = mh + int(np.argmin(l[mh:ib + 1]))                          # سقف/کف معتبر داخلی = اکستریمم حرکت داخلی
+        ax.text(vh, LOW(vh), "valid", color="#1D4ED8", fontsize=10, fontweight="bold", ha="center", va="top" if side > 0 else "bottom")
         ax.text(ib, HIGH(io[-1]), "  end of correction?\n  new main leg likely", color="#B91C1C", fontsize=9, fontweight="bold",
                 va="bottom" if side < 0 else "top")
+    oc = seg.Open.values if side > 0 else -seg.Open.values; cc = c if side > 0 else -c
+    flip = next((k for k in range(b, end) if cc[k] < l[s0]), None)   # بدنه زیر کف مارکت استراکچر
+    if flip is not None:
+        ax.plot([s0, flip], [LOW(s0)] * 2, color="#B91C1C", lw=1.3, zorder=4)
+        ax.text(flip, LOW(s0), " trend reversed", color="#B91C1C", fontsize=10, fontweight="bold", va="bottom" if side < 0 else "top")
     ax.text(b + 1, HIGH(mh), "correction", color="#6B7280", fontsize=10, fontweight="bold", va="top" if side > 0 else "bottom")
     G, O_ = "#86C98A", "#F5B04A"
     for i in (p, mh): ax.plot(i, HIGH(i), "o", color=G, ms=13, zorder=5)
