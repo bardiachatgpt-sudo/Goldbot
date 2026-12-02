@@ -434,8 +434,11 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   pullback-end dots on highs). My wrong version started the correction at the MS high.
 - **Wick breaks (user 3 Dec):** if a structural low (in a down move; mirror for highs) is taken only by a WICK, it is
   NOT accepted as broken — the low is MOVED to that wick's low (it can keep moving lower and lower); the level is
-  only really broken by the candle's BODY beyond it (user confirmed: "no, it must be broken with the body"). Still to
-  confirm: whether this also applies to the candle-by-candle pullback start, where the user earlier said a wick counts.
+  only really broken by the candle's BODY beyond it (user confirmed: "no, it must be broken with the body"). User 3 Dec
+  confirmed: a PULLBACK START may be made by a wick; only the structural levels (valid high/low = the extremes of the
+  main phase, and the last pullback-end point) need a BODY break before the structure counts as changed.
+  Open (asked 3 Dec, not answered): a big mother bar can hold many candles as inside bars (20 Apr 18:15 M15 held 12
+  candles) so their own pullbacks are not marked — when to stop comparing with the mother?
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
