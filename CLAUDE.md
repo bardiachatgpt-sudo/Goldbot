@@ -435,8 +435,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
 - **Wick breaks (user 3 Dec):** if a structural low (in a down move; mirror for highs) is taken only by a WICK, it is
   NOT accepted as broken — the low is MOVED to that wick's low (it can keep moving lower and lower); the level is
   only really broken by the candle's BODY beyond it (user confirmed: "no, it must be broken with the body"). User 3 Dec
-  confirmed: a PULLBACK START may be made by a wick; only the structural levels (valid high/low = the extremes of the
-  main phase, and the last pullback-end point) need a BODY break before the structure counts as changed.
+  confirmed: the LAST PULLBACK-END point (orange) may be taken by a WICK = the moment we know we are in the CORRECTION
+  (this replaces the earlier "last point broken by a body"); only the VALID high/low (extreme of the main phase) needs a
+  BODY break before the structure counts as changed (wick → level moved). Pullback starts: wick counts too.
   Open (asked 3 Dec, not answered): a big mother bar can hold many candles as inside bars (20 Apr 18:15 M15 held 12
   candles) so their own pullbacks are not marked — when to stop comparing with the mother?
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
