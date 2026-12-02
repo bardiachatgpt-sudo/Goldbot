@@ -4,14 +4,20 @@ sys.path.insert(0, "/home/user/Goldbot")
 import numpy as np, pandas as pd
 from bot.gap import find_gap
 from bot.config import session_of
-G = "/home/user/Goldbot/data/XAUUSD_M1_202601020102_202611171252.csv.gz"
+import os
+SYM = os.environ.get("SYM", "XAUUSD")
+G = {"XAUUSD": "/home/user/Goldbot/data/XAUUSD_M1_202601020102_202611171252.csv.gz",
+     "EURUSD": "/home/user/Goldbot/data/EURUSD_M1_202601010000_202611171258.csv.gz",
+     "USDJPY": "/home/user/Goldbot/data/USDJPY_M1_202601020010_202606172241.csv.gz"}[SYM]
+POINT = {"XAUUSD": .01, "EURUSD": .00001, "USDJPY": .001}[SYM]
 df = pd.read_csv(G, sep="\t"); df.columns = [x.strip("<>") for x in df.columns]
 t = pd.to_datetime(df.DATE + " " + df.TIME)
 ny = (t - pd.Timedelta(hours=7)).dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="shift_forward")
 df.index = pd.DatetimeIndex(ny).tz_convert("UTC"); df = df[df.index.notna()]; df = df[~df.index.duplicated()]
-O, H, L, C, SP = (df[k].values.astype(float) for k in ("OPEN", "HIGH", "LOW", "CLOSE", "SPREAD")); SP *= .01
-T = df.index; n = len(C); PP = .01
+O, H, L, C, SP = (df[k].values.astype(float) for k in ("OPEN", "HIGH", "LOW", "CLOSE", "SPREAD")); SP *= POINT
+T = df.index; n = len(C); PP = POINT
 SW = int(sys.argv[1]) if len(sys.argv) > 1 else 10          # «کف واضح»: کمترین کف در ±SW کندل
+LH, BODY = "lh" in sys.argv, "body" in sys.argv
 RECLAIM, MSS_WIN, FILL_WIN, LOOK, CAP = 3, 30, 30, 240, 1440
 sess = np.array([session_of(x) for x in T])
 okses = np.array([("London" in s) or ("NY" in s) for s in sess])
@@ -48,13 +54,16 @@ def run(side):
             st["low"] = min(st["low"], l[i])
             if c[i] > st["lvl"]:
                 prior = [x for x in highs if x < st["sweep_i"]]
+                if LH:      # inducement: آخرین قله‌ی اصلاحی = سقفی که از سقف قبلی‌اش پایین‌تر است
+                    prior = [b for a, b in zip(prior[:-1], prior[1:]) if h[b] < h[a]]
                 if not prior: st = None; continue
                 st.update(stage="mss", ref=h[prior[-1]], deadline=i + MSS_WIN)
             elif i >= st["deadline"]: st = None
             continue
         if st["stage"] == "mss":
             if l[i] < st["low"]: st = None; continue
-            if c[i] > st["ref"]:
+            body_ok = (not BODY) or (c[i] > o[i] and o[i] < st["ref"] and (c[i] - o[i]) >= .6 * (h[i] - l[i]))
+            if c[i] > st["ref"] and body_ok:
                 # FVG in the leg from the sweep to the MSS bar (latest one)
                 gaps = []
                 for g3 in range(st["sweep_i"] + 2, i + 1):
@@ -98,9 +107,9 @@ def run(side):
     return out
 
 rows = run(1) + run(-1)
-g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SW}{'_idm' if 'idm' in sys.argv else ''}.pkl", "wb"))
+g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SYM}_{SW}{'_idm' if 'idm' in sys.argv else ''}{'_lh' if LH else ''}{'_body' if BODY else ''}.pkl", "wb"))
 g["mo"] = g["T"].dt.month
-print(f"SW={SW}: setups filled", len(g), "| median stop $", round(g.risk.median(), 2))
+print(f"{SYM} SW={SW} LH={LH} BODY={BODY}: setups filled", len(g), "| median stop", round(g.risk.median(), 5), "median spread/stop", round(g.cost.median(), 3))
 for ent in ("edge", "mid"):
     for tg in ("1R", "2R", "liq"):
         s = g[(g.entry == ent) & g[tg].notna()]

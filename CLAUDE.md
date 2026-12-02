@@ -333,6 +333,16 @@ Sessions unstable (London +44, NY +26, London+NY overlap −22 for SW 20). **Ind
 2-bar fractal low formed above the FVG after the MSS (so it was taken on the way back) vs not, SW 20:** liq target
 IDM yes 76 / +15R (avg +0.20) vs no 219 / +30R (avg +0.14); 2R target IDM yes 79 / −3R vs no 224 / +26R → no clear
 effect (samples ~75).
+**User's inducement = MSS reference (2 Dec: "in a down move the correction peaks are the inducements; the first one
+taken by a full-body candle = structure broken"): `ict.py <SW> lh [body]`, `SYM=EURUSD|USDJPY` env for FX.** "lh" =
+MSS reference is the last LOWER fractal high before the sweep (buy; mirror for sells); "body" = the breaking candle is
+bullish, opens below the peak and its body is ≥ 60% of its range. Gold, edge entry, target liq, after spread: SW 20
+lh 326 / 42% / **+74R** (avg +0.23R, 8/11 months +, Jan–May +17 / Jun–Nov +57, buys +40 sells +35, max DD 13R, t ≈
+2.2, ~7 trades/week); SW 20 mid+liq 293 / +75R (9/11); SW 15 lh +33R; SW 30 lh +31R (mid+2R +34R, 9/11); body only
++6R; lh+body +37R → the lower-high reference helps, the full-body rule hurts. **Out-of-sample on FX with the same rules
+(SW 20): EURUSD (Jan–Jun) lh 164 / 30% / −24R after spread (no lh −35R), every variant negative even before spread;
+USDJPY (Jan–Jun) lh 151 / 35% / −10R (no lh −6R).** → The gold result does NOT carry over to FX; ~25 variants were
+tried on gold → likely partly overfit or gold-specific. Not a rule yet.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
