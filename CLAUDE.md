@@ -318,6 +318,21 @@ edge, max 12 h:** range edge 483 gaps → gap rule −57R; M5 stop + target MID 
 live up channel, mirror) only 96 gaps: gap rule 52% +4R, MID 54% −2R, FAR 34% −4R. Channel AGAINST (live) 379 / 50%.
 → Buying the bottom / selling the top of a live M5 range with these gaps loses whichever stop/target; the live M5
 channel is too rare/late to matter. No rule found.
+**ICT setup test (user's screenshot 2 Dec: liquidity sweep → MSS → FVG retrace entry, stop below the swept low,
+target opposite liquidity, London/NY; `research/ict.py <SW> [idm]`, gold M1 11 months, past-only, both sides):**
+clear low = lowest low of ±SW bars, ≤ 4 h old, not yet taken; sweep = a bar ≥ 1 pipette below it and a close back
+above within 3 bars; MSS = close above the last 2-bar fractal high before the sweep within 30 bars (a new low below the
+sweep low cancels); FVG = the LAST bullish gap (`find_gap`) from the sweep to the MSS bar; limit entry when price comes
+back to the gap's top edge (or its middle) within 30 bars; SL = sweep low − 1 pipette; targets 1R / 2R / "liq" =
+nearest untaken ±SW swing high above; entry bar must be London or NY; exit cap 24 h; spread = broker SPREAD at entry.
+Results (edge entry, target liq, after spread): SW 10 513 / 43% / +9R; SW 15 378 / 41% / +7R; **SW 20 295 / 41% /
++46R (avg +0.16R, 7/11 months +, Jan–May +11 / Jun–Nov +35, buys +29 sells +16, t ≈ 1.5)**; SW 30 202 / 39% / +24R;
+SW 30 mid entry + 2R 186 / 38% / +23R (9/11 months +). Median stop ≈ $5.5, so spread costs little. First setup that
+stays positive after spread, clearer swept lows better — but small sample, 12+ variants tried, not significant yet.
+Sessions unstable (London +44, NY +26, London+NY overlap −22 for SW 20). **Inducement (user's idea): entries where a
+2-bar fractal low formed above the FVG after the MSS (so it was taken on the way back) vs not, SW 20:** liq target
+IDM yes 76 / +15R (avg +0.20) vs no 219 / +30R (avg +0.14); 2R target IDM yes 79 / −3R vs no 224 / +26R → no clear
+effect (samples ~75).
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")

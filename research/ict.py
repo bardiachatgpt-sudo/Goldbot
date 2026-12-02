@@ -1,0 +1,110 @@
+"""ICT: liquidity sweep → MSS → FVG retrace entry. Gold M1, 11 months, past-only. Mirror for sells."""
+import sys, pickle
+sys.path.insert(0, "/home/user/Goldbot")
+import numpy as np, pandas as pd
+from bot.gap import find_gap
+from bot.config import session_of
+G = "/home/user/Goldbot/data/XAUUSD_M1_202601020102_202611171252.csv.gz"
+df = pd.read_csv(G, sep="\t"); df.columns = [x.strip("<>") for x in df.columns]
+t = pd.to_datetime(df.DATE + " " + df.TIME)
+ny = (t - pd.Timedelta(hours=7)).dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="shift_forward")
+df.index = pd.DatetimeIndex(ny).tz_convert("UTC"); df = df[df.index.notna()]; df = df[~df.index.duplicated()]
+O, H, L, C, SP = (df[k].values.astype(float) for k in ("OPEN", "HIGH", "LOW", "CLOSE", "SPREAD")); SP *= .01
+T = df.index; n = len(C); PP = .01
+SW = int(sys.argv[1]) if len(sys.argv) > 1 else 10          # «کف واضح»: کمترین کف در ±SW کندل
+RECLAIM, MSS_WIN, FILL_WIN, LOOK, CAP = 3, 30, 30, 240, 1440
+sess = np.array([session_of(x) for x in T])
+okses = np.array([("London" in s) or ("NY" in s) for s in sess])
+
+def run(side):
+    """side=+1 خرید (شکار کف)، -1 فروش (شکار سقف)."""
+    # به شکل قرینه: برای فروش قیمت‌ها را منفی کن
+    if side > 0: o, h, l, c = O, H, L, C
+    else: o, h, l, c = -O, -L, -H, -C
+    out = []
+    levels = []                 # (index, price) swing lows not yet swept
+    highs = []                  # confirmed 2-bar fractal swing highs (index)
+    big_highs = []              # significant swing highs (targets)
+    st = None                   # active setup
+    for i in range(30, n):
+        # confirm swings (past only): bar j=i-SW is a significant low if min of [j-SW, j+SW]
+        j = i - SW
+        if j >= SW and l[j] == l[j - SW:i + 1].min(): levels.append((j, l[j]))
+        if j >= SW and h[j] == h[j - SW:i + 1].max(): big_highs.append((j, h[j]))
+        k = i - 2
+        if h[k] > h[k - 1] and h[k] > h[k - 2] and h[k] >= h[k + 1] and h[k] >= h[k + 2]: highs.append(k)
+        levels = [(a, p) for a, p in levels if i - a <= LOOK and l[a + 1:i].min(initial=np.inf) >= p] if levels else levels
+        big_highs = [(a, p) for a, p in big_highs if i - a <= LOOK * 2 and h[a + 1:i + 1].max(initial=-np.inf) <= p]
+        if st is None:
+            # sweep: this bar trades below a clear low and closes back above it (or within RECLAIM bars)
+            swept = [(a, p) for a, p in levels if l[i] < p - PP + 1e-9 and a < i - 1]
+            if swept:
+                lvl = max(p for a, p in swept)
+                st = dict(stage="reclaim", sweep_i=i, lvl=lvl, low=l[i], deadline=i + RECLAIM)
+                levels = [(a, p) for a, p in levels if p < l[i]]
+            else:
+                continue
+        if st["stage"] == "reclaim":
+            st["low"] = min(st["low"], l[i])
+            if c[i] > st["lvl"]:
+                prior = [x for x in highs if x < st["sweep_i"]]
+                if not prior: st = None; continue
+                st.update(stage="mss", ref=h[prior[-1]], deadline=i + MSS_WIN)
+            elif i >= st["deadline"]: st = None
+            continue
+        if st["stage"] == "mss":
+            if l[i] < st["low"]: st = None; continue
+            if c[i] > st["ref"]:
+                # FVG in the leg from the sweep to the MSS bar (latest one)
+                gaps = []
+                for g3 in range(st["sweep_i"] + 2, i + 1):
+                    sd, zone = find_gap(o, h, l, c, g3)
+                    if sd == 1: gaps.append((g3, zone))
+                if not gaps: st = None; continue
+                g3, (ztop, zbot) = gaps[-1]
+                tg = [p for a, p in big_highs if p > c[i]]
+                st.update(stage="fill", mss_i=i, ztop=ztop, zmid=(ztop + zbot) / 2, deadline=i + FILL_WIN,
+                          sl=st["low"] - PP, liq=min(tg) if tg else None)
+            elif i >= st["deadline"]: st = None
+            continue
+        if st["stage"] == "fill":
+            if i == st["mss_i"]: continue
+            kq = i - 2              # inducement: کف کوچک (فرکتال ۲ کندلی) بعد از شکست ساختار، بالای FVG
+            if kq > st["mss_i"] and l[kq] < l[kq - 1] and l[kq] < l[kq - 2] and l[kq] <= l[kq + 1] and \
+                    l[kq] <= l[kq + 2] and l[kq] > st["ztop"]:
+                st["idm"] = True
+            for name, ent in (("edge", st["ztop"]), ("mid", st["zmid"])):
+                if st.get("done_" + name) or l[i] > ent: continue
+                st["done_" + name] = True
+                if not okses[i]: continue
+                risk = ent - st["sl"]
+                if risk <= 0: continue
+                res = {}
+                for tname, tp in (("2R", ent + 2 * risk), ("1R", ent + risk), ("liq", st["liq"])):
+                    if tp is None or tp <= ent: res[tname] = None; continue
+                    r = None
+                    if l[i] <= st["sl"]: r = -1.0
+                    else:
+                        for kk in range(i + 1, min(i + CAP, n)):
+                            if l[kk] <= st["sl"]: r = -1.0; break
+                            if h[kk] >= tp: r = (tp - ent) / risk; break
+                        if r is None:
+                            kk = min(i + CAP, n) - 1; r = (c[kk] - ent) / risk
+                    res[tname] = r
+                out.append(dict(T=T[i], side=side, entry=name, idm=bool(st.get("idm")), risk=risk, cost=SP[i] / risk, sess=sess[i], **res))
+            if (st.get("done_edge") and st.get("done_mid")) or l[i] < st["sl"] or i >= st["deadline"] or \
+                    (st["liq"] is not None and h[i] >= st["liq"]):
+                st = None
+    return out
+
+rows = run(1) + run(-1)
+g = pd.DataFrame(rows); pickle.dump(g, open(f"ict_{SW}{'_idm' if 'idm' in sys.argv else ''}.pkl", "wb"))
+g["mo"] = g["T"].dt.month
+print(f"SW={SW}: setups filled", len(g), "| median stop $", round(g.risk.median(), 2))
+for ent in ("edge", "mid"):
+    for tg in ("1R", "2R", "liq"):
+        s = g[(g.entry == ent) & g[tg].notna()]
+        r = s[tg].astype(float); ra = r - s.cost
+        mon = [r[s.mo == m].sum() for m in range(1, 12)]
+        print(f"entry {ent:4} target {tg:3}: n={len(s):5} win {100*(r>0).mean():4.1f}% R {r.sum():+7.1f} avg {r.mean():+.3f} | after spread {ra.sum():+7.1f} | months+ {sum(x>0 for x in mon)}/11 | " +
+              " ".join(f"{x:+.0f}" for x in mon))
