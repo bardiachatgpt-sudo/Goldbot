@@ -370,6 +370,10 @@ last two swing highs and lows rising):** M15 WITH helps for SW 15 / 20 / 30 in b
 64% / +23R (t 2.5, 9/11 months)**, 2R 89 / +23R; SW 30 → 1R 57 / 67% / +18R; SW 15 → liq 124 / +24R (9/11), 1R 55%.
 SW 10 lh (2.5/day overall, +28R) + M15 WITH ≈ 0. Adding "M5 against" (pullback visible on M5) halves the count for a
 small gain. M5 trend WITH is rare (0.1–0.4/day). H1 WITH/AGAINST mixed. Count only ~0.4–0.5 a day (SW 20 / 15).
+**1:2 on that filtered setup (user 3 Dec: "does it give 1:2 too, 2–3 times a week?"), M15 WITH, after spread:** SW 20
+edge 2R 89 (1.9/week) / 43% / +23R, max DD 7R, 7/11 months; **SW 20 MID-of-gap entry 2R 77 (1.6/week) / 49% / +35R
+(avg +0.46, max DD 7R, 10/11 months)**; SW 30 mid 2R 51 (1.1/week) / 53% / +29R (9/11); SW 15 mid 2R 115 (2.4/week)
+/ 41% / +23R (8/11); SW 15 edge 2R 130 (2.8/week) / 37% / +11R. Longest losing streaks 5–11 trades at 2R.
 **End of 2 Dec (user: "enough for today"):** NOT deployed yet (branch only, tests pass): M5 range edge alerts, M5
 structure-change alerts, structure picture. Open proposal: an alert for the M1 sweep-reversal setup (SW 15/20, lh,
 FVG, entry zone / SL / 1R + liq target, label "with / against the M15 trend") for demo forward-testing; user has
