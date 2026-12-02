@@ -425,6 +425,13 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   the uptrend structure — if THEY are violated we are in the corrective phase" (= the pullback-end points; the last one
   broken → correction). `research/msfull_c.py` = candle version (dashed violations in the main phase, orange ends,
   green MS points, BOS lines, correction candles pale).
+- **User's screenshot test (3 Dec, MT5 mobile XAUUSD M1 2 Dec 14:54–15:55; `research/shot.py` reads the candles from
+  the image pixels, `shot_draw3.py` draws on it):** user: trend found correctly, inside-bar handling praised ("the
+  dashed line moved to the mother bar's low — I enjoyed it, bravo"). **Correction rule (user):** the correction does
+  NOT start at the MS high — the down move after the MS high is still a pullback of the MAIN phase (its lows get
+  orange dots) until the FIRST time one of the uptrend points (the last one) is violated in the future; only from that
+  candle is it the corrective phase, and inside the correction we track the HIGHS (mirror: dashed lines on highs,
+  pullback-end dots on highs). My wrong version started the correction at the MS high.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
