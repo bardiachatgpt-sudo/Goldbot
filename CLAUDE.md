@@ -271,6 +271,15 @@ Hindsight: M5 channel WITH 13 W / 4 L, AGAINST 1 W / 6 L, range 5 W / 1 L. Live:
 clear" — the M5 channel needs ≥ 15 M5 bars (75 min) so it is seen too late. Losers: sells against the 15:10 rally
 (23, 24, 28), buys at the top after a climax spike (27, 34), chop in an undetected tight M5 range 13:00–15:00 (20, 22).
 Idea to test: an EARLY channel sign (breakout of the M5 range + M1 spike + higher lows) to label gaps with/against.
+**9 random days (18 Feb, 9 Mar, 1 May, 29 May, 10 Jul, 22 Jul, 2 Sep, 18 Sep, 28 Oct; `NOEDGE=1 python
+dayreview.py <date>`, no pictures — user: "no pictures, just test a few days"):** 363 gaps, 50%, +1R. HINDSIGHT M5:
+channel WITH 75 / 71% / +31R (good on all 7 days that had one), channel AGAINST 32 / 28% / −14R, range bottom SELL
+42 / 36% / −12R, range middle BUY 37 / 35% / −11R, range middle SELL 26 / 65%, range bottom BUY 12 / 75%, nothing
+clear 105 / 49%. LIVE (past-only) labels: all ≈ 50% (channel seen live for only 26 gaps). Live signs tested: M1 spike
+in the last 10 bars WITH the gap 154 / 53% / +10R, AGAINST 19 / 42%; "early trend" (regression of the last 30 M1
+closes, R² ≥ 0.6, move ≥ 3 ATR) WITH 114 / 52%, AGAINST 40 / 55% → no use (it finds 34 of the 75 channel-WITH gaps
+but also 79 others). Caution: the hindsight channel is partly circular (the future move that makes the channel also
+makes the trade win). Next idea: a live detector that guesses "an M5 channel is forming" much earlier.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")

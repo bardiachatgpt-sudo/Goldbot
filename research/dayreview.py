@@ -59,16 +59,27 @@ for x in ts:
     if not (D0 <= T < D1) or session_of(T) == "Off": continue
     px = c[i3]; j, ph = phase_at(kH, H5.index, T)
     up, dn, net = after(T)
-    rows.append(dict(kind="gap", T=T, side=x["side"], res=("WIN" if x.get("r", 0) > 0 else "LOSS") if x.get("exit_i") is not None else "open",
+    # نشانه‌های لحظه (فقط گذشته): اسپایک ۱ دقیقه در ۱۰ کندل اخیر، و روند زود = رگرسیون ۳۰ کلوز اخیر
+    from bot.phases import spikes as _sp
+    from bot.ranges import _atr as _a
+    w = sub.iloc[max(0, i3 - 119):i3 + 1]; wo, wh, wl, wc = (w[k].values.astype(float) for k in ("Open","High","Low","Close"))
+    sp = [z for z in _sp(wo, wh, wl, wc) if z["e"] >= len(wc) - 10]
+    spk = "none" if not sp else ("with" if sp[-1]["side"] == x["side"] else "against")
+    y = wc[-30:]; xx = np.arange(30); bb, aa = np.polyfit(xx, y, 1); ff = aa + bb * xx
+    r2 = 1 - ((y - ff) ** 2).sum() / max(((y - y.mean()) ** 2).sum(), 1e-9); at = _a(wh, wl, wc)[-1]
+    early = "none" if not (r2 >= .6 and abs(bb) * 29 >= 3 * at) else ("with" if np.sign(bb) == x["side"] else "against")
+    rows.append(dict(spk=spk, early=early, r=x.get("r", 0), kind="gap", T=T, side=x["side"], res=("WIN" if x.get("r", 0) > 0 else "LOSS") if x.get("exit_i") is not None else "open",
                      entry=x["entry"], sl=x["sl"], live=live_view(T, px), hind=name(*(ph or (None, None)), px), up=up, dn=dn, net=net))
 # ---- edge alerts (live replay)
 ew = EdgeWatch()
-for i in np.where((sub.index >= D0 - pd.Timedelta(minutes=30)) & (sub.index < D1))[0]:
+if os.environ.get('NOEDGE'): sub_e = []
+
+for i in ([] if os.environ.get('NOEDGE') else np.where((sub.index >= D0 - pd.Timedelta(minutes=30)) & (sub.index < D1))[0]):
     win = sub.iloc[max(0, i - 299):i + 2]
     for ev in ew.poll(win, lambda: d5[d5.index < win.index[-1]]):
         if ev["t"] < D0: continue
         j, ph = phase_at(kH, H5.index, ev["t"]); up, dn, net = after(ev["t"])
-        rows.append(dict(kind="edge", T=ev["t"], side=ev["side"], res="", entry=None, sl=None,
+        rows.append(dict(spk="", early="", r=0, kind="edge", T=ev["t"], side=ev["side"], res="", entry=None, sl=None,
                          live=f"RANGE {ev['bot']:.1f}-{ev['top']:.1f}, {'top' if ev['side'] > 0 else 'bottom'} (visit {ev['visit']})",
                          hind=name(*(ph or (None, None)), ev["price"]), up=up, dn=dn, net=net))
 rows.sort(key=lambda r: r["T"])
