@@ -453,6 +453,11 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   when we KNOW we are in the correction; once known, the correction phase is counted from the valid high (the highest
   high of the main phase; downtrend mirror). So MAIN = MS low → valid high, CORRECTION = valid high → the body break of
   the valid level. `msall.py` draws the strips that way and runs the in-correction mirror structure from the valid high.
+- `research/msengine.py <days>` = continuous multi-cycle engine (strictly sequential, no overlap): MAIN (scan → valid
+  extreme) → CORRECTION (valid extreme → body break) → next MAIN scanned from the break (MS start = correction extreme),
+  or "? trend flip" when a body passes the MS start (not taught; treated as a reversal). Drawn for the LAST 2 DAYS OF
+  THE BROKER CSV (13–17 Nov 2026) — the real last two days are not in the cloud (data ends 17 Nov; TradingView not
+  reachable here) → needs a fresh export from the user or a live bot command.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
