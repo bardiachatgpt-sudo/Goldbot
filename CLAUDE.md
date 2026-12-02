@@ -460,6 +460,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   reachable here) → needs a fresh export from the user or a live bot command.
 - **User 3 Dec: "you are making it too complicated"** → keep the structure pictures and explanations SIMPLE (few
   marks, short text); ask before adding anything the user did not teach.
+- **The picture style the user wants = `msfull_c.py` (sent back 3 Dec: "I don't understand these circles at all, what we
+  had before was good, exactly like this")**: candles, green MS points, BOS lines, dashed pullback starts, orange
+  pullback ends, pale correction candles + "correction" text. NO yellow dots, hollow circles, arrows, strips or "?".
+  `research/msplain.py <days>` = the continuous engine drawn in that same style.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
