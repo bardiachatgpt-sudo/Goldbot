@@ -440,6 +440,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
   below the MS low is shown as "?" (not taught yet).
+- **Valid low / valid high (user 3 Dec):** the moment we know we are in the CORRECTION (body broke the last point), the
+  extreme of the main phase becomes VALID — in a downtrend the lowest low of the main phase = a "valid low" (uptrend:
+  the highest high = valid high). (= the MS point / BOS level whose body break ends the correction.)
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
