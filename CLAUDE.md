@@ -280,6 +280,15 @@ in the last 10 bars WITH the gap 154 / 53% / +10R, AGAINST 19 / 42%; "early tren
 closes, R² ≥ 0.6, move ≥ 3 ATR) WITH 114 / 52%, AGAINST 40 / 55% → no use (it finds 34 of the 75 channel-WITH gaps
 but also 79 others). Caution: the hindsight channel is partly circular (the future move that makes the channel also
 makes the trade win). Next idea: a live detector that guesses "an M5 channel is forming" much earlier.
+**Early-channel / M1-structure signs (2 Dec, user: "can't we find better signs, e.g. M1 higher highs, structure
+broken"):** Jan–Feb gaps (1,467): HINDSIGHT M5 channel WITH 274 / 61% / +60R, AGAINST 108 / 19% / −68R (big, but
+partly circular). Live M5 signs (`earlych.py`: M5 HH+HL, 1-h regression, range just broken, fresh M5 spike; 9 days)
+catch ~80% of channels but fire everywhere → WITH 52% / AGAINST 45%. Live M1 signs (`m1feat.py`, fractal swings
+2 bars each side over 180 bars): they agree with the hindsight channel 90–95% of the time, but gaps WITH an existing
+M1 trend LOSE (HH/HL WITH 47%, BOS WITH 48%). Best on Jan–Feb: gap WITH an M1 CHoCH (first break against the
+previous swing sequence, ≤ 30 bars ago) 57% both months (+36R on 260). **Out of sample over all 11 months
+(`choch_oos.py`, 8,681 gaps, all 48.2%, −309R): CHoCH WITH 1,518 / 51.0% / +30R, Mar–Nov ≈ 50% (−4R) → Jan–Feb was
+luck; no edge.** HH/HL AGAINST 2,482 / 50.6% / +32R (May +29 carries it). BOS WITH 7,074 / 48% / −290R ≈ all gaps.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
