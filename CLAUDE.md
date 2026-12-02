@@ -444,6 +444,11 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   extreme of the main phase becomes VALID — in a downtrend the lowest low of the main phase = a "valid low" (uptrend:
   the highest high = valid high). (= the MS point / BOS level whose body break ends the correction.)
   A wick-only pass of the valid low/high also MOVES it to the wick's extreme (user: "yes").
+- `research/msall.py` = all rules together (gold M15 candles): MS points green, BOS by body (wick → level moved,
+  hollow + arrow), main-phase violations dashed + orange pullback ends, last point broken by a body → CORRECTION
+  (phase strip + vertical line, pale candles), valid high/low from that moment (green line, steps when a wick moves
+  it), inside the correction the mirror structure (dashed on highs/lows, YELLOW pullback ends), correction ends when a
+  body passes the valid level → new MAIN phase; a body beyond the MS start point → "?" (not taught).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
