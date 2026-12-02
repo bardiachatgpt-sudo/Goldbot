@@ -232,6 +232,22 @@ var is set on Render it overrides the default — it must then be changed there 
   bid/ask for gold; define the "turn"; Render must stay on). A "floating" entry offset (ATR / wick / step-down) was
   discussed but parked.
 
+## M1 + M5 structure picture (research, 2 Dec) — user: "this structure is excellent" (picture #18)
+Scripts in `research/` (copied from the scratchpad; run from a folder that has `label_pics.py`; they load the gold CSV).
+`classify.py` labels every M1 (or M5) candle: **S spike** (≥ 2 strong same-direction candles: body ≥ avg body of 20,
+close in the end 35%, small overlap, net ≥ 2 ATR, ER ≥ 0.8; or one huge candle), **MC micro channel** (≥ 5 candles,
+no low below the previous low −0.03 ATR (bear: highs), net ≥ 2 ATR, ≥ 70% closes in the direction), **C channel**
+(regression of closes, R² ≥ 0.75, move ≥ 2 ATR and ≥ 1.3 × band width, no pullback > 40% of the move, ≤ 50% of the
+move in any 5 candles, width ≤ 5 ATR, never starts on a spike bar; trimmed from its extreme to extreme and around
+ranges), **R range** (ATR box, slope ≤ 0.35 × height, extended forward until a breakout that does not come back within
+10 candles; a breakout whose closes go > 50% of the height outside ends it, e.g. a spike). User feedback used:
+pic 2 R1 was a micro bull channel, not a range; pic 18 range runs from after the spike-down to before the spike-up.
+`combo.py` = the praised picture: M1 candles (4 h), M5 phases grey in the background (range with prices and $ height),
+M1 phases in colour on top. User's view: an M5 range of ~$20 can hold M1 spikes inside it. **Uses future candles
+(range extension, channel trimming) → for live signals it must be rewritten past-only.** Not in the bot.
+Known issues: M5 channel too wide when it starts at a spike (pic 2), M5 range 18:10–20:10 in pic 2 missed.
+Next (user asked 2 Dec): can gaps be signalled inside these structures?
+
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
 back while highest high − lowest low ≤ 3 × ATR14; ≥ 15 candles; height ≥ 1 ATR; price visited the top 20% and the
