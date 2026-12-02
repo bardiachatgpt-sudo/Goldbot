@@ -298,7 +298,13 @@ higher highs, a trend"; POC dropped by the user; `rngctx.py` = live M5 range per
 the user's idea LOSES with the gap's M1 swing stop and 1:1. Middle 782 / 49%. Gap at the far edge (buy at the top,
 sell at the bottom) 1,522 / 49.7%; + M1 CHoCH 234 / 55% / +24R (5/11 months positive). Outside any M5 range 5,906 /
 48% / −238R. Possible reason: the bottom of an M5 range gets overshot (stop runs), so an M1 swing stop + 1:1 is the
-wrong trade there; untested idea: stop beyond the M5 range edge, target the middle/top.
+wrong trade there. **Tested (`m5trade.py`, user: "yes, and the channel must be seen on M5 too"): same gap entries,
+stop 10% of the height beyond the live M5 range edge (channel: beyond the channel line), target the middle or the far
+edge, max 12 h:** range edge 483 gaps → gap rule −57R; M5 stop + target MID 42% −64R (3/11 months +); target FAR 22%
+(avg win 2.8R) −83R; with M1 CHoCH / HH/HL still negative. Live M5 channel pullback WITH (gap near the lower line of a
+live up channel, mirror) only 96 gaps: gap rule 52% +4R, MID 54% −2R, FAR 34% −4R. Channel AGAINST (live) 379 / 50%.
+→ Buying the bottom / selling the top of a live M5 range with these gaps loses whichever stop/target; the live M5
+channel is too rare/late to matter. No rule found.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
