@@ -380,6 +380,21 @@ FVG, entry zone / SL / 1R + liq target, label "with / against the M15 trend") fo
 not answered. Open questions: Telegram channel instead of bot chat? BTC weekends for the new alerts?
 
 
+## User's candle-by-candle structure (3 Dec, being TAUGHT by the user — keep exactly; `research/pullback2.py`,
+`pullback_down.py` draw it on gold M15, 9 h windows)
+- Uptrend = every candle's high AND low above the previous candle's; downtrend = mirror. Two phases: MAIN and
+  CORRECTIVE (pullback). A pullback on M15 = a range on the lower timeframe.
+- Uptrend: a candle whose low (wick counts, colour does not matter) goes below the previous candle's low = pullback
+  starts → DASHED line from that low to the violating candle (the user wants dashed here). Downtrend: mirror on highs.
+- Inside bar (high ≤ and low ≥ the comparison candle) is ignored: the next candle is compared with the MOTHER bar
+  (user's special case: after bearish candles an inside bar, the next candle breaks the inside bar's high but stays
+  inside the mother's range → nothing happens).
+- **Red dot = END of the pullback (user: "remember this")**: uptrend = the lowest low of the pullback, confirmed when a
+  higher low comes (dot under that candle); downtrend = the highest high, dot above. **Yellow dots = every candle of the
+  corrective phase** (uptrend on its high, downtrend on its low), from the violating candle to the end. No boxes /
+  no shading (user). The overall trend does NOT flip at every pullback (my first try flipped it — wrong); how the
+  user decides the overall trend live is NOT yet taught (pictures use the 9-h window's net move = hindsight).
+
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
 back while highest high − lowest low ≤ 3 × ATR14; ≥ 15 candles; height ≥ 1 ATR; price visited the top 20% and the
