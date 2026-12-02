@@ -458,6 +458,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   use the mother rule). User's own reading of 10 Feb: 19:00 low 4998.88 → main up to 5040.20 (valid, 21:15) → correction
   to 5004.87 (22:00) → main again; matches the rules without the mother bar. msnest.py also marks "trend reversed"
   (close beyond the MS start during the correction) and "valid" at the correction's extreme.
+  CORRECTION IS SHORT (user 3 Dec, 6 Apr markup: "you count even the new main leg as correction"): pale = ONLY valid
+  → correction end; from the correction end the new MAIN leg starts (normal colour). `research/msnest2.py <seed>`: after
+  the outer valid extreme, the opposite structure runs as sequential cycles main → valid → correction (pale) → body
+  break of the valid (wick moves the level) → main from the correction end …; "main"/"valid" labels, trend reversed.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
