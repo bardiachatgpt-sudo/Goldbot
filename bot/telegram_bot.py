@@ -178,6 +178,23 @@ class Telegram:
                 except Exception as e:
                     print("alert send error:", chat, e)
 
+    def edge_tick(self, edge, df, m5_source):
+        """قیمت به ناحیه‌ی بالا / پایین رنج ۵ دقیقه رسید (کاربر، ۲ دسامبر) → عکس + متن به مشترکان 🔔. بدون خرید / فروش."""
+        for ev in edge.poll(df, m5_source):
+            try:
+                png = edge.picture(ev)
+            except Exception as e:
+                print("edge picture error:", e)
+                png = None
+            for chat in list(self.alert_chats):
+                try:
+                    if png:
+                        self.bot.send_photo(chat, png, caption=edge.caption(ev))
+                    else:
+                        self.bot.send_message(chat, edge.caption(ev))
+                except Exception as e:
+                    print("edge send error:", chat, e)
+
     def btc_tick(self, btc1, btc5, now=None):
         """آخر هفته (شنبه و یکشنبه به وقت تهران): گپ‌های ۱ و ۵ دقیقه‌ی بیت‌کوین به مشترکان 🔔 (خواست کاربر، ۲۱ نوامبر)."""
         import pandas as pd
@@ -194,8 +211,9 @@ class Telegram:
 
     def alert_loop(self):
         """فقط هشدار گپ (کاربر، ۲۲ نوامبر): گپ‌های ۱ و ۵ دقیقه‌ی طلا، و شنبه/یکشنبه بیت‌کوین، به مشترکان 🔔."""
+        from .edge_alerts import EdgeWatch
         from .gap_alerts import GapAlerter, M5GapAlerter, live_candles, m5_candles
-        alerter, m5gaps = GapAlerter(), M5GapAlerter()
+        alerter, m5gaps, edge = GapAlerter(), M5GapAlerter(), EdgeWatch()
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
         while True:
             try:
@@ -207,8 +225,12 @@ class Telegram:
                     df = live_candles()
                     self.alert_tick(alerter, df, m5_candles)
                     self.m5gap_tick(m5gaps, df, chats=self.alert_chats)
+                    try:
+                        self.edge_tick(edge, df, m5_candles)
+                    except Exception as e:
+                        print("edge alert error:", e)
                 else:
-                    alerter.last_closed = m5gaps.last_closed = None   # کسی گوش نمی‌دهد: از همان لحظه‌ی روشن شدن
+                    alerter.last_closed = m5gaps.last_closed = edge.last_closed = None   # کسی گوش نمی‌دهد: از همان لحظه‌ی روشن شدن
             except Exception as e:
                 print("alert loop error:", e)
             time.sleep(ALERT_POLL)

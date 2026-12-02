@@ -232,6 +232,18 @@ var is set on Render it overrides the default — it must then be changed there 
   bid/ask for gold; define the "turn"; Render must stay on). A "floating" entry offset (ATR / wick / step-down) was
   discussed but parked.
 
+**⚠️ M5 range edge alerts (2 Dec, user: "when price reaches the edge of the 5-min range, an alert — not buy or sell;
+the edge is a zone, not one number"; to the 🔔 subscribers, no own button), gold only, `bot/edge_alerts.py`:** M5
+structure = `bot/phases.classify` (port of research/classify.py: spikes, channels, ranges; identical output) on the
+last 250 CLOSED M5 candles (`m5_candles`, refetched once per new M5 bar) → live range = a range lasting until ≤ 5 M5
+bars ago with the last close not > 50% of its height outside. Zones: top = top − 20% … top + 10% of the height,
+bottom mirror. First closed M1 candle whose high (low) reaches the zone → one alert; the same edge again only after a
+M1 close crosses the middle of the range AND ≥ 10 min later; a different range (boxes overlap < 50%) resets. No alert
+in the Off session. Picture: last 120 M1 candles, grey M5 range box with prices, red top / green bottom zone band.
+Caption: "⚠️ Price at the TOP/BOTTOM of the M5 range · XAUUSD / 📦 M5 range lo–hi ($h, N min) / 🎯 zone lo–hi ·
+visit N / 🕒 time Tehran". Replay of 19 Aug on broker data: 6 alerts. `TelegramBot.edge_tick` in the alert loop.
+Not yet answered by the user: also an alert when the range breaks? BTC on weekends?
+
 ## M1 + M5 structure picture (research, 2 Dec) — user: "this structure is excellent" (picture #18)
 Scripts in `research/` (copied from the scratchpad; run from a folder that has `label_pics.py`; they load the gold CSV).
 `classify.py` labels every M1 (or M5) candle: **S spike** (≥ 2 strong same-direction candles: body ≥ avg body of 20,
@@ -246,7 +258,12 @@ pic 2 R1 was a micro bull channel, not a range; pic 18 range runs from after the
 M1 phases in colour on top. User's view: an M5 range of ~$20 can hold M1 spikes inside it. **Uses future candles
 (range extension, channel trimming) → for live signals it must be rewritten past-only.** Not in the bot.
 Known issues: M5 channel too wide when it starts at a spike (pic 2), M5 range 18:10–20:10 in pic 2 missed.
-Next (user asked 2 Dec): can gaps be signalled inside these structures?
+**Gap context test, Jan–Feb 2026 gold (all legs, swing SL, 1:1, no spread, M5 context past-only, `research/` +
+scratchpad `ctxbt.py`):** 1,467 gaps, 49.5%, −15R. By M5 context: no clear structure 730 / −20R; M5 range middle 154 /
++8R; range edge toward the middle (fading the edge) 80 / 45% / −8R; range edge toward outside 260 / 52% / +10R; just
+broke a range, gap WITH the breakout 37 / 62% / +9R (Jan +2, Feb +7); M5 channel WITH 61 / 39% / −13R, AGAINST
+47 / +3R; after an M5 spike WITH 59 / −3R. All within noise (±16R ≈ 1 sd for 260 trades) → no rule from it yet.
+
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
@@ -269,7 +286,8 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
 
 ## Files
 - `bot/telegram_bot.py` — buttons, commands, backtest flows, all-pairs scan; polling loop survives Telegram 409.
-- `bot/gap.py` (setup), `bot/gap_backtest.py` (backtest, reports, all-pairs table), `bot/gap_pictures.py` (loser
+- `bot/phases.py` (spike/channel/range classifier), `bot/edge_alerts.py` (M5 range edge alerts),
+  `bot/gap.py` (setup), `bot/gap_backtest.py` (backtest, reports, all-pairs table), `bot/gap_pictures.py` (loser
   pictures), `bot/mtf.py` (M1 + M5 picture), `bot/structure3.py`, `bot/structure.py`, `bot/data.py` (TradingView
   candles), `bot/config.py` (symbols, timeframes, sessions), `bot/main.py`.
 - `mt5/GoldbotGapEA.mq5` — MT5 Expert Advisor for the user's own Strategy Tester review (18 Nov): the M1 gap setup

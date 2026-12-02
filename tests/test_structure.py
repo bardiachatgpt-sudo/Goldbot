@@ -954,5 +954,65 @@ class TestPollingSurvivesConflict(unittest.TestCase):
         self.assertEqual(tg.bot.infinity_polling.call_count, 2)            # بعد از 409 دوباره وصل شد
 
 
+class TestEdgeAlerts(unittest.TestCase):
+    """هشدار رسیدن قیمت به لبه‌ی رنج ۵ دقیقه (کاربر، ۲ دسامبر)."""
+    RNG = dict(start=pd.Timestamp("2026-12-02 06:00", tz="UTC"), end=pd.Timestamp("2026-12-02 07:55", tz="UTC"),
+               top=4010.0, bot=4000.0, top_visits=2, bot_visits=2)
+
+    def m1(self, closes, start="2026-12-02 08:00"):
+        t = pd.date_range(start, periods=len(closes) + 1, freq="1min", tz="UTC")
+        c = np.r_[closes, closes[-1]].astype(float)
+        return pd.DataFrame({"Open": c, "High": c + .2, "Low": c - .2, "Close": c}, index=t)
+
+    def run_edge(self, path):
+        from bot import edge_alerts
+        ew = edge_alerts.EdgeWatch()
+        out = []
+        with mock.patch.object(edge_alerts, "live_range", lambda m5: dict(self.RNG)):
+            src = lambda: pd.DataFrame({"Close": [1.0]}, index=[pd.Timestamp("2026-12-02 07:55", tz="UTC")])
+            base = [4005.0] * 40
+            ew.poll(self.m1(base), src)                                   # اولین بار: فقط شروع
+            for k in range(1, len(path) + 1):
+                out += ew.poll(self.m1(base + path[:k]), src)
+        return out
+
+    def test_one_alert_per_visit_and_rearm_after_middle(self):
+        up = [4006, 4008, 4009, 4009.5, 4008.5, 4009.2]                 # رسیدن به ناحیه‌ی بالا (از 4008) و ماندن آنجا
+        back = [4007, 4004.5]                                            # کلوز زیر وسط (4005) → لبه دوباره فعال
+        wait = [4006] * 10
+        evs = self.run_edge(up + back + wait + [4009])
+        self.assertEqual([e["side"] for e in evs], [1, 1])               # دو بار رسیدن به بالا = دو هشدار
+        self.assertEqual(evs[0]["zone"], (4008.0, 4011.0))               # ناحیه: ۲۰٪ داخل + ۱۰٪ بیرون
+        self.assertEqual([e["visit"] for e in evs], [3, 4])
+
+    def test_no_second_alert_without_going_back_to_the_middle(self):
+        evs = self.run_edge([4009, 4006, 4007] + [4006] * 12 + [4009])   # کلوز هرگز زیر وسط نرفت
+        self.assertEqual(len(evs), 1)
+
+    def test_bottom_zone_and_caption_has_no_buy_or_sell(self):
+        from bot import edge_alerts
+        evs = self.run_edge([4004, 4001.5])
+        self.assertEqual(evs[0]["side"], -1)
+        cap = edge_alerts.EdgeWatch().caption(evs[0])
+        self.assertIn("BOTTOM", cap)
+        self.assertIn("4000.00–4010.00", cap)
+        self.assertNotIn("BUY", cap.upper())
+        self.assertNotIn("SELL", cap.upper())
+        self.assertTrue(edge_alerts.EdgeWatch().picture(evs[0]).startswith(b"\x89PNG"))
+
+    def test_live_range_on_synthetic_m5(self):
+        from bot import edge_alerts
+        rs = np.random.default_rng(3)
+        n = 200
+        trend = np.r_[np.linspace(3900, 4000, 120), 4000 + 4 * np.sin(np.arange(80) / 3)]
+        c = trend + rs.normal(0, .3, n)
+        o = np.r_[c[0], c[:-1]]
+        t = pd.date_range("2026-12-01", periods=n, freq="5min", tz="UTC")
+        m5 = pd.DataFrame({"Open": o, "High": np.maximum(o, c) + 2, "Low": np.minimum(o, c) - 2, "Close": c}, index=t)
+        r = edge_alerts.live_range(m5)
+        self.assertIsNotNone(r)
+        self.assertTrue(r["bot"] < 3995 and r["top"] > 4005, r)
+
+
 if __name__ == "__main__":
     unittest.main()
