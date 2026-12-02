@@ -363,6 +363,13 @@ M15 $11–17). → No edge in trend continuation; the sweep-reversal setup (SW 2
 SW 20 lh 56 / −4R, SW 10 / SW 20 without lh ≈ 0 (0.2–0.4 setups a day, median stop $11–16, t < 0) → no edge on M5;
 the gold M1 SW 20 lh result stays alone (and with FX negative, partly-overfit is likely). 2–3 good setups a day not
 reached: SW 10 on M1 gives ~2.3/day but ≈ 0R.
+**Pullback on the lower TF (user 2 Dec: "the pullback must be seen on the lower timeframe") = the M1 sweep-reversal
+setup only WITH the higher-TF trend (`research/htf.py <pkl…>`: M5 / M15 / H1 fractal ±2 swings, past-only; trend up =
+last two swing highs and lows rising):** M15 WITH helps for SW 15 / 20 / 30 in both halves of the year, M15 AGAINST
+≈ 0 or negative. Edge entry, after spread: SW 20 lh + M15 WITH → liq 86 / 49% / +45R (avg +0.52, t 2.2), **1R 89 /
+64% / +23R (t 2.5, 9/11 months)**, 2R 89 / +23R; SW 30 → 1R 57 / 67% / +18R; SW 15 → liq 124 / +24R (9/11), 1R 55%.
+SW 10 lh (2.5/day overall, +28R) + M15 WITH ≈ 0. Adding "M5 against" (pullback visible on M5) halves the count for a
+small gain. M5 trend WITH is rare (0.1–0.4/day). H1 WITH/AGAINST mixed. Count only ~0.4–0.5 a day (SW 20 / 15).
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
