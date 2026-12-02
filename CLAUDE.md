@@ -458,6 +458,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   or "? trend flip" when a body passes the MS start (not taught; treated as a reversal). Drawn for the LAST 2 DAYS OF
   THE BROKER CSV (13–17 Nov 2026) — the real last two days are not in the cloud (data ends 17 Nov; TradingView not
   reachable here) → needs a fresh export from the user or a live bot command.
+- **User 3 Dec: "you are making it too complicated"** → keep the structure pictures and explanations SIMPLE (few
+  marks, short text); ask before adding anything the user did not teach.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
