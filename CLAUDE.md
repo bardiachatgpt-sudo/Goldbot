@@ -421,6 +421,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   line from the market-structure high to the right = the level whose break confirms the next uptrend. Green dots =
   market-structure points (previous high, MS low, MS high, correction low). Downtrend = mirror. Not yet taught: what
   happens if the correction goes below the MS low.
+  User 3 Dec: candle charts please; "the pullbacks with the dashed lines, still above the previous low, are what define
+  the uptrend structure — if THEY are violated we are in the corrective phase" (= the pullback-end points; the last one
+  broken → correction). `research/msfull_c.py` = candle version (dashed violations in the main phase, orange ends,
+  green MS points, BOS lines, correction candles pale).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
