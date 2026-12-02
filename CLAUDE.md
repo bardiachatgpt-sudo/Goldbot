@@ -394,6 +394,13 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   corrective phase** (uptrend on its high, downtrend on its low), from the violating candle to the end. No boxes /
   no shading (user). The overall trend does NOT flip at every pullback (my first try flipped it — wrong); how the
   user decides the overall trend live is NOT yet taught (pictures use the 9-h window's net move = hindsight).
+- **Test (user 3 Dec: "after the M15 pullback ends, take the first M1 gap in the direction — how much does it give?";
+  `research/pbgap.py`):** M15 pullback-end (HL confirmed at the close of that candle; both directions run, since the
+  user's live trend rule is not taught yet) → first same-side M1 gap within 60 min → bot gap rule (entry 1 pipette
+  beyond the previous candle within 30 bars, swing SL, 1R / 2R), no Off session, after spread: no filter 6,169 (27/day)
+  / 47.5% / −509R (1R), −466R (2R), 0–2/11 months +; with the M15 fractal trend WITH 1,764 / 45% / −234R; AGAINST
+  −98R; H1 trend WITH 1,730 / 50% / −57R (1R), −6R (2R); M15 & H1 WITH 503 / −56R. → negative everywhere; the key
+  missing piece is the user's own rule for the overall trend (the candle structure alone fires ~27 times a day).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk

@@ -45,10 +45,9 @@ for k, st in enumerate(rng.choice(cands, 2, replace=False)):
             y = l[e[1]] if trend > 0 else h[e[1]]
             ax.plot([e[1], e[2]], [y, y], ls=(0, (3, 3)), color="#374151", lw=1.3, zorder=4); vi = e[2]
         elif vi is not None:
-            corr[vi:e[1]] = True; main[vi:e[1]] = False
-            if e[1] == vi: corr[vi] = True            # پولبک یک‌کندلی: هم زرد هم قرمز
+            corr[vi + 1:e[1]] = True                  # کندل نقض‌کننده (خط‌چین) زرد نمی‌گیرد (کاربر)
             vi = None
-    if vi is not None: corr[vi:] = True; main[vi:] = False
+    if vi is not None: corr[vi + 1:] = True
     for x in range(W):
         hi, lo = (h[x], l[x]) if trend > 0 else (l[x], h[x])
         d_ = .025 * span * (1 if trend > 0 else -1)
@@ -62,5 +61,5 @@ for k, st in enumerate(rng.choice(cands, 2, replace=False)):
     ax.set_xlim(-1, W); ax.grid(color="#DADDE3")
     ax.set_title(f"XAUUSD M15 · {tt[0]:%a %d %b %Y} Tehran · trend {'UP' if trend > 0 else 'DOWN'} · dashed = violation · yellow = corrective phase · red = end of pullback",
                  loc="left", fontsize=11, fontweight="bold")
-    plt.tight_layout(); plt.savefig(f"pb/v5down_{k+1}.png", facecolor=BGc); plt.close(fig)
+    plt.tight_layout(); plt.savefig(f"pb/v6down_{k+1}.png", facecolor=BGc); plt.close(fig)
 print("ok", len(cands))
