@@ -475,7 +475,13 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   opinion, not tested):** (1) FVG = C3 closes inside C2's upper WICK (not above C2 high) → wait for the retrace into the
   gap / its 50%, long, stop below the gap; (2) BREAKAWAY gap = C3 closes ABOVE C2's high → strong, may not come back;
   (3) IFVG = C3 closes inside C2's BODY → weak; if later a close goes below the WHOLE gap it becomes an inverse FVG →
-  short on the retest, stop above it. Measurable on the gold CSV (only if the user asks).
+  short on the retest, stop above it. **Tested 3 Dec (user asked; `research/fvg3.py`, TF env 1/5/15, gold 11 months,
+  every gap, both sides, no Off, after spread, candle path for two-sided bars):** video trades lose everywhere, even
+  before spread: retrace to the gap EDGE + stop beyond the gap, 1:1 win 28–35% (M1 −5.5k…−17k R per type, M15 −264…−596R),
+  50% entry worse (20–25%), IFVG short on the retest 1:1 win 28–31% (all negative, 0/11 months). → once price comes back
+  into a gap it usually goes THROUGH it; gap edges are not support/resistance here. Our old bot entry split by type:
+  M1 all ≈ 47% / negative; M5 breakaway 5,190 / 51% / +46R (6/11), M15 breakaway 1,560 / 51.5% / +37R (7/11), ifvg-type
+  M15 +19R — ≈ noise. No rule.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
