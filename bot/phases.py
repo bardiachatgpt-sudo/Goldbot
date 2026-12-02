@@ -52,6 +52,25 @@ def spikes(o, h, l, c):
     return out
 
 
+def micro(o, h, l, c, atr):
+    """میکروکانال: ≥ ۵ کندل که کف هیچ کندلی زیر کف کندل قبلی نرود (نزولی: سقف بالاتر نرود)، تلورانس 0.03 ATR،
+    حرکت ≥ 2 ATR و ≥ ۷۰٪ کلوزها هم‌جهت."""
+    out, n = [], len(c)
+    for sd in (1, -1):
+        i = 1
+        while i < n:
+            j = i
+            while j + 1 < n and np.isfinite(atr[j + 1]) and (
+                    (l[j + 1] >= l[j] - .03 * atr[j + 1]) if sd > 0 else (h[j + 1] <= h[j] + .03 * atr[j + 1])):
+                j += 1
+            s = i - 1
+            if j - s + 1 >= 5 and np.isfinite(atr[j]) and (c[j] - o[s]) * sd >= 2 * atr[j] and \
+                    np.mean(np.diff(c[s:j + 1]) * sd > 0) >= .7:
+                out.append(dict(s=s, e=j, side=sd, lo=float(l[s:j + 1].min()), hi=float(h[s:j + 1].max())))
+            i = j + 1
+    return out
+
+
 def _range_episodes(h, l, c, atr):
     n = len(c)
     inr = [box_at(h, l, c, atr, i) for i in range(n)]
@@ -112,7 +131,7 @@ def channels(h, l, c, atr, nostart, minlen=15, maxlen=150):
     return out
 
 
-def classify(df):
+def classify(df, with_micro=False):
     """df: کندل‌های بسته‌شده (Open/High/Low/Close). خروجی dict(R=رنج‌ها, C=کانال‌ها, S=اسپایک‌ها)، اندیس نسبت به df.
     رنج: s, e, top, bot. کانال: s, e, a, b (خط کلوز از s)، up, dn, side. اسپایک: s, e, side, lo, hi."""
     o, h, l, c = (df[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
@@ -182,4 +201,7 @@ def classify(df):
             continue
         f = a_ + b_ * np.arange(e1 - s1 + 1)
         C2.append(dict(s=s1, e=e1, a=a_, b=b_, up=(h[s1:e1 + 1] - f).max(), dn=(l[s1:e1 + 1] - f).min(), side=sd))
-    return dict(R=R, C=C2, S=S)
+    out = dict(R=R, C=C2, S=S)
+    if with_micro:
+        out["MC"] = micro(o, h, l, c, atr)
+    return out

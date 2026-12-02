@@ -969,7 +969,7 @@ class TestEdgeAlerts(unittest.TestCase):
         ew = edge_alerts.EdgeWatch()
         out = []
         with mock.patch.object(edge_alerts, "live_range", lambda m5: dict(self.RNG)):
-            src = lambda: pd.DataFrame({"Close": [1.0]}, index=[pd.Timestamp("2026-12-02 07:55", tz="UTC")])
+            src = lambda: pd.DataFrame({"Close": [4005.0]}, index=[pd.Timestamp("2026-12-02 07:55", tz="UTC")])
             base = [4005.0] * 40
             ew.poll(self.m1(base), src)                                   # اولین بار: فقط شروع
             for k in range(1, len(path) + 1):
@@ -1012,6 +1012,66 @@ class TestEdgeAlerts(unittest.TestCase):
         r = edge_alerts.live_range(m5)
         self.assertIsNotNone(r)
         self.assertTrue(r["bot"] < 3995 and r["top"] > 4005, r)
+
+
+class TestStructAlerts(unittest.TestCase):
+    """هشدار تغییر ساختار ۵ دقیقه (کاربر، ۲ دسامبر)."""
+
+    def run_states(self, states, closes):
+        """states: برای هر کندل ۵ دقیقه (رنج یا None، کانال side، اسپایک)؛ خروجی: متن رویدادها به ترتیب."""
+        from bot import edge_alerts
+        sw = edge_alerts.StructWatch(sessions=False)
+        out = []
+        base = pd.Timestamp("2026-12-02 08:00", tz="UTC")
+        for k, ((rng, ch, sp), cl) in enumerate(zip(states, closes)):
+            t5 = pd.date_range(base - pd.Timedelta(minutes=5 * 99), periods=100 + k, freq="5min", tz="UTC")
+            m5 = pd.DataFrame({"Open": cl, "High": cl, "Low": cl, "Close": [4000.0] * (len(t5) - 1) + [cl]}, index=t5)
+            n = min(len(m5), edge_alerts.M5_BARS)
+            kk = dict(R=[], C=[dict(s=n - 10, e=n - 1, side=ch)] if ch else [],
+                      S=[dict(s=98, e=n - 1, side=sp, lo=cl - 5, hi=cl)] if sp else [])
+            t1 = pd.date_range(t5[-1] + pd.Timedelta(minutes=5), periods=31, freq="1min", tz="UTC")
+            df1 = pd.DataFrame({"Open": cl, "High": cl, "Low": cl, "Close": cl}, index=t1)
+            with mock.patch.object(edge_alerts, "classify5", lambda seg: kk), \
+                    mock.patch.object(edge_alerts, "live_range", lambda m5: dict(rng) if rng else None):
+                for ev in sw.poll(df1, lambda: m5):
+                    out.append(ev["texts"])
+        return out
+
+    R = dict(start=pd.Timestamp("2026-12-02 06:00", tz="UTC"), end=None, top=4010.0, bot=4000.0,
+             top_visits=0, bot_visits=0)
+
+    def test_range_break_failed_break_and_channel(self):
+        R = self.R
+        states = [(None, 0, 0), (R, 0, 0), (R, 0, 0), (None, 0, 0), (R, 0, 0), (None, 0, 0), (None, 1, 0),
+                  (None, 0, 0), (None, 1, 0)]
+        closes = [4005, 4001, 4005, 3995, 4002, 3990, 3990, 3990, 3990]
+        ev = self.run_states(states, closes)
+        flat = [t for e in ev for t in e]
+        self.assertIn("New M5 RANGE 4000.00–4010.00", flat[0])
+        self.assertIn("BROKEN DOWN", flat[1])
+        self.assertIn("Back inside", flat[2])
+        self.assertIn("BROKEN DOWN", flat[3])
+        self.assertIn("M5 CHANNEL UP", flat[4])
+        self.assertEqual(len(flat), 5)                      # کانالی که لحظه‌ای دیده نشد دوباره خبر داده نمی‌شود
+
+    def test_small_poke_outside_is_not_a_break(self):
+        ev = self.run_states([(None, 0, 0), (self.R, 0, 0), (None, 0, 0)], [4005, 4005, 3998])   # ۲۰٪ بیرون < ۲۵٪
+        self.assertEqual(len(ev), 1)
+
+    def test_spike_once_and_picture(self):
+        from bot import struct_picture
+        ev = self.run_states([(None, 0, 0), (None, 0, 1), (None, 0, 1)], [4005, 4005, 4005])
+        self.assertEqual(len(ev), 1)
+        self.assertIn("M5 SPIKE UP", ev[0][0])
+        rs = np.random.default_rng(2)
+        c = 4000 + np.cumsum(rs.normal(0, .4, 600))
+        o = np.r_[c[0], c[:-1]]
+        t = pd.date_range("2026-12-02", periods=600, freq="1min", tz="UTC")
+        m1 = pd.DataFrame({"Open": o, "High": np.maximum(o, c) + .3, "Low": np.minimum(o, c) - .3, "Close": c}, index=t)
+        m5 = m1.resample("5min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"})
+        png, now = struct_picture.draw(m1, m5, "test", zone=(c[-1] - 1, c[-1] + 1, 1))
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        self.assertTrue(now.startswith("M1"))
 
 
 if __name__ == "__main__":

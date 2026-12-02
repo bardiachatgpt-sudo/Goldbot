@@ -10,7 +10,7 @@ import time
 import telebot
 from telebot import types
 
-from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TIMEFRAMES, label
+from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
 VERSION = "gap alerts only · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday"
@@ -178,22 +178,55 @@ class Telegram:
                 except Exception as e:
                     print("alert send error:", chat, e)
 
-    def edge_tick(self, edge, df, m5_source):
-        """قیمت به ناحیه‌ی بالا / پایین رنج ۵ دقیقه رسید (کاربر، ۲ دسامبر) → عکس + متن به مشترکان 🔔. بدون خرید / فروش."""
-        for ev in edge.poll(df, m5_source):
+    def _struct_png(self, title, zone=None):
+        """عکس ساختار: کندل‌های ۱ دقیقه (۶۰۰ تا، ۴ ساعت آخر در عکس) + ساختار ۵ دقیقه خاکستری + اتفاقات ۱ دقیقه رنگی."""
+        from .gap_alerts import live_candles, m5_candles
+        from .struct_picture import draw
+        m1 = live_candles(n_bars=600)
+        m5 = m5_candles()
+        if m1 is None or m5 is None:
+            return None, ""
+        return draw(m1.iloc[:-1], m5, title, zone=zone)
+
+    def _send_all(self, png, cap, label):
+        for chat in list(self.alert_chats):
             try:
-                png = edge.picture(ev)
+                if png:
+                    self.bot.send_photo(chat, png, caption=cap)
+                else:
+                    self.bot.send_message(chat, cap)
             except Exception as e:
-                print("edge picture error:", e)
-                png = None
-            for chat in list(self.alert_chats):
+                print(f"{label} send error:", chat, e)
+
+    def edge_tick(self, edge, df, m5_source):
+        """قیمت به ناحیه‌ی بالا / پایین رنج ۵ دقیقه رسید (کاربر، ۲ دسامبر) → عکس ساختار + متن به مشترکان 🔔. بدون خرید / فروش."""
+        for ev in edge.poll(df, m5_source):
+            png, m1_now = None, ""
+            try:
+                where = "TOP" if ev["side"] > 0 else "BOTTOM"
+                png, m1_now = self._struct_png(f"{edge.sym} M1 · price at the {where} of the M5 range · "
+                                               f"{ev['t'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
+                                               zone=(ev["zone"][0], ev["zone"][1], ev["side"]))
+            except Exception as e:
+                print("edge structure picture error:", e)
+            if png is None:
                 try:
-                    if png:
-                        self.bot.send_photo(chat, png, caption=edge.caption(ev))
-                    else:
-                        self.bot.send_message(chat, edge.caption(ev))
+                    png = edge.picture(ev)
                 except Exception as e:
-                    print("edge send error:", chat, e)
+                    print("edge picture error:", e)
+            cap = edge.caption(ev) + (f"\n🔍 {m1_now}" if m1_now else "")
+            self._send_all(png, cap, "edge")
+
+    def struct_tick(self, watch, df, m5_source):
+        """ساختار ۵ دقیقه عوض شد (کاربر، ۲ دسامبر) → عکس ساختار (۵ دقیقه خاکستری + ۱ دقیقه رنگی) + متن به مشترکان 🔔."""
+        for ev in watch.poll(df, m5_source):
+            png, m1_now = None, ""
+            try:
+                png, m1_now = self._struct_png(f"{watch.sym} M1 · M5 structure changed · "
+                                               f"{ev['t'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran")
+            except Exception as e:
+                print("structure picture error:", e)
+            self._send_all(png, watch.caption(ev, m1_now), "structure")
 
     def btc_tick(self, btc1, btc5, now=None):
         """آخر هفته (شنبه و یکشنبه به وقت تهران): گپ‌های ۱ و ۵ دقیقه‌ی بیت‌کوین به مشترکان 🔔 (خواست کاربر، ۲۱ نوامبر)."""
@@ -211,9 +244,9 @@ class Telegram:
 
     def alert_loop(self):
         """فقط هشدار گپ (کاربر، ۲۲ نوامبر): گپ‌های ۱ و ۵ دقیقه‌ی طلا، و شنبه/یکشنبه بیت‌کوین، به مشترکان 🔔."""
-        from .edge_alerts import EdgeWatch
+        from .edge_alerts import EdgeWatch, StructWatch
         from .gap_alerts import GapAlerter, M5GapAlerter, live_candles, m5_candles
-        alerter, m5gaps, edge = GapAlerter(), M5GapAlerter(), EdgeWatch()
+        alerter, m5gaps, edge, struct = GapAlerter(), M5GapAlerter(), EdgeWatch(), StructWatch()
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
         while True:
             try:
@@ -226,11 +259,16 @@ class Telegram:
                     self.alert_tick(alerter, df, m5_candles)
                     self.m5gap_tick(m5gaps, df, chats=self.alert_chats)
                     try:
+                        self.struct_tick(struct, df, m5_candles)
+                    except Exception as e:
+                        print("structure alert error:", e)
+                    try:
                         self.edge_tick(edge, df, m5_candles)
                     except Exception as e:
                         print("edge alert error:", e)
                 else:
-                    alerter.last_closed = m5gaps.last_closed = edge.last_closed = None   # کسی گوش نمی‌دهد: از همان لحظه‌ی روشن شدن
+                    alerter.last_closed = m5gaps.last_closed = edge.last_closed = None
+                    struct.m5_key = None   # کسی گوش نمی‌دهد: از همان لحظه‌ی روشن شدن
             except Exception as e:
                 print("alert loop error:", e)
             time.sleep(ALERT_POLL)

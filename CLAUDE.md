@@ -242,7 +242,20 @@ M1 close crosses the middle of the range AND ≥ 10 min later; a different range
 in the Off session. Picture: last 120 M1 candles, grey M5 range box with prices, red top / green bottom zone band.
 Caption: "⚠️ Price at the TOP/BOTTOM of the M5 range · XAUUSD / 📦 M5 range lo–hi ($h, N min) / 🎯 zone lo–hi ·
 visit N / 🕒 time Tehran". Replay of 19 Aug on broker data: 6 alerts. `TelegramBot.edge_tick` in the alert loop.
-Not yet answered by the user: also an alert when the range breaks? BTC on weekends?
+**Since 2 Dec (later) both M5 alerts send the STRUCTURE PICTURE** (user: "alert me when the 5-min structure changes
+or reaches the edge, and draw what happens on M1 inside that structure"): `bot/struct_picture.draw(m1, m5, title,
+zone)` = the praised combo look, past-only: last 240 of 600 fetched M1 candles (`live_candles(n_bars=600)`), M5
+phases grey behind (range with prices and $ height, channel band, spike), M1 phases in colour (R blue, C teal/orange,
+MC purple frame, S green/red; `phases.classify(..., with_micro=True)`, `phases.micro`), edge zone band for edge
+alerts; caption gets "🔍 M1 now: …" (last M1 phase). Old 120-candle edge picture only as fallback.
+**🧭 M5 structure-change alerts (`edge_alerts.StructWatch`, `TelegramBot.struct_tick`, 🔔 subscribers, gold, no Off
+session):** checked once per new closed M5 candle (shared `classify5` cache with the edge alerts): "⚡ M5 SPIKE
+UP/DOWN (lo–hi)" (new spike ending ≤ 1 bar ago, once per spike start); "📦 New M5 RANGE lo–hi ($h) · price now at the
+TOP/BOTTOM" (the edge alert for that side is then skipped); "🚀/🔻 M5 range … BROKEN UP/DOWN" only when an M5 close is
+≥ 25% of the height outside (`BREAK`; a smaller poke keeps the range); "↩️ Back inside the M5 range … (breakout
+failed)" if the same range returns within 60 min; "📈/📉 M5 CHANNEL UP/DOWN" (live channel ending ≤ 6 bars ago, no live
+range; the same side is not repeated until a range or the other side). Replay 18 Feb 03:00–20:00 UTC: 11 alerts.
+Not answered: a Telegram CHANNEL instead of the bot chat? BTC on weekends?
 
 ## M1 + M5 structure picture (research, 2 Dec) — user: "this structure is excellent" (picture #18)
 Scripts in `research/` (copied from the scratchpad; run from a folder that has `label_pics.py`; they load the gold CSV).
@@ -328,7 +341,8 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
 
 ## Files
 - `bot/telegram_bot.py` — buttons, commands, backtest flows, all-pairs scan; polling loop survives Telegram 409.
-- `bot/phases.py` (spike/channel/range classifier), `bot/edge_alerts.py` (M5 range edge alerts),
+- `bot/phases.py` (spike/channel/range/micro-channel classifier), `bot/edge_alerts.py` (M5 range edge alerts +
+  StructWatch structure-change alerts), `bot/struct_picture.py` (M5 grey + M1 colour picture),
   `bot/gap.py` (setup), `bot/gap_backtest.py` (backtest, reports, all-pairs table), `bot/gap_pictures.py` (loser
   pictures), `bot/mtf.py` (M1 + M5 picture), `bot/structure3.py`, `bot/structure.py`, `bot/data.py` (TradingView
   candles), `bot/config.py` (symbols, timeframes, sessions), `bot/main.py`.

@@ -15,6 +15,7 @@ from .config import TEHRAN, session_of
 M5_BARS = 250
 IN_ZONE, OUT_ZONE = 0.20, 0.10          # ناحیه‌ی لبه: ۲۰٪ داخل رنج + ۱۰٪ بیرون آن (نسبت به ارتفاع رنج)
 COOLDOWN = pd.Timedelta(minutes=10)     # هر لبه حداقل ۱۰ دقیقه بین دو هشدار
+BREAK = 0.25                             # شکست رنج: کلوز ۵ دقیقه حداقل ۲۵٪ ارتفاع بیرون از رنج
 LIVE_BARS = 5                            # رنج تا چند کندل ۵ دقیقه‌ی قبل هنوز زنده حساب شود
 PICTURE_BARS = 120
 BG = "#FBF8F1"
@@ -27,13 +28,25 @@ def zones(top, bot):
     return (top - IN_ZONE * hgt, top + OUT_ZONE * hgt), (bot - OUT_ZONE * hgt, bot + IN_ZONE * hgt)
 
 
+_CACHE = {}
+
+
+def classify5(seg):
+    """classify روی کندل‌های ۵ دقیقه، با حافظه (هشدار لبه و هشدار تغییر ساختار یک بار حساب می‌کنند)."""
+    from .phases import classify
+    key = (seg.index[-1], len(seg), float(seg.Close.values[-1]))
+    if key not in _CACHE:
+        _CACHE.clear()
+        _CACHE[key] = classify(seg)
+    return _CACHE[key]
+
+
 def live_range(m5):
     """m5: کندل‌های ۵ دقیقه‌ی بسته‌شده. رنج زنده dict(start, end, top, bot, top_visits, bot_visits) یا None."""
-    from .phases import classify
     if m5 is None or len(m5) < 60:
         return None
     seg = m5.tail(M5_BARS)
-    k = classify(seg)
+    k = classify5(seg)
     n = len(seg)
     live = [r for r in k["R"] if r["e"] >= n - LIVE_BARS]
     if not live:
@@ -81,6 +94,13 @@ class EdgeWatch:
             new["top_visits"], new["bot_visits"] = old["top_visits"], old["bot_visits"]   # همان رنج: شمارش و حالت می‌ماند
         elif new is not None or old is not None:
             self.armed = {1: True, -1: True}                                          # رنج تازه (یا رنج تمام شد)
+            if new is not None:                       # قیمت همین الان در ناحیه‌ای است → در خبر «رنج تازه» گفته شد
+                close = float(m5.Close.values[-1])
+                (tz_lo, _), (_, bz_hi) = zones(new["top"], new["bot"])
+                if close >= tz_lo:
+                    self.armed[1] = False
+                if close <= bz_hi:
+                    self.armed[-1] = False
         self.rng = new
 
     @staticmethod
@@ -188,3 +208,88 @@ class EdgeWatch:
         fig.savefig(buf, format="png", facecolor=BG)
         plt.close(fig)
         return buf.getvalue()
+
+
+# ------------------------------------------------------------------ تغییر ساختار ۵ دقیقه (کاربر، ۲ دسامبر)
+class StructWatch:
+    """با بسته شدن هر کندل ۵ دقیقه، وضع ساختار ۵ دقیقه (فقط گذشته) را با قبلی مقایسه می‌کند. رویدادها:
+    اسپایک ۵ دقیقه‌ی تازه · رنج تازه · رنج شکسته شد (بالا / پایین) · کانال تازه یا عوض شدن جهت کانال.
+    سشن Off هشدار ندارد (وضع به‌روز می‌شود)."""
+
+    def __init__(self, sym="XAUUSD", sessions=True):
+        self.sym = sym
+        self.sessions = sessions
+        self.m5_key = None
+        self.rng = None
+        self.chan = 0
+        self.spike_t = None
+        self.broken = None               # (رنج، زمان) آخرین رنجی که شکسته شد
+
+    def poll(self, df, m5_source):
+        """df: کندل‌های ۱ دقیقه (آخری در حال تشکیل). خروجی: [] یا [dict(t, texts, m5)] یک رویداد برای هر کندل ۵ دقیقه."""
+        if df is None or len(df) < 30:
+            return []
+        last = df.index[-2]
+        key = (last + M1).floor("5min") - F5
+        if key == self.m5_key:
+            return []
+        m5 = m5_source() if m5_source else None
+        if m5 is None:
+            return []
+        m5 = m5[m5.index <= key]
+        if len(m5) < 60:
+            return []
+        first = self.m5_key is None
+        self.m5_key = key
+        seg = m5.tail(M5_BARS)
+        k = classify5(seg)
+        n = len(seg)
+        close = float(seg.Close.values[-1])
+        texts = []
+        sp = [z for z in k["S"] if z["e"] >= n - 2]
+        if sp and seg.index[sp[-1]["s"]] != self.spike_t:
+            self.spike_t = seg.index[sp[-1]["s"]]
+            z = sp[-1]
+            texts.append(f"⚡ M5 SPIKE {'UP' if z['side'] > 0 else 'DOWN'} ({z['lo']:.2f}–{z['hi']:.2f})")
+        r = live_range(m5)
+        old = self.rng
+        if old is not None and (r is None or not EdgeWatch._same(old, r)):
+            hgt = old["top"] - old["bot"]
+            if close > old["top"] + BREAK * hgt:
+                texts.append(f"🚀 M5 range {old['bot']:.2f}–{old['top']:.2f} BROKEN UP")
+                self.broken, old = (old, key), None
+            elif close < old["bot"] - BREAK * hgt:
+                texts.append(f"🔻 M5 range {old['bot']:.2f}–{old['top']:.2f} BROKEN DOWN")
+                self.broken, old = (old, key), None
+            elif r is None:
+                r = old                       # رنج موقتاً دیده نشد ولی قیمت هنوز نزدیک آن است → همان رنج
+        back = r is not None and old is None and self.broken is not None and \
+            key - self.broken[1] <= pd.Timedelta(minutes=60) and EdgeWatch._same(self.broken[0], r)
+        if back:                              # شکست ناموفق: قیمت به همان رنج برگشت
+            texts.append(f"↩️ Back inside the M5 range {r['bot']:.2f}–{r['top']:.2f} (breakout failed)")
+            self.broken = None
+        elif r is not None and (old is None or not EdgeWatch._same(old, r)):
+            hgt = r["top"] - r["bot"]
+            p = (close - r["bot"]) / hgt
+            where = " · price now at the TOP" if p >= .8 else " · price now at the BOTTOM" if p <= .2 else ""
+            texts.append(f"📦 New M5 RANGE {r['bot']:.2f}–{r['top']:.2f} (${hgt:.1f}){where}")
+        self.rng = r
+        if r is not None:
+            self.chan = 0                     # بعد از رنج، کانال بعدی (هر جهت) دوباره خبر داده می‌شود
+        ch = [z for z in k["C"] if z["e"] >= n - 6]
+        side = ch[-1]["side"] if ch and r is None else 0
+        if side and side != self.chan:        # همان کانال که لحظه‌ای دیده نشد دوباره خبر داده نمی‌شود
+            texts.append(f"{'📈' if side > 0 else '📉'} M5 CHANNEL {'UP' if side > 0 else 'DOWN'}")
+            self.chan = side
+        if first or not texts:
+            return []
+        if self.sessions and session_of(last) == "Off":
+            return []
+        return [dict(t=last, texts=texts, k5=k, rng=r)]
+
+    def caption(self, ev, m1_now=""):
+        lines = [f"🧭 M5 structure changed · {self.sym}"] + ev["texts"]
+        if m1_now:
+            lines.append(f"🔍 {m1_now}")
+        lines.append(f"🕒 {ev['t'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran")
+        return "\n".join(lines)
