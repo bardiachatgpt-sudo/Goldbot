@@ -19,7 +19,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.70"
+#property version   "1.80"
 
 #include <Trade\Trade.mqh>
 
@@ -38,6 +38,7 @@ enum ENUM_HOURS { HOURS_ALL = 0,          // All hours
 input double     InpRiskPct      = 1.0;              // Risk per trade (% of balance)
 input bool       InpEveryTrade   = true;             // Take EVERY trade (many open at once); false = one trade at a time
 input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1)
+input bool       InpSLAddSpread  = true;             // Widen the stop by the spread (TP stays as the setup; lot follows the wider stop)
 input ENUM_SL    InpSLMode       = SL_SWING;         // Where the stop-loss goes
 input double     InpSLValue      = 0.5;              // SL value (fraction or price distance, see SL mode)
 input string     InpSLEdits      = "";               // Hand-moved stops: "2026.01.15 10:32=4012.50; 2026.02.03 16:05=3998.20"
@@ -1118,6 +1119,9 @@ void OnTick()
    double risk = MathAbs(sl - entry);
    if(risk <= 0 || (sl - entry) * pSide > 0) return;           // entry beyond the stop: wait (like the bot)
    double tp = R8(entry + pSide * InpRR * risk);
+   // user, 2 Dec: TP exactly as the setup, but the stop moved further by the current spread (≈ 1:0.9 in practice);
+   // the lot is sized on the wider stop, so the money risk stays InpRiskPct
+   if(InpSLAddSpread) sl = R8(sl - pSide * (ask - bid));
 
    string why = "";
    if(MaxLeg() > 0 && pLeg > MaxLeg()) why = "leg";

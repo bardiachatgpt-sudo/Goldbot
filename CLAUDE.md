@@ -292,6 +292,9 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   in MT5 options); nothing trades until TAKE (`pApproved`), then the normal trigger/entry; SKIP drops the gap; a new gap
   replaces the question; `InpConfirmSecs` > 0 = auto-skip after that many seconds (0 = wait); gaps outside the trading
   hours are not asked. AUTO = as before.
+  **v1.80 (2 Dec, user):** `InpSLAddSpread` (default true): TP stays exactly as the setup (entry ± RR × the original
+  stop distance), but the stop is moved further away by the current spread (Ask − Bid at entry) → in practice ≈ 1:0.9;
+  the lot is sized on the wider stop so the money risk stays `InpRiskPct`.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
