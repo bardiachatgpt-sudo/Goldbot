@@ -351,6 +351,14 @@ months +, t ≈ 2.0) vs premium edge 218 / +28R (avg +0.13); with a fixed 2R tar
 +38R) → the gain comes from the larger reward to the liquidity target, not a higher win rate (31% vs 47%). Asian
 range + Judas swing (`asia`: level = Asian low 19:00–24:00 NY, sweep 00:00–12:00 NY, reclaim within 30 min, target =
 Asian high): 467 trades, 13% win, −132R (liq), 1R ≈ 0, 2R −67R → no edge.
+**Trend-continuation FVG (user's 2nd post 2 Dec: HTF structure HH+HL with BOS, liquidity BSL above / SSL below,
+FVG in the direction of the structure; user wants 2–3 gold setups a day; `research/trendfvg.py <HTF> <LTF> [K]
+[first]`):** HTF fractal swings ±K (2) confirmed past-only; uptrend = last two swing highs and lows rising; LTF bullish
+FVG formed after the last HL and above it; limit entry back at its edge/middle within 60 min; SL = HL − 1 pipette;
+targets 1R / 2R / liq (highest high since the HL); no Off session. H1+M5: 11.4/day, all variants ≈ 0 (avg −0.03 …
++0.02R; 2R +62R on 2,599 = +0.024R); "first" = only the first FVG after each HL: 1.7/day, 2R +25R (avg +0.065, 7/11),
+others negative. M15+M1: 70/day ≈ 0; first: 7.4/day, all negative after spread. Stops are wide (H1 median $22–38,
+M15 $11–17). → No edge in trend continuation; the sweep-reversal setup (SW 20 lh, ~1.4/day) stays the best.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
