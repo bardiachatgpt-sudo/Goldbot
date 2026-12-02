@@ -1,0 +1,98 @@
+"""ساختار در دل ساختار (کاربر ۳ دسامبر): همان msfull_c + داخل کارکشن ساختار آینه (خط‌چین و نارنجی روی سقف‌ها، کف معتبر داخلی).
+شکل کاربر روی طلا ۱۵ دقیقه (لاین‌چارت): سقف قبلی (سبز) → کف مارکت استراکچر (سبز) → BOS (شکستن سقف قبلی) →
+پایان پولبک‌ها در فاز اصلی (نارنجی) → سقف مارکت استراکچر (سبز) → شکستن آخرین نارنجی (خط کوتاه) = روند اصلاحی (خط‌چین)
+→ کف روند اصلاحی (سبز) و خط BOS از سقف مارکت استراکچر به راست. نزولی آینه."""
+import sys, numpy as np, pandas as pd
+exec(open("label_pics.py").read().split("def ranges")[0])
+import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
+d = df.resample("15min", label="left", closed="left").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"}).dropna()
+H_, L_, C_ = d.High.values, d.Low.values, d.Close.values
+def main_phase(h, l, s0):
+    oranges, cmp_i, phase, ext_i, last = [], s0, "main", None, None
+    global VIOLS; VIOLS = []
+    for i in range(s0 + 1, len(h)):
+        c = cmp_i
+        if last is not None and l[i] < l[last]: return oranges, i
+        if h[i] <= h[c] and l[i] >= l[c]: continue
+        if phase == "main":
+            if l[i] < l[c]: phase, ext_i = "pb", i; VIOLS.append((c, i))
+        else:
+            if l[i] < l[ext_i]: ext_i = i
+            elif l[i] > l[c]: oranges.append(ext_i); last = ext_i; phase = "main"
+        cmp_i = i
+    return oranges, None
+def leg_pb(h, l, a, e):
+    """پولبک‌های یک لگ (بدون توقف) از a تا e: (VIOLS, oranges)."""
+    vi, orn, c, ph, ext = [], [], a, "main", None
+    for i in range(a + 1, e + 1):
+        if h[i] <= h[c] and l[i] >= l[c]: continue
+        if ph == "main":
+            if l[i] < l[c]: ph, ext = "pb", i; vi.append((c, i))
+        else:
+            if l[i] < l[ext]: ext = i
+            elif l[i] > l[c]: orn.append(ext); ph = "main"
+        c = i
+    return vi, orn
+rng = np.random.default_rng(int(sys.argv[1]) if len(sys.argv) > 1 else 21)
+W, made = 120, 0
+for _ in range(20000):
+    if made >= 3: break
+    st = int(rng.integers(300, len(d) - W)); side = int(rng.choice([1, -1]))
+    if (d.index[st + W - 1] - d.index[st]) > pd.Timedelta(minutes=15 * (W + 4)): continue
+    h, l = (H_[st:st + W], L_[st:st + W]) if side > 0 else (-L_[st:st + W], -H_[st:st + W])
+    p = int(np.argmax(h[:35]))                                         # سقف قبلی
+    br = next((k for k in range(p + 1, W) if h[k] > h[p]), None)       # BOS
+    if br is None or br - p < 4: continue
+    s0 = p + int(np.argmin(l[p:br]))                                   # کف مارکت استراکچر
+    if (h[p] - l[s0]) < 3 * np.mean(h[p:br] - l[p:br]): continue      # حرکت واضح
+    oranges, b = main_phase(h, l, s0); OV = list(VIOLS)
+    if b is None or len(oranges) < 2 or b > W - 20 or br > b: continue   # BOS باید قبل از پایان فاز اصلی باشد
+    mh = s0 + int(np.argmax(h[s0:b]))                                  # سقف مارکت استراکچر
+    br2 = next((k for k in range(b, W) if h[k] > h[mh]), None)
+    end = br2 if br2 is not None else W
+    cl = b + int(np.argmin(l[b:end]))
+    if end - mh < 20: made -= 0; continue
+    io, ib = main_phase(-l, -h, mh)                                    # ساختار نزولی داخل کارکشن
+    iv = [v for v in VIOLS if v[1] < end]; io = [i for i in io if i < end]
+    if ib is not None and ib >= end: ib = None
+    if len(io) < 2: continue                                  # کف روند اصلاحی
+    made += 1
+    pv, po = leg_pb(-l, -h, p, s0)                                     # لگ قبلی (سقف/کف قبلی → شروع مارکت استراکچر)، جهت مخالف
+    seg = d.iloc[st:st + W]; c = seg.Close.values; hi, lo = seg.High.values, seg.Low.values
+    LOW = (lambda i: lo[i]) if side > 0 else (lambda i: hi[i]); HIGH = (lambda i: hi[i]) if side > 0 else (lambda i: lo[i])
+    fig, ax = plt.subplots(figsize=(14, 7), dpi=100); BGc = "#D9DCE3"; fig.patch.set_facecolor(BGc); ax.set_facecolor(BGc)
+    import matplotlib.patches as P
+    op = seg.Open.values
+    for x in range(W):
+        up = c[x] >= op[x]; corr = x >= b
+        col_b = ("#9FD3A2" if up else "#8A8F98") if corr else ("#4CAF50" if up else "#2B2F36")   # روند اصلاحی کم‌رنگ‌تر
+        ax.vlines(x, lo[x], hi[x], color=col_b, lw=1, zorder=3)
+        ax.add_patch(P.Rectangle((x - .32, min(op[x], c[x])), .64, max(abs(c[x] - op[x]), 1e-3), facecolor=col_b, edgecolor="none", zorder=3))
+    for (rc, vi) in OV:
+        if vi < b:
+            ax.plot([rc, vi], [LOW(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
+    for (rc, vi) in pv: ax.plot([rc, vi], [HIGH(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
+    for i in po: ax.plot(i, HIGH(i), "o", color="#F5B04A", ms=11, zorder=5)
+    for (rc, vi) in iv: ax.plot([rc, vi], [HIGH(rc)] * 2, ls=(0, (3, 3)), color="#7C3AED", lw=1.2, zorder=4)
+    for i in io: ax.plot(i, HIGH(i), "o", color="#A78BFA", ms=9, zorder=5)
+    if ib is not None:
+        il = mh + int(np.argmin(l[mh:ib]))                              # کف معتبر داخل کارکشن
+        ax.plot(il, LOW(il), "o", color="#7C3AED", ms=10, zorder=6)
+        ax.text(il, LOW(il), "  valid low\n  (inside)" if side > 0 else "  valid high\n  (inside)", color="#7C3AED", fontsize=8, va="top" if side > 0 else "bottom")
+        ax.plot([io[-1], ib], [HIGH(io[-1])] * 2, color="#7C3AED", lw=1.1, zorder=4)
+    ax.text(b + 1, HIGH(mh), "correction", color="#6B7280", fontsize=10, fontweight="bold", va="top" if side > 0 else "bottom")
+    G, O_ = "#86C98A", "#F5B04A"
+    for i in (p, mh): ax.plot(i, HIGH(i), "o", color=G, ms=13, zorder=5)
+    for i in (s0, cl): ax.plot(i, LOW(i), "o", color=G, ms=13, zorder=5)
+    for i in oranges: ax.plot(i, LOW(i), "o", color=O_, ms=11, zorder=5)
+    ax.plot([p, br], [HIGH(p)] * 2, color="#111827", lw=1.1, zorder=4); ax.text((p + br) / 2, HIGH(p), "BOS", ha="center", va="bottom" if side > 0 else "top", fontsize=9)
+    ax.plot([mh, (br2 if br2 is not None else W - 1)], [HIGH(mh)] * 2, color="#111827", lw=1.1, zorder=4)
+    ax.text((mh + (br2 if br2 is not None else W - 1)) / 2, HIGH(mh), "BOS", ha="center", va="bottom" if side > 0 else "top", fontsize=9)
+    last = oranges[-1]; ax.plot([last, b], [LOW(last)] * 2, color="#111827", lw=1.1, zorder=4)
+    tt = seg.index.tz_convert("Asia/Tehran")
+    ax.set_xticks(range(0, W, 10)); ax.set_xticklabels([x.strftime("%a %H:%M") for x in tt[::10]], fontsize=8)
+    ax.set_xlim(-1, W + 1); ax.grid(color="#C9CDD6")
+    ax.set_title(f"XAUUSD M15 candles · {tt[0]:%d %b %Y} Tehran · {'uptrend' if side > 0 else 'downtrend'} · "
+                 "purple = structure inside the correction", loc="left", fontsize=10.5, fontweight="bold")
+    plt.tight_layout(); plt.savefig(f"pb/nest_{made}.png", facecolor=BGc); plt.close(fig)
+print("made", made)

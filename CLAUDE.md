@@ -442,6 +442,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   PURPOSE (user 3 Dec): all this is to tell the MAIN phase from the CORRECTION. The main phase is known only once the
   correction is known; the correction is known when an orange point is taken (wick enough) → the highest high = valid
   high, the move against it = correction.
+  STRUCTURE INSIDE STRUCTURE (user 3 Dec): the correction has its own mirror structure (same rules). `research/msnest.py
+  <seed>` = msfull_c + inside the correction purple dashed lines / purple pullback ends and the inner valid low/high
+  (when an inner purple point is taken). Sent 10 Feb 2026 picture (seed 5, #2).
   Open (asked 3 Dec, not answered): a big mother bar can hold many candles as inside bars (20 Apr 18:15 M15 held 12
   candles) so their own pullbacks are not marked — when to stop comparing with the mother?
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
