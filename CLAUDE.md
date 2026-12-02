@@ -412,6 +412,15 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   bot entry → TP = dashed level: SL M1 swing 2,543 (11/day) / 34% (median RR 2.2) / −203R after spread; SL = red dot
   − 1 pipette 2,136 / 50% (RR ≈ 0.95) / −48R; H1 WITH + red-dot SL 616 (2.7/day) / 53% / +66R after spread but t ≈ 0.8
   (August +50 carries it; buys −31, sells +98) → not robust.
+- **Market structure (user's sketch 3 Dec, confirmed "yes, right"; `research/msfull.py` draws it on gold M15 as a line
+  chart):** uptrend starts at the **market-structure low** = the farthest point from the previous high; breaking that
+  previous high = **BOS** (line from the previous high to the break) confirms the uptrend. Pullback ends inside the
+  main phase = ORANGE dots in the sketch (= the red dots above). The highest point of the main phase = **market-structure
+  high**. The FIRST time the LAST pullback-end dot is broken (short line from it to the break) = main trend over →
+  **corrective trend** (drawn dotted). The lowest point of the correction = next market-structure low (green); a BOS
+  line from the market-structure high to the right = the level whose break confirms the next uptrend. Green dots =
+  market-structure points (previous high, MS low, MS high, correction low). Downtrend = mirror. Not yet taught: what
+  happens if the correction goes below the MS low.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
