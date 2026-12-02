@@ -406,6 +406,12 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   higher low ALWAYS has a higher high, so the `hh` run was identical. Variant `flip` (one trend at a time: uptrend
   until a low breaks the LAST red dot, then downtrend from there, mirror): 2,368 (10/day) / 46% / −253R (1R);
   H1 trend WITH 694 (3/day) 2R +27R after spread (avg +0.04, 5/11) — noise; everything else negative.
+- User 3 Dec: "after that it is entering where it will probably go and break the LAST DASHED LINE" → target = the
+  last dashed-line level (`research/pbdash.py`): price reaches the dashed level before breaking the red dot in 80.5% of
+  6,679 pullback ends (H1 WITH 81%, AGAINST 80% — no difference; the dashed level is usually close). First M1 gap →
+  bot entry → TP = dashed level: SL M1 swing 2,543 (11/day) / 34% (median RR 2.2) / −203R after spread; SL = red dot
+  − 1 pipette 2,136 / 50% (RR ≈ 0.95) / −48R; H1 WITH + red-dot SL 616 (2.7/day) / 53% / +66R after spread but t ≈ 0.8
+  (August +50 carries it; buys −31, sells +98) → not robust.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
