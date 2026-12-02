@@ -291,6 +291,14 @@ previous swing sequence, ≤ 30 bars ago) 57% both months (+36R on 260). **Out o
 luck; no edge.** HH/HL AGAINST 2,482 / 50.6% / +32R (May +29 carries it). BOS WITH 7,074 / 48% / −290R ≈ all gaps.
 Live M5 early signs on Jan–Feb (`earlych2.py`, 1,467 gaps): combined score WITH 583 / 49%, AGAINST 455 / 51%;
 "gap against a fresh M5 spike" (19% on the 9 days) = 44 / 48% → no edge either.
+**M5 range zone + M1 sign, 11 months (user 2 Dec: "we know we're at the bottom of an M5 range, now we want M1
+higher highs, a trend"; POC dropped by the user; `rngctx.py` = live M5 range per gap via `edge_alerts.live_range`,
+8,681 gaps, 2,775 inside a live M5 range):** BUY at the bottom third / SELL at the top third = 471 / 44.8% / −49R
+(only 3 of 11 months positive); + M1 CHoCH in the trade direction 101 / 45.5% / −9R; + M1 HH/HL 60 / 40% / −12R →
+the user's idea LOSES with the gap's M1 swing stop and 1:1. Middle 782 / 49%. Gap at the far edge (buy at the top,
+sell at the bottom) 1,522 / 49.7%; + M1 CHoCH 234 / 55% / +24R (5/11 months positive). Outside any M5 range 5,906 /
+48% / −238R. Possible reason: the bottom of an M5 range gets overshot (stop runs), so an M1 swing stop + 1:1 is the
+wrong trade there; untested idea: stop beyond the M5 range edge, target the middle/top.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
