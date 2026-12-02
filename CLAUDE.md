@@ -289,6 +289,8 @@ M1 trend LOSE (HH/HL WITH 47%, BOS WITH 48%). Best on Jan–Feb: gap WITH an M1 
 previous swing sequence, ≤ 30 bars ago) 57% both months (+36R on 260). **Out of sample over all 11 months
 (`choch_oos.py`, 8,681 gaps, all 48.2%, −309R): CHoCH WITH 1,518 / 51.0% / +30R, Mar–Nov ≈ 50% (−4R) → Jan–Feb was
 luck; no edge.** HH/HL AGAINST 2,482 / 50.6% / +32R (May +29 carries it). BOS WITH 7,074 / 48% / −290R ≈ all gaps.
+Live M5 early signs on Jan–Feb (`earlych2.py`, 1,467 gaps): combined score WITH 583 / 49%, AGAINST 455 / 51%;
+"gap against a fresh M5 spike" (19% on the 9 days) = 44 / 48% → no edge either.
 
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
