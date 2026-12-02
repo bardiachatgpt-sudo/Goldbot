@@ -13,6 +13,7 @@ df.index = pd.DatetimeIndex(ny).tz_convert("UTC"); df = df[df.index.notna()]; df
 O, H, L, C, SP = (df[k].values.astype(float) for k in ("OPEN", "HIGH", "LOW", "CLOSE", "SPREAD")); SP *= .01
 T = df.index; n = len(C); PP = .01
 TF = int(sys.argv[1]) if len(sys.argv) > 1 else 15
+HH = "hh" in sys.argv
 d = df.resample(f"{TF}min", label="left", closed="left").agg({"HIGH": "max", "LOW": "min"}).dropna()
 dh, dl = d.HIGH.values, d.LOW.values; dclose = d.index + pd.Timedelta(minutes=TF)
 
@@ -26,7 +27,7 @@ def pb_ends(h, l):
             if l[i] < l[c]: phase, ext_i = "pb", i
         else:
             if l[i] < l[ext_i]: ext_i = i
-            elif l[i] > l[c]: out.append((i, ext_i)); phase = "main"
+            elif l[i] > l[c] and (not HH or h[i] > h[c]): out.append((i, ext_i)); phase = "main"   # کف بالاتر (+ سقف بالاتر)
         cmp_i = i
     return out
 
@@ -70,10 +71,40 @@ def trade(i3, side):
         return dict(entry_t=T[k], risk=risk, cost=SP[k] / risk, sess=session_of(T[k]), **res)
     return None
 
+def flip_machine(h, l):
+    """یک روند در هر لحظه: صعودی تا وقتی کف آخرین نقطه‌ی قرمز شکسته شود (نزولی آینه). خروجی (i, side)."""
+    out, cmp_i, phase, ext_i, trend = [], 0, "main", None, 1
+    red = l[0]; top = h[0]
+    for i in range(1, len(h)):
+        c = cmp_i
+        if h[i] <= h[c] and l[i] >= l[c]: continue
+        if trend > 0:
+            top = max(top, h[i])
+            if l[i] < red:                              # کف آخرین نقطه‌ی قرمز شکست → روند نزولی
+                trend, phase, red = -1, "main", top; top = l[i]; cmp_i = i; continue
+            if phase == "main":
+                if l[i] < l[c]: phase, ext_i = "pb", i
+            else:
+                if l[i] < l[ext_i]: ext_i = i
+                elif l[i] > l[c]: out.append((i, 1)); phase = "main"; red = l[ext_i]
+        else:
+            top = min(top, l[i])
+            if h[i] > red:
+                trend, phase, red = 1, "main", top; top = h[i]; cmp_i = i; continue
+            if phase == "main":
+                if h[i] > h[c]: phase, ext_i = "pb", i
+            else:
+                if h[i] > h[ext_i]: ext_i = i
+                elif h[i] < h[c]: out.append((i, -1)); phase = "main"; red = h[ext_i]
+        cmp_i = i
+    return out
+
+FLIP = "flip" in sys.argv
 rows = []
 for side in (1, -1):
     hh, ll = (dh, dl) if side > 0 else (-dl, -dh)
-    for i, ext in pb_ends(hh, ll):
+    evs = [(i, None) for i, s_ in flip_machine(dh, dl) if s_ == side] if FLIP else pb_ends(hh, ll)
+    for i, ext in evs:
         t0 = dclose[i]                                  # پایان پولبک وقتی کندل کف بالاتر بسته شد معلوم است
         a = T.searchsorted(t0)
         for i3 in range(a + 2, min(a + 60, n)):         # اولین گپ هم‌جهت ظرف ۶۰ دقیقه
@@ -83,11 +114,11 @@ for side in (1, -1):
                 tr = trade(i3, side)
                 if tr: rows.append(dict(T=T[i3], side=side, t15=trend_at(15, T[i3]) * side, t60=trend_at(60, T[i3]) * side, **tr))
                 break
-g = pd.DataFrame(rows); pickle.dump(g, open(f"pbgap_{TF}.pkl", "wb")); g = g[g.sess != "Off"]; g["mo"] = g["T"].dt.month
+g = pd.DataFrame(rows); pickle.dump(g, open(f"pbgap_{TF}{'_hh' if HH else ''}{'_flip' if FLIP else ''}.pkl", "wb")); g = g[g.sess != "Off"]; g["mo"] = g["T"].dt.month
 days = 228
 for lab, k in (("no trend filter", g.side == g.side), ("M15 trend WITH", g.t15 > 0), ("M15 trend AGAINST", g.t15 < 0),
                ("H1 trend WITH", g.t60 > 0), ("H1 trend AGAINST", g.t60 < 0), ("M15 & H1 WITH", (g.t15 > 0) & (g.t60 > 0))):
     s = g[k]
     for tg in ("1R", "2R"):
         r = s[tg]; ra = r - s.cost; mon = [ra[s.mo == m].sum() for m in range(1, 12)]
-        print(f"M{TF} {lab:18} {tg}: n={len(s):5} ({len(s)/days:.1f}/day) win {100*(r>0).mean():4.1f}% R {r.sum():+7.1f} after spread {ra.sum():+7.1f} avg {ra.mean():+.3f} months+ {sum(x>0 for x in mon)}/11")
+        print(f"M{TF}{' FLIP' if FLIP else ''} {lab:18} {tg}: n={len(s):5} ({len(s)/days:.1f}/day) win {100*(r>0).mean():4.1f}% R {r.sum():+7.1f} after spread {ra.sum():+7.1f} avg {ra.mean():+.3f} months+ {sum(x>0 for x in mon)}/11")

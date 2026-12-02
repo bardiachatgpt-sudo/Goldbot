@@ -401,6 +401,11 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   / 47.5% / −509R (1R), −466R (2R), 0–2/11 months +; with the M15 fractal trend WITH 1,764 / 45% / −234R; AGAINST
   −98R; H1 trend WITH 1,730 / 50% / −57R (1R), −6R (2R); M15 & H1 WITH 503 / −56R. → negative everywhere; the key
   missing piece is the user's own rule for the overall trend (the candle structure alone fires ~27 times a day).
+- User 3 Dec: "with the last red dot, the candle after it on M15 making a higher low (uptrend) and also a higher high =
+  confirmation, price is going to break the previous high". Note: with the inside-bar rule a non-inside candle with a
+  higher low ALWAYS has a higher high, so the `hh` run was identical. Variant `flip` (one trend at a time: uptrend
+  until a low breaks the LAST red dot, then downtrend from there, mirror): 2,368 (10/day) / 46% / −253R (1R);
+  H1 trend WITH 694 (3/day) 2R +27R after spread (avg +0.04, 5/11) — noise; everything else negative.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
