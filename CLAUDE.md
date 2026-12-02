@@ -471,6 +471,11 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
 - **FVG (user 3 Dec, listen mode):** FVG = our own gap (`find_gap`, colours do not matter). Market-maker view: price
   must pass through every price TWICE; a gap = price passed once = INEFFICIENT; when price comes back into it (even
   only with a wick) the gap is filled = EFFICIENT.
+- **Three gap types by candle-3 close (user's screenshots 3 Dec, Instagram "tradinghacked", bullish case; asked my
+  opinion, not tested):** (1) FVG = C3 closes inside C2's upper WICK (not above C2 high) → wait for the retrace into the
+  gap / its 50%, long, stop below the gap; (2) BREAKAWAY gap = C3 closes ABOVE C2's high → strong, may not come back;
+  (3) IFVG = C3 closes inside C2's BODY → weak; if later a close goes below the WHOLE gap it becomes an inverse FVG →
+  short on the retest, stop above it. Measurable on the gold CSV (only if the user asks).
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
