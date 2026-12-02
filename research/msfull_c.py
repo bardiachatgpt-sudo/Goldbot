@@ -20,6 +20,18 @@ def main_phase(h, l, s0):
             elif l[i] > l[c]: oranges.append(ext_i); last = ext_i; phase = "main"
         cmp_i = i
     return oranges, None
+def leg_pb(h, l, a, e):
+    """پولبک‌های یک لگ (بدون توقف) از a تا e: (VIOLS, oranges)."""
+    vi, orn, c, ph, ext = [], [], a, "main", None
+    for i in range(a + 1, e + 1):
+        if h[i] <= h[c] and l[i] >= l[c]: continue
+        if ph == "main":
+            if l[i] < l[c]: ph, ext = "pb", i; vi.append((c, i))
+        else:
+            if l[i] < l[ext]: ext = i
+            elif l[i] > l[c]: orn.append(ext); ph = "main"
+        c = i
+    return vi, orn
 rng = np.random.default_rng(int(sys.argv[1]) if len(sys.argv) > 1 else 21)
 W, made = 120, 0
 for _ in range(20000):
@@ -39,6 +51,7 @@ for _ in range(20000):
     end = br2 if br2 is not None else W
     cl = b + int(np.argmin(l[b:end]))                                  # کف روند اصلاحی
     made += 1
+    pv, po = leg_pb(-l, -h, p, s0)                                     # لگ قبلی (سقف/کف قبلی → شروع مارکت استراکچر)، جهت مخالف
     seg = d.iloc[st:st + W]; c = seg.Close.values; hi, lo = seg.High.values, seg.Low.values
     LOW = (lambda i: lo[i]) if side > 0 else (lambda i: hi[i]); HIGH = (lambda i: hi[i]) if side > 0 else (lambda i: lo[i])
     fig, ax = plt.subplots(figsize=(14, 7), dpi=100); BGc = "#D9DCE3"; fig.patch.set_facecolor(BGc); ax.set_facecolor(BGc)
@@ -52,6 +65,8 @@ for _ in range(20000):
     for (rc, vi) in VIOLS:
         if vi < b:
             ax.plot([rc, vi], [LOW(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
+    for (rc, vi) in pv: ax.plot([rc, vi], [HIGH(rc)] * 2, ls=(0, (3, 3)), color="#374151", lw=1.2, zorder=4)
+    for i in po: ax.plot(i, HIGH(i), "o", color="#F5B04A", ms=11, zorder=5)
     ax.text(b + 1, HIGH(mh), "correction", color="#6B7280", fontsize=10, fontweight="bold", va="top" if side > 0 else "bottom")
     G, O_ = "#86C98A", "#F5B04A"
     for i in (p, mh): ax.plot(i, HIGH(i), "o", color=G, ms=13, zorder=5)
