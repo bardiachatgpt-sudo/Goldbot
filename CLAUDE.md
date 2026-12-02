@@ -464,6 +464,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   break of the valid (wick moves the level) → main from the correction end …; "main"/"valid" labels, trend reversed.
 - **Swing high / swing low = FRACTAL (user 3 Dec, "just listen" mode — nothing drawn yet):** 3 candles; the middle
   candle's high higher than both neighbours' highs = swing high; middle low lower than both = swing low.
+- **Liquidity (user 3 Dec, listen mode, schematic "Liquidity Grab = Liquidity Sweep"):** buyers below with stops under
+  them, sellers above with stops over them; the market maker runs the stops above, then brings price down to run the
+  stops below (one candle with long wicks both sides) = liquidity.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
