@@ -449,6 +449,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   (phase strip + vertical line, pale candles), valid high/low from that moment (green line, steps when a wick moves
   it), inside the correction the mirror structure (dashed on highs/lows, YELLOW pullback ends), correction ends when a
   body passes the valid level → new MAIN phase; a body beyond the MS start point → "?" (not taught).
+- **Correction starts AT the valid high (user 3 Dec, re-sent sketch, "yes, right"):** breaking the last point is only
+  when we KNOW we are in the correction; once known, the correction phase is counted from the valid high (the highest
+  high of the main phase; downtrend mirror). So MAIN = MS low → valid high, CORRECTION = valid high → the body break of
+  the valid level. `msall.py` draws the strips that way and runs the in-correction mirror structure from the valid high.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk

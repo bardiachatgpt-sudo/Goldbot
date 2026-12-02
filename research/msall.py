@@ -36,11 +36,12 @@ def analyse(o, h, l, c):
     cend, ckind = None, None
     vlev, vmoves = h[mh], []                                  # سطح معتبر = سقف فاز اصلی؛ سایه → منتقل
     # ساختار داخل اصلاح: آینه (سقف‌ها)
-    cv, ce, ccmp, cph, cext = [], [], brk, "main", None
-    for k in range(brk + 1, W):
-        if tp[k] > vlev: cend, ckind = k, "new main"; break
-        if h[k] > vlev: vmoves.append((k, vlev)); vlev = h[k]
-        if bt[k] < l[s0]: cend, ckind = k, "below MS low ?"; break
+    cv, ce, ccmp, cph, cext = [], [], mh, "main", None
+    for k in range(mh + 1, W):
+        if k > brk:                                            # پایان اصلاح فقط بعد از تأیید آن
+            if tp[k] > vlev: cend, ckind = k, "new main"; break
+            if h[k] > vlev: vmoves.append((k, vlev)); vlev = h[k]
+            if bt[k] < l[s0]: cend, ckind = k, "below MS low ?"; break
         c2 = ccmp
         if h[k] <= h[c2] and l[k] >= l[c2]: continue          # inside bar
         if cph == "main":
@@ -49,6 +50,7 @@ def analyse(o, h, l, c):
             if h[k] > h[cext]: cext = k
             elif h[k] < h[c2]: ce.append(cext); cph = "main"
         ccmp = k
+    if cend is None or ckind != "new main" or cend - brk < 6 or brk - mh < 2: return None
     return dict(cend=cend, ckind=ckind, vmoves=vmoves, vlev=vlev, cv=cv, ce=ce, p=p, br=br, s0=s0, viols=viols, ends=ends, brk=brk, last=last, lastv=lastv, mh=mh, moves=moves)
 rng = np.random.default_rng(int(sys.argv[1]) if len(sys.argv) > 1 else 4)
 W, made = 90, 0
@@ -66,7 +68,7 @@ for _ in range(40000):
     real = lambda v: v * side
     fig, ax = plt.subplots(figsize=(14, 7.5), dpi=100); BGc = "#D9DCE3"; fig.patch.set_facecolor(BGc); ax.set_facecolor(BGc)
     for x in range(W):
-        up = cl[x] >= op[x]; corr = r["brk"] <= x < (r["cend"] or W)
+        up = cl[x] >= op[x]; corr = r["mh"] < x < (r["cend"] or W)
         col = ("#9FD3A2" if up else "#8A8F98") if corr else ("#4CAF50" if up else "#2B2F36")
         ax.vlines(x, lo[x], hi[x], color=col, lw=1, zorder=3)
         ax.add_patch(P.Rectangle((x - .32, min(op[x], cl[x])), .64, max(abs(cl[x] - op[x]), 1e-3), facecolor=col, edgecolor="none", zorder=3))
@@ -99,11 +101,11 @@ for _ in range(40000):
     ax.plot([r["p"], r["br"]], [HIGH(r["p"])] * 2, color="#111827", lw=1.1, zorder=4)
     ax.text((r["p"] + r["br"]) / 2, HIGH(r["p"]), "BOS (body)", ha="center", va="bottom" if side > 0 else "top", fontsize=9)
     ax.plot([r["last"], r["brk"]], [real(r["lastv"])] * 2, color="#DC2626", lw=2, zorder=4)
-    ax.text(r["brk"] + .6, real(r["lastv"]), " body breaks → correction", color="#DC2626", fontsize=10, fontweight="bold", va="center")
+    ax.text(r["brk"] + .6, real(r["lastv"]), " body breaks → correction confirmed", color="#DC2626", fontsize=10, fontweight="bold", va="center")
     # نوار فازها بالای نمودار (بدون باکس روی کندل‌ها) + خط عمودی در هر تغییر فاز
     ytop = hi.max() + .06 * span; yb = hi.max() + .035 * span
-    segs = [(r["s0"], r["brk"], "MAIN PHASE " + ("↑" if side > 0 else "↓"), "#16A34A"),
-            (r["brk"], r["cend"] if r["cend"] else W - 1, "CORRECTION", "#F59E0B")]
+    segs = [(r["s0"], r["mh"], "MAIN PHASE " + ("↑" if side > 0 else "↓"), "#16A34A"),
+            (r["mh"] + 1, r["cend"] if r["cend"] else W - 1, "CORRECTION", "#F59E0B")]
     if r["cend"]: segs.append((r["cend"], W - 1, "MAIN PHASE " + ("↑" if side > 0 else "↓") if r["ckind"] == "new main" else "?", "#16A34A" if r["ckind"] == "new main" else "#9CA3AF"))
     for a_, b_, name, colr in segs:
         ax.fill_between([a_ - .5, b_ + .5], yb, ytop, color=colr, alpha=.85, lw=0, zorder=2)
@@ -115,5 +117,5 @@ for _ in range(40000):
     ax.set_xlim(-1, W + 1); ax.grid(color="#C9CDD6")
     ax.set_title(f"XAUUSD M15 · {tt[0]:%d %b %Y} Tehran · {'uptrend' if side > 0 else 'downtrend'} · orange = end of pullback · "
                  "yellow = pullback ends inside the correction · hollow = moved by a wick · breaks only with the body", loc="left", fontsize=10, fontweight="bold")
-    plt.tight_layout(); plt.savefig(f"pb/all_{made}.png", facecolor=BGc); plt.close(fig)
+    plt.tight_layout(); plt.savefig(f"pb/all2_{made}.png", facecolor=BGc); plt.close(fig)
 print("made", made)
