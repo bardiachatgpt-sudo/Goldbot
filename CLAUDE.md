@@ -466,7 +466,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   candle's high higher than both neighbours' highs = swing high; middle low lower than both = swing low.
 - **Liquidity (user 3 Dec, listen mode, schematic "Liquidity Grab = Liquidity Sweep"):** buyers below with stops under
   them, sellers above with stops over them; the market maker runs the stops above, then brings price down to run the
-  stops below (one candle with long wicks both sides) = liquidity.
+  stops below (one candle with long wicks both sides) = liquidity. It need not be ONE candle: it can take several
+  candles to run the stops on both sides.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
