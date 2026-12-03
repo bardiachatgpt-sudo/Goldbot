@@ -482,6 +482,14 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   into a gap it usually goes THROUGH it; gap edges are not support/resistance here. Our old bot entry split by type:
   M1 all ≈ 47% / negative; M5 breakaway 5,190 / 51% / +46R (6/11), M15 breakaway 1,560 / 51.5% / +37R (7/11), ifvg-type
   M15 +19R — ≈ noise. No rule.
+- **BOS / CHoCH (discussed 4 Dec, my proposal, user did not confirm yet):** BOS = body beyond the VALID high (trend goes
+  on); CHoCH = body beyond the MS start (trend reversed); last orange taken = only "correction / warning", not CHoCH.
+- **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
+  default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
+  correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
+  stop A = beyond that lower high, B = beyond the valid high; target 1R / 2R / MS low; one per correction, no Off, after
+  spread. Jan–Feb: 51 trades (~1/day), A 1R 37% −14R, 2R −19R, MS-low target −5R; B 1R 40% −10R, MS −3R → negative.
+  All 11 months: 249, A 1R 52% +5R, A MS-low 23% / +23R (avg +0.09, median RR 5.6), B 1R −18R → ≈ noise. No rule.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
