@@ -576,6 +576,13 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   **v1.80 (2 Dec, user):** `InpSLAddSpread` (default true): TP stays exactly as the setup (entry ± RR × the original
   stop distance), but the stop is moved further away by the current spread (Ask − Bid at entry) → in practice ≈ 1:0.9;
   the lot is sized on the wider stop so the money risk stays `InpRiskPct`.
+  **v1.90 (3 Dec, user):** (1) the account's trade history (old deals as arrows/dotted lines) is no longer shown on
+  the chart: `InpShowHistory` (default false) sets `CHART_SHOW_TRADE_HISTORY`, the old chart setting is restored when the
+  EA is removed. (2) Side choice: `InpSide` (buy and sell / only BUY / only SELL) + chart button "Gaps: BUY and SELL /
+  only BUY / only SELL" (cycles); gaps of the other side are ignored completely (not asked, not traded, do not replace a
+  waiting gap); switching drops a waiting gap of the other side. The CONFIRM question now has 4 buttons: TAKE / SKIP /
+  "Only BUY gaps" / "Only SELL gaps" (the last two set the side from now on and take this gap if it is on that side;
+  confirm mode keeps asking for that side). Not compiled here.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
