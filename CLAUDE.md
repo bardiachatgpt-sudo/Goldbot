@@ -510,6 +510,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   The ch.32 daily-bias filter does not help. (A first version without the fill-candle fix showed 77% — a bug.)
   Caveats: exact touch = fill (slightly optimistic), trades can overlap, one gold-only sample; next check = out of
   sample on EURUSD / USDJPY CSVs before any live use.
+  **Robustness on gold (user 4 Dec: "I only trade gold" → no FX check; `research/ote2.py`):** holds on M5, M15 AND
+  H1 signals, with strict fill (10¢ past the level) and one trade at a time: 1R M5 2,391 / 54% / +134R (stop $4.8),
+  M15 815 / 59% / +127R (stop $8.7), H1 208 / 62% / +49R (stop $17); 9–10/11 months each; every weekday +; almost every
+  Tehran hour +. 2R also positive on all TFs. The book's "FVG inside the OTE zone" filter makes it WORSE.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body

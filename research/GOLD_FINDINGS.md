@@ -29,6 +29,8 @@ Book claims that are **false on gold**:
 | Setup | Trades | Win | R after spread | Stability | Script |
 |---|---|---|---|---|---|
 | **OTE (book ch.16)**: M15 MSS (close above the last 3-candle swing high) → limit at 70.5% of the leg (moves with new highs), stop below the leg low, **1R**; exits checked on M1 | 915 (~4/day) | ~59% | **+161R** (avg +0.18, t≈4–5) | 10/11 months; both halves; both sides | ote_m1.py |
+| **OTE robustness (ote2.py)**: strict fill (price 10¢ past the level) + one trade at a time, 1R | M5 2,391 / M15 815 / H1 208 | 54% / 59% / 62% | +134R / +127R / +49R (avg +0.06 / +0.16 / +0.23) | 9–10/11 on every TF; every weekday +; nearly every Tehran hour + | ote2.py |
+| OTE + "FVG inside the 62–79% zone" filter | — | — | WORSE than without (M15 1R: with FVG +56R / t 2.7 vs without +105R / t 4.9) → do not add | | ote2.py |
 | Same OTE, target 2R / leg high | 914 | 37% / 33% | +113R / +98R | 8–9/11 | ote_m1.py |
 | Sweep-reversal M1 (sweep of a SW20 low → MSS over the last LOWER high → FVG retrace), liq target | 326 (~7/week) | 42% | +74R (t≈2.2) | 8/11; **negative on EURUSD/USDJPY** → partly overfit | ict.py 20 lh |
 | Same + M15 trend WITH, 1R / mid-gap 2R | 89 / 77 | 64% / 49% | +23R / +35R | 9–10/11; small sample | htf.py |
