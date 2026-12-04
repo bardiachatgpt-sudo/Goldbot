@@ -517,6 +517,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   **OTE + M1 gaps (user 4 Dec, `research/ote_gap.py`):** gaps WITH the M15 OTE, bot entry + M1 swing stop, lose:
   inside the OTE zone 252 / 47% / −25R; during the open OTE trade 4,102 / 48% / −339R. Gap entry with the OTE stop
   (below the leg low) 252 / 55% / +21R (t 1.3) — weaker than the plain OTE limit → keep OTE as a limit order.
+  OTE on M1 signals (`research/ote_m1tf.py`): ~250/week, 1R −150…−549R; 2R +641R with touch fill but ≈ 0 strict → M1 NOT usable;
+  M15 is the sweet spot (M5 small edge, H1 fewer trades).
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
