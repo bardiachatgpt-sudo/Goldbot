@@ -490,6 +490,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   stop A = beyond that lower high, B = beyond the valid high; target 1R / 2R / MS low; one per correction, no Off, after
   spread. Jan–Feb: 51 trades (~1/day), A 1R 37% −14R, 2R −19R, MS-low target −5R; B 1R 40% −10R, MS −3R → negative.
   All 11 months: 249, A 1R 52% +5R, A MS-low 23% / +23R (avg +0.09, median RR 5.6), B 1R −18R → ≈ noise. No rule.
+- **ICT book (user sent 4 Dec: LumiTraders "Unlocking Success in ICT 2022 Mentorship", 407 pp., "read it all"):**
+  read; my notes + what is already tested vs not in `research/ICT_BOOK_NOTES.md` (the PDF itself is not in the repo).
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
