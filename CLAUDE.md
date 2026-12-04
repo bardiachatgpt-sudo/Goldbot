@@ -519,6 +519,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   (below the leg low) 252 / 55% / +21R (t 1.3) — weaker than the plain OTE limit → keep OTE as a limit order.
   OTE on M1 signals (`research/ote_m1tf.py`): ~250/week, 1R −150…−549R; 2R +641R with touch fill but ≈ 0 strict → M1 NOT usable;
   M15 is the sweet spot (M5 small edge, H1 fewer trades).
+  OTE M15 half at 1R + rest at BE → 2R (`research/ote_partial.py`, strict): 887 / 59% / +129R (avg +0.145, 10/11, max DD
+  14.8R) ≈ plain 1R (+145R, DD 12.6R); plain 2R DD 27.9R. Rest at 3R or the leg high ≈ the same.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
