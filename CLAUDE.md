@@ -15,6 +15,10 @@ Read this first. It replaces the long conversation that built this bot. **Keep i
 - **Data files the user sends (CSV etc.): just keep them. Do NOT run a backtest or analysis until the user asks**
   (17 Nov: "I don't want a backtest now, just keep these until I tell you").
 
+## Gold findings — READ `research/GOLD_FINDINGS.md` first
+One page with what works / what does not / gold behaviour facts / lessons (user 4 Dec: "learn from the
+unmannered"). Update it after every new gold test.
+
 ## What the bot does now
 **22 Nov: the bot is ONLY gap alerts** (user: "I want nothing else on the bot, only the gap alert; gold, and Bitcoin
 on Saturday/Sunday"). Bottom bar = one button **🔔 Gold gap alerts** (`/alerts [on|off]`); `/start` shows a short help.

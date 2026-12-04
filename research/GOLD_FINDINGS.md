@@ -1,0 +1,65 @@
+# Gold (XAUUSD): what the data says
+
+These are the gold results in one place. The user said on 4 Dec: "learn manners from the unmannered — mark what you
+found for gold somewhere for yourself". **Read this before proposing or testing anything new on gold.**
+
+Common setup for all tests:
+- Data: the broker's M1 CSV, 2 Jan → 17 Nov 2026 (`data/`).
+- Past-only, both sides.
+- Off session excluded unless noted.
+- R is after the broker spread unless noted.
+- Details and scripts are in CLAUDE.md and `research/`.
+
+## 1. How gold behaves (facts, not setups)
+| Fact | Number | Source |
+|---|---|---|
+| Weekly HIGH day | Fri 26%, Mon 23%, Tue 19%, Wed 17%, Thu 15% | ictbook.py A |
+| Weekly LOW day | Fri 30%, Mon 30%, Wed 21%, Thu 11%, Tue 9% | ictbook.py A |
+| Hour (NY) of the daily high/low | 17–24: 40% · 00–02: 5% · London 02–05: 6% · 05–07: 2% · 07–10: 12% · 10–12: 15% · 12–17: 21% | ictbook.py A |
+| Price comes back into a gap (FVG) | it usually goes THROUGH it; the gap edge is not support | fvg3.py |
+| M1 / M5 ranges | M1 median 19 min / $5.8; M5 median 80 min / $12.5; ~70% of breakouts come back inside | range detector |
+| M15 pullback end → the last dashed level is reached before the red dot breaks | 80.5% (the dashed level is usually close) | pbdash.py |
+| Next day takes the previous day's high | 46% of days; previous day's low 50% | ictbook.py B |
+
+Book claims that are **false on gold**:
+- The weekly high/low forms on Tuesday or Wednesday.
+- London makes the day's high or low.
+
+## 2. What WORKS (positive, survived checks)
+| Setup | Trades | Win | R after spread | Stability | Script |
+|---|---|---|---|---|---|
+| **OTE (book ch.16)**: M15 MSS (close above the last 3-candle swing high) → limit at 70.5% of the leg (moves with new highs), stop below the leg low, **1R**; exits checked on M1 | 915 (~4/day) | ~59% | **+161R** (avg +0.18, t≈4–5) | 10/11 months; both halves; both sides | ote_m1.py |
+| Same OTE, target 2R / leg high | 914 | 37% / 33% | +113R / +98R | 8–9/11 | ote_m1.py |
+| Sweep-reversal M1 (sweep of a SW20 low → MSS over the last LOWER high → FVG retrace), liq target | 326 (~7/week) | 42% | +74R (t≈2.2) | 8/11; **negative on EURUSD/USDJPY** → partly overfit | ict.py 20 lh |
+| Same + M15 trend WITH, 1R / mid-gap 2R | 89 / 77 | 64% / 49% | +23R / +35R | 9–10/11; small sample | htf.py |
+
+## 3. What does NOT work on gold (do not re-propose without a new reason)
+| Idea | Result |
+|---|---|
+| The bot's M1 gap setup (any filter: M5 box, legs, sessions, first 90 min, colours) | ≈ 47–50% at 1:1, negative after spread |
+| Gap + M5 context (range edge / middle, channel with/against, spike) — live, past-only | all ≈ 50%; the hindsight channel effect is circular |
+| Gap WITH an M1 CHoCH / HH-HL / BOS | Jan–Feb looked good; 11 months ≈ 50% → luck |
+| Buy at the bottom / sell at the top of a live M5 range (any stop/target) | negative |
+| Video "3 gap types": retrace to the FVG edge or 50%, IFVG short, breakaway | retrace wins only 20–35% at 1:1 → big losses |
+| User's M15 pullback end + first M1 gap | negative |
+| Trading WITH the correction (first lower high in the correction) | Jan–Feb −14R; 11 months ≈ 0 |
+| Trend-continuation FVG (HTF HH/HL + LTF FVG) | ≈ 0 |
+| Killzones / Silver Bullet hours as a filter | no help (outside the killzones was better) |
+| Asian range Judas sweep | −132R |
+| Asian range 1–2 SD fade | negative |
+| Midnight-open Judas with daily bias | ≈ 0 |
+| Daily bias from 3-candle daily swings (book ch.32) | 43–46% → no predictive value; no help as a filter |
+| Sweep-reversal on M5 candles | negative |
+| Inducement / full-body break rules | no clear effect / hurts |
+
+## 4. Lessons ("from the unmannered")
+1. **Judge by eye = hindsight.** Patterns that look perfect in pictures (the hindsight M5 channel, against-trend
+   losers) vanish when measured with past candles only.
+2. **One or two months are luck.** Jan–Feb CHoCH +36R became ≈ 0 over 11 months. Always look at the whole 11
+   months and month by month.
+3. **Retracing INTO a gap usually goes through it.** Stops just beyond a gap get run.
+4. **What worked uses wider structure + a deep retracement + a 1R target** (OTE, sweep-reversal). Tight M1 stops
+   with 1:1 die from spread and noise.
+5. **Check the fill candle.** A target touched on the candle that fills a limit order may have come BEFORE the entry
+   (the OTE first showed a fake 77%). Check exits on M1.
+6. **Gold-only results need an out-of-sample check** (FX CSVs) before any live use. The sweep-reversal failed it.
