@@ -73,10 +73,10 @@ for d in (1, -1):
         t3 = mi[i]
         # A: داخل ناحیه‌ی OTE؟
         p = np.searchsorted(zs, np.datetime64(t3.tz_convert(None) if False else t3), side="right") - 1
-        inA = False; otp = None
+        inA = False; otp = None; aL0 = None
         if p >= 0:
             zr = Z.iloc[p]
-            if t3 < zr.e and c_[i] <= zr.H - .62 * (zr.H - zr.L0) and l_[i] > zr.L0: inA = True; otp = zr.H
+            if t3 < zr.e and c_[i] <= zr.H - .62 * (zr.H - zr.L0) and l_[i] > zr.L0: inA = True; otp = zr.H; aL0 = zr.L0
         inB = ((Bd.s <= t3) & (Bd.e > t3)).any()
         btp = Bd[(Bd.s <= t3) & (Bd.e > t3)].tp.min() if inB else None
         tr = gap_trade(d, i)
@@ -84,7 +84,14 @@ for d in (1, -1):
         k, E, S = tr; risk = E - S
         if risk <= 0: continue
         cost = msp[k] / risk
-        for tag, ok, tps in (("ALL gaps (no OTE)", True, [("1R", E + risk), ("2R", E + 2 * risk)]),
+        if inA:                                             # ورود گپ M1 ولی استاپ OTE (زیر کف لگ)
+            S2 = aL0 - PP; r2 = E - S2
+            if r2 > 0:
+                for tn, tp in (("1R", E + r2), ("2R", E + 2 * r2), ("leg high", otp)):
+                    if tp > E:
+                        r = run(k, d, E, S2, tp)
+                        if r is not None: rows.append(dict(v=f"A2 gap entry + OTE stop · {tn}", R=r - msp[k] / r2, raw=r, mon=mi[k].month, risk=r2))
+        for tag, ok, tps in (("ALL gaps (no OTE)", False, [("1R", E + risk), ("2R", E + 2 * risk)]),
                              ("A in OTE zone", inA, [("1R", E + risk), ("2R", E + 2 * risk), ("leg high", otp)]),
                              ("B during OTE trade", inB, [("1R", E + risk), ("2R", E + 2 * risk), ("OTE tp", btp)])):
             if not ok: continue
