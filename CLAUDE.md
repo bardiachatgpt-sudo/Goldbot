@@ -627,6 +627,17 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
   Draws gap boxes, entry arrows, SL/TP/entry lines and "#n ±xR WIN/LOSS" on the chart. Never compiled here (no MT5
   in the cloud) — fix compile errors from the user's MetaEditor messages.
+- `mt5/GoldbotOTE_EA.mq5` (4 Dec, user: "make an OTE 15-min 1:1 EA that does everything itself"): v1.00, fully
+  automatic, the rules of `research/ote2.py`: signal TF input (M15), 3-candle fractal swing high, MSS = close above it,
+  leg low = lowest low from the swing high to the break, leg high = running high, BUY LIMIT at 70.5% (`InpOTE`) moved
+  after every closed M15 candle when the leg high grows; cancelled when a closed candle goes below the leg low or after
+  48 candles (`InpMaxBars`); SL = leg low − 1 pipette, TP = `InpRR` (1:1); sells mirror; one waiting order per side;
+  market entry if price is already past the level; lot from `InpRiskPct`. Hours: `HOURS_SESSIONS` default (no Off, as in
+  the backtest) / all / custom Tehran; outside the hours the order is removed and put back later. `InpSide` + buttons
+  "OTE: ON/OFF" and "Side"; `InpOneAtATime`; trade history hidden (`InpShowHistory`); draws the OTE level (dashed),
+  entry arrows and WIN/LOSS text. On start it deletes its old pending orders and rebuilds the state from 600 closed
+  candles. Difference to the backtest: a candle that touches the level AND breaks the leg low fills live (backtest
+  skipped it). Not compiled here.
 - `mt5/GapDetectorIndicator.mq5` ("Gap Detector Indicator", renamed at the user's request) — simple MT5 indicator, any symbol, (18 Nov): draws the gaps of whatever timeframe the chart shows
   (same find_gap rule), closed candles only, redrawn when a candle closes; inputs: how many of the latest gaps to
   show (default 5, 0 = all), bars to scan (3000), bear/bull fill + border colours, fill on/off,
