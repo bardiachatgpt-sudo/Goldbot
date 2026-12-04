@@ -76,6 +76,10 @@ The examples are ES/NQ futures ("points").
 | Trend continuation FVG | `trendfvg.py` | ≈ 0 |
 | MSS = M1 CHoCH with the gap | `choch_oos.py` | no edge out of sample |
 
+## Tested 4 Dec (ictbook.py, ote_m1.py) — see CLAUDE.md
+OTE on M15 (exits on M1): 1R 915 trades, ~59%, +161R, 10/11 months → the only clearly positive idea. Daily bias
+(ch.32), Asian SD, midnight Judas, Tue/Wed weekly extremes: no edge on gold.
+
 ## Not tested yet (candidates, only if the user asks)
 OTE 62–79% entry; the ch. 32 daily-swing bias (3-candle daily fractal + previous-day high/low raid); midnight/08:30
 open as the manipulation filter; CBDR / Asian range standard deviations; ITH/ITL break as the MSS; NWOG; IPDA ranges.

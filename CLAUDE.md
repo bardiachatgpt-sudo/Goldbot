@@ -492,6 +492,20 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   All 11 months: 249, A 1R 52% +5R, A MS-low 23% / +23R (avg +0.09, median RR 5.6), B 1R −18R → ≈ noise. No rule.
 - **ICT book (user sent 4 Dec: LumiTraders "Unlocking Success in ICT 2022 Mentorship", 407 pp., "read it all"):**
   read; my notes + what is already tested vs not in `research/ICT_BOOK_NOTES.md` (the PDF itself is not in the repo).
+  **Tested 4 Dec (user: "test where the book is useful"; `research/ictbook.py` A–E, `research/ote_m1.py`):**
+  A time (NY): weekly high Fri 26% / Mon 23% / Tue 19% / Wed 17%, weekly low Fri 30% / Mon 30% / Tue 9% → the book's
+  "Tue/Wed" does NOT hold on gold; daily H/L hour: 17–24 40%, London 02–05 only 6%, 07–12 27%, 12–17 21%.
+  B ch.32 daily bias (3-candle daily swings): 39 setups, next day takes the 3rd candle's level 54% vs base 46–50%;
+  bias state → next day closes that way 43–46% → no use. D Asian range SD fade: ~1/week, negative. E midnight-open
+  Judas (with bias): 2R 210 / 37% / +16R (≈ noise), PDH/PDL target −8R.
+  **C OTE = the one that works:** M15, bullish MSS = close above the last 3-candle swing high; leg low = lowest low from
+  that high to the break; running leg high; LIMIT at 70.5% of the leg (moves up with new highs), cancel if the leg low
+  breaks or 48 bars pass; stop = leg low − 1 pipette; no Off session; both sides; after spread. Exits checked on M1
+  candles (two-sided M1 bar = loss): **1R 915 trades (~20/week, ~4/day), ~59% win, +161R (avg +0.18R, t ≈ 4–5),
+  10/11 months +, H1 +98 / H2 +63, sells +115 / buys +47, median stop ≈ $8.5**; 2R +113R, target = leg high +98R.
+  The ch.32 daily-bias filter does not help. (A first version without the fill-candle fix showed 77% — a bug.)
+  Caveats: exact touch = fill (slightly optimistic), trades can overlap, one gold-only sample; next check = out of
+  sample on EURUSD / USDJPY CSVs before any live use.
 - **Always separate MAIN and CORRECTION clearly (user 3 Dec).** `research/msphase.py`: a coloured strip above the
   chart (green "MAIN PHASE ↑/↓", orange "CORRECTION"), a vertical line at every phase change, correction candles pale;
   no box over the candles. Correction ends when a BODY passes the MS high (uptrend; mirror) → new main phase; a body
