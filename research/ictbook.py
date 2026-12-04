@@ -66,7 +66,12 @@ def series(tf):
     x = df.resample(f"{tf}min", label="left", closed="left").agg(agg).dropna()
     x["td"] = (x.index + pd.Timedelta(hours=7)).tz_localize(None).normalize()
     return x
-def walk(o, h, l, c, k, E, S, tp, cap):
+def walk(o, h, l, c, k, E, S, tp, cap, fill=False):
+    """fill=True: کندل k کندل پر شدن سفارش لیمیت است؛ تارگت روی آن فقط اگر کندل صعودی باشد (اول کف بعد سقف)."""
+    if fill:
+        if l[k] <= S: return -1.0
+        if h[k] >= tp and c[k] >= o[k] and c[k] >= E: return (tp - E) / (E - S)
+        k += 1
     for m in range(k, min(len(c), k + cap)):
         hs, ht = l[m] <= S, h[m] >= tp
         if hs and ht: return -1.0 if c[m] >= o[m] else (tp - E) / (E - S)
@@ -100,7 +105,7 @@ for d in (1, -1):
                 if risk > 0:
                     cost = x.sp.values[k] / risk; b = dbias.get(pd.Timestamp(tdv[k]), 0) * d
                     for tn, tp in (("leg high", H), ("1R", E + risk), ("2R", E + 2 * risk)):
-                        rr_ = walk(o, h, l, c, k, E, S, tp, 4 * 96)
+                        rr_ = walk(o, h, l, c, k, E, S, tp, 4 * 96, fill=True)
                         if rr_ is not None:
                             R.append(dict(v=f"{tn} all", R=rr_ - cost, raw=rr_, mon=x.index[k].month))
                             if b > 0: R.append(dict(v=f"{tn} + daily bias WITH", R=rr_ - cost, raw=rr_, mon=x.index[k].month))
@@ -129,7 +134,7 @@ for tdn, g in x.groupby("td"):
             o, h, l, c = co(day, d); E = d * lvl; S = E - Rg; tp = E + kk * Rg
             idx = np.where(l <= E)[0]
             if not len(idx): continue
-            k = idx[0]; r = walk(o, h, l, c, k, E, S, tp, len(c))
+            k = idx[0]; r = walk(o, h, l, c, k, E, S, tp, len(c), fill=True)
             if r is None: continue
             cost = day.sp.values[k] / Rg
             R.append(dict(v=f"{kk} SD all", R=r - cost, raw=r, mon=day.index[k].month))
