@@ -111,3 +111,9 @@ Book claims that are **false on gold**:
   B) levels from swings (√P0 ± angle/180)²: 45°-multiples 78.8% vs other angles 79.2% (D $5), 63.7% vs 63.0% (D $10).
   → Square of 9 levels behave exactly like any level at the same spacing. (Any level shows > 50% "reject" with this
   measure; only the comparison matters.)
+- **Order block (SMC book, user 6 Dec; `research/ob.py`, M15 / M5, both sides, strict fill, after spread):** OB = the
+  candle before an FVG move (c1) or the last opposite candle (bear), BOS = close beyond the last fractal within 10
+  bars, limit at the OB edge or its middle on the first return (≤ 48 bars), stop beyond the OB, 1R / 2R.
+  M15 edge 1R: c1 2,174 / 49% / −79R, bear 1,388 / 50% / −16R (2R +16R, noise); M15 mid entry −119…−191R;
+  M5 every variant −286…−1,198R (0/11 months). Liquidity-sweep label: no help. → Order blocks do NOT work on gold;
+  price goes through them (same as gap edges). OTE (70.5% of the whole leg, stop beyond the leg) stays far better.
