@@ -508,9 +508,13 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   taken) → only trend-direction OTE on M1 signals:** 1,105 (24/week) / 53% / 1R 0R, 2R −1R → no edge.
   **OTE level 38/50/62/70.5% (`research/struct_ote_lvl.py`):** 70.5% stays best; in the M15 main phase 50% gives 3×
   the trades (138) but +0.11R/trade vs +0.25 and stop $20. Best "ride the main trend": M5 OTE 70.5% WITH the M15 trend
+  while M15 is in correction: 1,149 / 55% / 1R +81R, 2R +139R (see GOLD_FINDINGS).
   **Structure M5 + OTE M1 (`research/struct5_ote1.py`):** M5 main phase WITH trend 70.5% 907 / 1R −18R; 50% 1,815 / −57R
   → M1 entries fail whatever the structure TF.
-  while M15 is in correction: 1,149 / 55% / 1R +81R, 2R +139R (see GOLD_FINDINGS).
+  **Later 6 Dec (all in GOLD_FINDINGS):** OTE M15 by session (NY best, Tokyo weakest), compounded equity (1% ≈ +2.7%/week
+  in backtest, DD 12%; 3% DD 35%), prop simulation (0.5–0.75% passed 100%), RR 1.5 / 2 worse than 1:1, Gann Square of 9
+  = random. Second book (user 6 Dec): "Pure Price Action and Market Structure with SMC" (King James, 63 pp., EURUSD
+  M1) → notes in `research/SMC_BOOK_NOTES.md`, not tested yet.
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
