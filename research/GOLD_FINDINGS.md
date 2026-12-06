@@ -105,3 +105,9 @@ Book claims that are **false on gold**:
 - **RR 1 vs 1.5 vs 2 (`research/ote_rr.py`, OTE M15 strict, one at a time):** RR 1: 815 / 59% / +127R, 0.75% risk
   +2.1%/week, DD 9%, prop 8% median 19 d; **RR 1.5: 735 / 45% / +87R (avg +0.12, 9/11 months), 0.75% +1.4%/week, DD 11%,
   prop 100% median 26 d**; RR 2: 670 / 38% / +86R, losing streak 15, 0.75% DD 19%, prop pass only 86%. → 1:1 best.
+- **Gann Square of 9 (user 6 Dec; `research/gann9.py`, gold M5, 11 months):** "reject" = after the first touch, price
+  comes back $D before going $D through. A) static levels (k·0.25)² (45°) and (k·0.5)² (90°): Gann grid 68.5% (D $5,
+  n 5,841) vs the same grid shifted to 19 other phases 68.5% (67.3–69.2) → Gann ranks 10/20, 12/20, 15/20, 6/20 = random.
+  B) levels from swings (√P0 ± angle/180)²: 45°-multiples 78.8% vs other angles 79.2% (D $5), 63.7% vs 63.0% (D $10).
+  → Square of 9 levels behave exactly like any level at the same spacing. (Any level shows > 50% "reject" with this
+  measure; only the comparison matters.)
