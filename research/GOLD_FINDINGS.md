@@ -94,3 +94,6 @@ Book claims that are **false on gold**:
 - **OTE M15 strict 1R by session (`research/ote_sess.py`):** Tokyo 326 / 55% / +29R (avg +0.09, weakest, most
   trades), Tokyo+London 61 / +8R, London 136 / 61% / +28R, London+NY 208 / 61% / +42R, NY 157 / 63% / +38R (avg +0.24).
   Tehran 05–07 and 10–11 slightly negative; 11–22 almost all positive. London+NY only ≈ 11/week, +108R.
+- **OTE M15 compounded equity (`research/ote_equity.py`, 45.6 weeks, backtest = optimistic):** one at a time, 1% risk:
+  ×3.43, +2.7%/week, max DD 12%; 0.5% ×1.87 (+1.4%/week, DD 6%); 2% ×10.8 (+5.4%/week, DD 24%). All trades 1%: ×4.07
+  (+3.1%/week, DD 14%). London+NY only, one at a time, 1%: ×2.72 (+2.2%/week, DD 8%).
