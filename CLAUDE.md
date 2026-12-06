@@ -490,6 +490,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   taken = correction. **CHoCH = a BODY close beyond the low of the main trend (the MS low / start of the uptrend; mirror)
   → the correction has itself become a trend (downtrend), its start = the valid high.** BOS (my proposal, not yet
   confirmed) = body beyond the valid high → the old trend goes on.
+  **Inducement (6 Dec, user):** the orange points INSIDE the correction = inducements; an inducement may be taken by a
+  WICK; the main trend's low (MS start) only counts as broken by a BODY (CHoCH). User wants a system: structure on a
+  chosen higher TF (e.g. M15), trigger on a lower TF (M5 / M1).
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
