@@ -102,3 +102,6 @@ Book claims that are **false on gold**:
   start, target 8% / 5%):** 0.5% risk: 100% passed, 8% target median 30 calendar days (75%: 44, worst 98), 5% target
   median 17 days, worst day −2.0%. 0.75%: 100%, 8% in median 19 days, worst day −3.1%. 1%: 95% passed (5% hit −10%),
   8% in median 14 days, worst day −4.1%. Backtest only (no commission/slippage); one year of gold.
+- **RR 1 vs 1.5 vs 2 (`research/ote_rr.py`, OTE M15 strict, one at a time):** RR 1: 815 / 59% / +127R, 0.75% risk
+  +2.1%/week, DD 9%, prop 8% median 19 d; **RR 1.5: 735 / 45% / +87R (avg +0.12, 9/11 months), 0.75% +1.4%/week, DD 11%,
+  prop 100% median 26 d**; RR 2: 670 / 38% / +86R, losing streak 15, 0.75% DD 19%, prop pass only 86%. → 1:1 best.
