@@ -514,7 +514,7 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   **Later 6 Dec (all in GOLD_FINDINGS):** OTE M15 by session (NY best, Tokyo weakest), compounded equity (1% ≈ +2.7%/week
   in backtest, DD 12%; 3% DD 35%), prop simulation (0.5–0.75% passed 100%), RR 1.5 / 2 worse than 1:1, Gann Square of 9
   = random. Second book (user 6 Dec): "Pure Price Action and Market Structure with SMC" (King James, 63 pp., EURUSD
-  M1) → notes in `research/SMC_BOOK_NOTES.md`. Order block tested (`research/ob.py`): loses on M15 and M5.
+  M1) → notes in `research/SMC_BOOK_NOTES.md`. Order block tested (`research/ob.py`): loses on M15 and M5. Range fakeout (`research/fakeout.py`): ≈ noise.
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);

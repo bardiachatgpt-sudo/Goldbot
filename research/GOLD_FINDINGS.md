@@ -117,3 +117,9 @@ Book claims that are **false on gold**:
   M15 edge 1R: c1 2,174 / 49% / −79R, bear 1,388 / 50% / −16R (2R +16R, noise); M15 mid entry −119…−191R;
   M5 every variant −286…−1,198R (0/11 months). Liquidity-sweep label: no help. → Order blocks do NOT work on gold;
   price goes through them (same as gap edges). OTE (70.5% of the whole leg, stop beyond the leg) stays far better.
+- **Failed range breakout / fakeout (user 6 Dec; `research/fakeout.py <TF…>`):** ATR-box range past-only, price pokes
+  out and a candle closes back inside within 10 bars → enter at that close against the poke, stop beyond the poke
+  extreme, targets 1R / 2R / range middle / far edge, after spread, no Off. M15 wick 525 (11/week) / 53% / 1R +18R
+  (t 0.8, 6/11); M15 "close outside first" 270 / +11R; M5 wick −154R; M5 close 851 / 52% / +13R; mid / far targets ≈ 0.
+  Only SELLS (fading an up-poke) look positive (M15 wick 244 / 58% / +34R, 9/11; M5 close +37R) — same "sells better
+  in an up year" bias as OTE, buys negative. → No edge overall; fakeouts are not a setup on gold.
