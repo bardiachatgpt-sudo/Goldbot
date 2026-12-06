@@ -80,3 +80,11 @@ Book claims that are **false on gold**:
 - User's idea "M15 in MAIN phase (first inducement not yet taken) → only OTE in the trend direction, OTE on M1 signals":
   1,105 trades (24/week), 53%, 1R **0R** (buys −3R, sells +3R, 6/11 months), 2R −1R. Better than all M1 OTE (−549R)
   but no edge. The M15 main phase is short (most of the time M15 is in correction), and M1 OTE stop ≈ $2.5 → noise.
+- **OTE entry level 38.2 / 50 / 61.8 / 70.5% (user 6 Dec: "in the main trend OTE should be ~50%, price often doesn't
+  give 70%"; `research/struct_ote_lvl.py`, stop = leg low, strict, after spread):** M15 signals, M15 MAIN phase WITH
+  trend 1R: 38% 243 / 53% / +14R (avg +0.06, stop $26); 50% 138 / 56% / +15R (avg +0.11, stop $20); 62% 71 / −2R;
+  70.5% 49 / 63% / +12R (avg +0.25, stop $9). Shallower = more trades, same total, weaker per trade, wide stops.
+  All M15 OTE: 70.5% is clearly best (+145R, t 4.9) vs 50% +73R (t 1.8), 38% +57R.
+  **Riding the main trend that works best: M5 OTE 70.5% in the M15 TREND direction while M15 is in correction** (= the
+  end of the correction → next main leg): 1,149 (25/week) / 55% / 1R +81R (9/11, t 2.4), 2R +139R (t 2.8, stop $4.5);
+  M5 70.5% in M15 MAIN phase WITH 196 / 1R +22R, 2R +31R. Found after many splits → still to be confirmed.

@@ -506,6 +506,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   **Split (`research/struct_ote2.py`):** OTE in the direction of the M15 correction: SELLS (M15 uptrend in correction)
   240 / 65% / +68.5R (10/11 months), BUYS 218 / 56% / +22.6R (8/11). **User idea: M15 MAIN phase (first inducement not
   taken) → only trend-direction OTE on M1 signals:** 1,105 (24/week) / 53% / 1R 0R, 2R −1R → no edge.
+  **OTE level 38/50/62/70.5% (`research/struct_ote_lvl.py`):** 70.5% stays best; in the M15 main phase 50% gives 3×
+  the trades (138) but +0.11R/trade vs +0.25 and stop $20. Best "ride the main trend": M5 OTE 70.5% WITH the M15 trend
+  while M15 is in correction: 1,149 / 55% / 1R +81R, 2R +139R (see GOLD_FINDINGS).
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
