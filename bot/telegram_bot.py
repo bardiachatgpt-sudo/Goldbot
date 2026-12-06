@@ -32,7 +32,7 @@ HELP = ("🔔 Gap alerts only.\n"
         "Tap 🔔 Gold gap alerts to turn them on or off.\n"
         "• Gold: every 1-min gap (with the 5-min structure) and every 5-min gap.\n"
         "• Saturday and Sunday (Tehran time): Bitcoin 1-min and 5-min gaps too.\n\n"
-        "🎯 OTE signals (separate button): gold and Bitcoin 15-min OTE setup — get ready (entry / SL / TP), "
+        "🎯 OTE signals (separate button): gold 15-min OTE setup (Bitcoin on Saturday and Sunday) — get ready (entry / SL / TP), "
         "level moves, entry reached, cancelled.")
 
 
@@ -100,7 +100,7 @@ class Telegram:
         self._save_alert_chats(OTE_FILE, self.ote_chats)
         self.bot.send_message(chat_id, "🎯 OTE signals are ON (15-min, gold + Bitcoin): ⏳ get ready with entry / SL / TP, "
                                        "🔄 when the level moves, ✅ when price reaches the entry, ❌ when cancelled. "
-                                       "Gold not in the Off session; Bitcoin every day, 24 h. Tap again to turn off." if on else "🔕 OTE signals are OFF.")
+                                       "Gold not in the Off session; Bitcoin only on Saturday and Sunday (Tehran). Tap again to turn off." if on else "🔕 OTE signals are OFF.")
 
     def ote_tick(self, watch, cache, m1=None):
         """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""
@@ -289,9 +289,10 @@ class Telegram:
         from .edge_alerts import EdgeWatch, StructWatch
         from .gap_alerts import GapAlerter, M5GapAlerter, live_candles, m5_candles
         from .ote_alerts import OteWatch
+        import pandas as pd
         alerter, m5gaps, edge, struct = GapAlerter(), M5GapAlerter(), EdgeWatch(), StructWatch()
         ote, ote_cache = OteWatch(), {}
-        ote_btc, ote_btc_cache = OteWatch("BTCUSD", sessions=False), {}     # بیت‌کوین هر روز، ۲۴ ساعته
+        ote_btc, ote_btc_cache = OteWatch("BTCUSD", sessions=False), {}     # بیت‌کوین فقط شنبه و یکشنبه (تهران)، ۲۴ ساعته
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
         while True:
             try:
@@ -326,7 +327,8 @@ class Telegram:
             except Exception as e:
                 print("ote alert error:", e)
             try:
-                if self.ote_chats:
+                from .config import is_weekend_tehran
+                if self.ote_chats and is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # فقط شنبه/یکشنبه (کاربر)
                     self.ote_tick(ote_btc, ote_btc_cache)
                 else:
                     ote_btc.started = False
