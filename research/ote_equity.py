@@ -4,7 +4,7 @@ R0 = sim(signals(15), True, 1)
 sess = R0.t.map(session_of).isin(["London", "London+NY", "NY"])
 weeks = (R0.tx.max() - R0.t.min()).days / 7
 for name, R in (("all trades", R0), ("one at a time", one_at_a_time(R0)), ("London+NY only, one at a time", one_at_a_time(R0[sess]))):
-    for p in (.005, .01, .02):
+    for p in (.005, .01, .02, .03):
         # رویدادها: ورود (ثبت ریسک از موجودی) و خروج (اعمال نتیجه)
         ev = sorted([(r.t, 0, i) for i, r in R.iterrows()] + [(r.tx, 1, i) for i, r in R.iterrows()], key=lambda z: (z[0], -z[1]))
         eq, risk, peak, dd, wk = 1.0, {}, 1.0, 0, {}
