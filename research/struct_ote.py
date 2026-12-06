@@ -10,7 +10,7 @@ exec(o2[o2.index("def signals"):o2.index("for tf in (5, 15, 60):")])
 sig = signals(15)
 for rr in (1, 2):
     R = sim(sig, True, rr)
-    pos_ = mi.searchsorted(R.t.values)
+    pos_ = mi.searchsorted(pd.DatetimeIndex(R.t))
     R["ms"] = m_side[pos_]; R["mp"] = m_ph[pos_]
     R["cat"] = np.where(R.ms == 0, "no structure yet", np.where(R.ms == R.d, "WITH", "AGAINST")) + " · " + np.where(R.mp == "main", "main", "correction")
     print(f"\n== OTE M15 strict, {rr}R")

@@ -500,6 +500,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   1R WITH 25,403 gaps / 48% / −1,970R (main phase −230R, correction −1,740R) vs AGAINST −2,324R → bias barely helps,
   all negative after spread; 2R WITH main phase −74R (best). Same lesson as before: the M1 gap + M1 swing stop is the
   problem, not the direction.
+  **OTE + user's M15 structure (`research/struct_ote.py`):** OTE M15 strict 1R split by the structure at entry: WITH
+  414 / 57% / +50R vs AGAINST 473 / 61% / +94R (mostly during the structure's correction) → filtering OTE by the
+  structure only removes good trades; plain OTE (888 / +145R) stays best.
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
