@@ -123,3 +123,11 @@ Book claims that are **false on gold**:
   (t 0.8, 6/11); M15 "close outside first" 270 / +11R; M5 wick −154R; M5 close 851 / 52% / +13R; mid / far targets ≈ 0.
   Only SELLS (fading an up-poke) look positive (M15 wick 244 / 58% / +34R, 9/11; M5 close +37R) — same "sells better
   in an up year" bias as OTE, buys negative. → No edge overall; fakeouts are not a setup on gold.
+- **Chinese "naked K-line" Pinbar book (user 6 Dec; `research/pinbar.py`, notes `research/PINBAR_BOOK_NOTES.md`):**
+  Pinbar / engulfing / morning-star at a horizontal turning-point level (±4-bar swings, both kinds, ±0.15 ATR), at a
+  clear high/low, 5 stars (prominent, false break, inside left eye, with trend, RR ≥ 1.5 to the next level), book rule
+  ≥ 2 stars; buy-stop at the signal high within 3 bars, stop beyond the wick, after spread, no Off.
+  Book rule, 1.5R: M15 969 (21/week) / 40% / −11R; M5 2,943 / −114R; H1 198 / −22R; H4 51 / +6R (noise, 1/week).
+  1R and "next key level" targets also negative (next level wins 73% but tiny reward). More stars ≠ better. Only
+  M15 SELLS (≥ 2 stars) 462 / 47% / +81R (9/11) vs BUYS −92R — again the "sells better in an up year" pattern.
+  → The book's system has no edge on gold M5/M15/H1.
