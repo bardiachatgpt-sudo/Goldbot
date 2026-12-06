@@ -131,3 +131,12 @@ Book claims that are **false on gold**:
   1R and "next key level" targets also negative (next level wins 73% but tiny reward). More stars ≠ better. Only
   M15 SELLS (≥ 2 stars) 462 / 47% / +81R (9/11) vs BUYS −92R — again the "sells better in an up year" pattern.
   → The book's system has no edge on gold M5/M15/H1.
+
+## Open M1 scan (6 Dec, user: "find something on M1 we never talked about, fast 1:1 without the stop") — `research/m1scan.py <S$>`
+Every M1 close (no Off) as BUY and SELL at market, spread included, stop = target = $S, first touch within 120 bars.
+20 past-only features never used before (tick volume, round numbers $5/$10, compression ATR5/ATR60, colour runs,
+position in 60/240-bar and day range, minute of the half hour, weekday, returns 3–120 bars …), deciles picked on
+Jan–Jun, checked on Jul–Nov, plus a boosted-tree model. Base win: $2 BUY 45–46% / SELL 46–48%; $4 47% / 49–50%;
+$8 47% / 51.5% (the 2026 sell bias again). No bucket ≥ 53% in both halves at $2 or $4; at $8 only three weak ones
+(SELL when ATR60 $1.7–1.9, SELL 15–17 Tehran, BUY 00–04 Tehran, 54–55%). Model top 1%: contradictory (BUY 58% at $4 but
+48% at $8, SELL 41% at $4 but 60% at $8) → noise. Smaller stop = worse (spread). **M1 has no hidden 1:1 pattern.**
