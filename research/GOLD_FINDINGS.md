@@ -98,3 +98,7 @@ Book claims that are **false on gold**:
   ×3.43, +2.7%/week, max DD 12%; 0.5% ×1.87 (+1.4%/week, DD 6%); 2% ×10.8 (+5.4%/week, DD 24%). All trades 1%: ×4.07
   (+3.1%/week, DD 14%). London+NY only, one at a time, 1%: ×2.72 (+2.2%/week, DD 8%).
   3% risk: one at a time max DD 35% (all trades 36%, London+NY 24%); longest losing streak 7.
+- **Prop challenge simulation (`research/ote_prop.py`, OTE M15 one at a time, start on every day, fail = −10% of the
+  start, target 8% / 5%):** 0.5% risk: 100% passed, 8% target median 30 calendar days (75%: 44, worst 98), 5% target
+  median 17 days, worst day −2.0%. 0.75%: 100%, 8% in median 19 days, worst day −3.1%. 1%: 95% passed (5% hit −10%),
+  8% in median 14 days, worst day −4.1%. Backtest only (no commission/slippage); one year of gold.
