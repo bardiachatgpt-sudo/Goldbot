@@ -147,3 +147,19 @@ Its claims: volatility is predictable (not direction), volatility jumps at :00/:
 market, spread included, stop = target $4 / $8 / 1.5×ATR60, 30 or 120 min, one per 30 min, train Jan–Jun / test
 Jul–Nov: every variant 48–51% and negative in test (−17 … −110R). The 53–54% was gross movement before cost and one of
 186 combinations → no edge. Volatility prediction is real but gives size, not direction.
+
+## OTE + machine learning (6 Dec, user: "do whatever is needed to improve it") — `ote_ml.py` → `ote_ml2.py` → `ote_ml3.py`, `ote_wait.py`
+3,732 filled OTE trades (M5 2,624 / M15 883 / H1 225, strict fill, after spread), 22 features known at the fill.
+Walk-forward by month (train on earlier months, predict the next, Apr–Nov):
+- Logistic regression meta-filter (skip the lowest-scored 35%): M15 avg +0.165 → +0.21 R/trade, DD 14 → 10R; M5
+  +0.054 → +0.12. AUC only 0.55. Without the side feature (2026 sell bias) the gain is smaller (+0.195). Boosted trees
+  WORSE than logistic (too few trades). Volatility sizing: no gain. Per-trade 1R/2R choice: small, not worth it.
+- **The clearest, simplest finding = the order's age.** Bars from the MSS candle to the fill ("wait"), M15:
+  ≤ 3 bars avg +0.30 in BOTH halves (66% win); ≤ 6 +0.27 / +0.23; ≤ 10 +0.24 / +0.23; ≤ 48 (old) +0.19 / +0.14.
+  Monotonic in Jan–Jun and Jul–Nov, same on H1, weaker on M5. A quick return to 70.5% = fresh leg; a late fill = stale.
+  **M15 one at a time, all months: max 10 bars 571 trades (12.5/week) / 63% / +135R / DD 8.4R / 11/11 months**
+  vs max 48: 811 (17.8/week) / 59% / +129R / DD 12.6R / 10/11. M15+H1 together max 10: 671 (14.7/week) / 63% / +158R /
+  DD 9.3R / 11/11. Buys improve too (M15 max 6: +0.18 vs +0.09). Also helpful in both halves: smaller leg (in ATR),
+  faster pullback (few bars from the leg high).
+- → `GoldbotOTE_EA` v1.10: `InpMaxBars` default 48 → 10. Caveat: chosen on the same 11 months (but monotonic in both
+  halves); 2025 data would confirm.

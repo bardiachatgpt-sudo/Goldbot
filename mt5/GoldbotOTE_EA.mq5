@@ -16,7 +16,7 @@
 //| 1:1, +127..+161R after spread (strict / normal fill).              |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.00"
+#property version   "1.10"
 #include <Trade\Trade.mqh>
 
 enum ENUM_HOURS { HOURS_ALL = 0,          // All hours
@@ -30,7 +30,7 @@ input ENUM_TIMEFRAMES InpTF       = PERIOD_M15;       // Signal timeframe (backt
 input double     InpRiskPct      = 1.0;               // Risk per trade (% of balance)
 input double     InpRR           = 1.0;               // Reward : risk (1 = 1:1)
 input double     InpOTE          = 0.705;             // Entry = this retracement of the leg (0.705 = 70.5%)
-input int        InpMaxBars      = 48;                // Cancel the order after this many signal candles
+input int        InpMaxBars      = 10;                // Cancel the order after this many signal candles (v1.10: 10, was 48 — fast fills win more)
 input ENUM_HOURS InpHours        = HOURS_SESSIONS;    // When orders may wait / fill
 input string     InpCustomHours  = "10:30-12:30; 16:30-19:00"; // Custom hours, TEHRAN time
 input ENUM_SIDE  InpSide         = SIDE_BOTH;         // Which side (also a chart button)
