@@ -496,6 +496,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   **Tested 6 Dec (`research/struct_mtf.py`):** HTF M15 user structure (284 corrections in 11 months, ended by BOS 63% /
   CHoCH 37%) + trigger = first inducement of the correction taken on the LTF (wick or body close), stop beyond the
   correction extreme, targets 1R / 2R / HTF valid high: ~5/week, all ≈ noise (best M1 wick 1R 260 / 55% / +23R, t 1.4).
+  **User's real idea (6 Dec): M15 structure = bias only, then EVERY M1 gap in that direction (`research/struct_gap.py`):**
+  1R WITH 25,403 gaps / 48% / −1,970R (main phase −230R, correction −1,740R) vs AGAINST −2,324R → bias barely helps,
+  all negative after spread; 2R WITH main phase −74R (best). Same lesson as before: the M1 gap + M1 swing stop is the
+  problem, not the direction.
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
