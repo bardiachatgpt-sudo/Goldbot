@@ -74,7 +74,11 @@ loop), M1 for the fill. Text messages only: "⏳ OTE · GET READY" (entry limit,
 ~10 ready, ~6 entries a day. **Bitcoin too (6 Dec, user: "Bitcoin on the bot too, only the 15"):** same 🎯 button/subscribers
 also get BTCUSD M15 OTE (`OteWatch("BTCUSD", sessions=False)`, ONLY Saturday + Sunday Tehran (`is_weekend_tehran`,
 user), 24 h, no Off filter; own M15 cache, M1 via
-`live_candles("BTCUSD")`). NOT backtested on Bitcoin (gold-only edge) — user asked for it anyway. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+`live_candles("BTCUSD")`). NOT backtested on Bitcoin (gold-only edge) — user asked for it anyway. **Pictures (6 Dec, user: "it must
+send a picture"):** ready / moved / entry come as a PHOTO + the same caption (`ote_alerts.picture`: last ~40 M15
+candles + the forming one built from M1, swing high/low line from the fractal to the MSS candle, "MSS" mark, purple
+leg line leg low → leg high, solid Entry 70.5% (blue) / SL (red) / TP 1:1 (green) lines with prices, grey leg-high
+line); cancel stays text. `scan` returns `swing_t/swing/low_t/leg_low/high_t/leg_high` for it. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.

@@ -17,6 +17,12 @@ MAX_BARS = 10
 PIP = 0.01
 
 
+def _geo(d, t, h, L0, H, li, fi, hk):
+    """برای عکس: سقف فرکتال (سوئینگ)، کف و سقف لِگ با زمانشان (قیمت‌ها به جهت واقعی برگردانده می‌شوند)."""
+    return dict(swing_t=t[fi], swing=round(d * h[fi], 2), low_t=t[li], leg_low=round(d * L0, 2),
+                high_t=t[hk], leg_high=round(d * H, 2))
+
+
 def scan(m15, max_bars=MAX_BARS, sessions=True):
     """کندل‌های بسته‌شده‌ی M15 (ستون‌های Open/High/Low/Close، اندیس = شروع کندل، UTC) → برای هر سمت، ستاپ در انتظار
     یا None، و لیست ستاپ‌های لغوشده با دلیل. فقط گذشته: تصمیم هر کندل فقط با کندل‌های بسته‌شده تا خودش."""
@@ -30,10 +36,10 @@ def scan(m15, max_bars=MAX_BARS, sessions=True):
             o, h, l, c = (-m15[k].values for k in ("Open", "Low", "High", "Close"))
         n = len(c)
         fh = None
-        pend = None                      # (L0, H, k0, li)
+        pend = None                      # (L0, H, k0, li, fi, hk): کف لِگ، سقف لِگ، کندل MSS، اندیس کف، سقف فرکتال، اندیس سقف
         for k in range(2, n):
             if pend is not None:
-                L0, H, k0, li = pend
+                L0, H, k0, li, fi, hk = pend
                 if l[k] < L0:
                     cancelled.append(dict(side=d, mss=t[k0], why="price closed a candle beyond the leg"))
                     pend = None
@@ -43,25 +49,27 @@ def scan(m15, max_bars=MAX_BARS, sessions=True):
                 elif l[k] <= H - OTE * (H - L0) and not off[k]:      # پر شد (مثل بک‌تست)؛ این سمت آزاد می‌شود
                     E = H - OTE * (H - L0); R = E - (L0 - PIP)
                     filled.append(dict(side=d, mss=t[k0], bars=k - k0, last=t[k - 1], entry=round(d * E, 2),
-                                       sl=round(d * (L0 - PIP), 2), tp=round(d * (E + R), 2), risk=round(R, 2)))
+                                       sl=round(d * (L0 - PIP), 2), tp=round(d * (E + R), 2), risk=round(R, 2),
+                                       **_geo(d, t, h, L0, H, li, fi, hk)))
                     pend = None
                 else:
-                    pend = (L0, max(H, h[k]), k0, li)
+                    pend = (L0, H, k0, li, fi, hk) if h[k] <= H else (L0, h[k], k0, li, fi, k)
             j = k - 1
             if h[j] > h[j - 1] and h[j] > h[k]:
                 fh = j
             if fh is not None and c[k] > h[fh] and pend is None:
                 li = fh + int(pd.Series(l[fh:k + 1]).values.argmin())
-                pend = (l[li], h[k], k, li)
+                pend = (l[li], h[k], k, li, fh, k)
                 fh = None
         if pend is not None:
-            L0, H, k0, li = pend
+            L0, H, k0, li, fi, hk = pend
             E = H - OTE * (H - L0)
             S = L0 - PIP
             R = E - S
             out[d] = dict(side=d, mss=t[k0], bars=n - 1 - k0, last=t[-1],
                           entry=round(d * E, 2), sl=round(d * S, 2), tp=round(d * (E + R), 2), risk=round(R, 2),
-                          leg_low=round(d * L0, 2), expires=t[k0] + pd.Timedelta(minutes=15 * (max_bars + 1)))
+                          expires=t[k0] + pd.Timedelta(minutes=15 * (max_bars + 1)),
+                          **_geo(d, t, h, L0, H, li, fi, hk))
     return out, cancelled, filled
 
 
@@ -140,3 +148,74 @@ class OteWatch:
         if kind == "entry":
             return f"✅ OTE · ENTRY · {side} · {self.sym} M15\nPrice reached the entry.\n{lvl}\n🕒 {tm}"
         return f"OTE · {side}\n{lvl}"
+
+
+BG, UP_FACE, DOWN_FACE, EDGE = "#F4F6F9", "#FFFFFF", "#111111", "#111111"
+
+
+def picture(m15, ev, title, m1=None):
+    """عکس OTE روی کندل‌های ۱۵ دقیقه (کاربر، ۶ دسامبر: «توی ربات باید عکس بده»): سوئینگ (سقف فرکتال) و کندل MSS،
+    خط لِگ از کف تا سقف، و سطح‌های ورود ۷۰.۵٪ / استاپ / تارگت. کندل در حال تشکیل از M1 ساخته می‌شود (اگر باشد)."""
+    import io
+
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.patches as patches
+    import matplotlib.pyplot as plt
+    w = m15[m15.index >= ev["swing_t"] - pd.Timedelta(minutes=15 * 14)].iloc[-40:]
+    if m1 is not None and len(m1):
+        start = w.index[-1] + pd.Timedelta(minutes=15)
+        f = m1[m1.index >= start]
+        if len(f):
+            row = pd.DataFrame({"Open": [f.Open.iloc[0]], "High": [f.High.max()], "Low": [f.Low.min()],
+                                "Close": [f.Close.iloc[-1]]}, index=[start])
+            w = pd.concat([w[["Open", "High", "Low", "Close"]], row])
+    o, h, l, c = (w[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
+    n = len(w)
+    x = lambda ts: int(w.index.searchsorted(ts))
+    lvls = [ev["entry"], ev["sl"], ev["tp"], ev["leg_low"], ev["leg_high"]]
+    lo, hi = min(l.min(), *lvls), max(h.max(), *lvls)
+    pad = (hi - lo) * 0.06 or 1.0
+    fig, ax = plt.subplots(figsize=(12, 7), dpi=100)
+    fig.patch.set_facecolor(BG)
+    ax.set_facecolor(BG)
+    for i in range(n):
+        up = c[i] >= o[i]
+        ax.vlines(i, l[i], h[i], color=EDGE, lw=1, zorder=5)
+        ax.add_patch(patches.Rectangle((i - 0.33, min(o[i], c[i])), 0.66, max(abs(c[i] - o[i]), 1e-6),
+                                       facecolor=UP_FACE if up else DOWN_FACE, edgecolor=EDGE, lw=0.9, zorder=5))
+    buy = ev["side"] > 0
+    xs, xm, xl, xh = x(ev["swing_t"]), x(ev["mss"]), x(ev["low_t"]), x(ev["high_t"])
+    ax.plot([xs, xm], [ev["swing"]] * 2, color="#6B7280", lw=1.4, zorder=4)              # سوئینگ تا شکست
+    ax.text(xs - 0.4, ev["swing"], ("swing high " if buy else "swing low ") + f"{ev['swing']:.2f}", fontsize=9,
+            color="#374151", va="center", ha="right", zorder=7,
+            bbox=dict(facecolor=BG, edgecolor="none", pad=1))
+    ax.annotate("MSS", (xm, h[xm] if buy else l[xm]), xytext=(0, 22 if buy else -22), textcoords="offset points",
+                ha="center", fontsize=9, fontweight="bold", color="#1D4ED8", zorder=8,
+                arrowprops=dict(arrowstyle="-", color="#1D4ED8"))
+    ax.plot([xl, xh], [ev["leg_low"], ev["leg_high"]], color="#9333EA", lw=1.3, zorder=4)   # لِگ (مثل ابزار فیبو)
+    right = n - 0.5
+    ax.annotate(f"leg {'low' if buy else 'high'}", (xl, ev["leg_low"]), xytext=(0, -14 if buy else 10),
+                textcoords="offset points", ha="center", fontsize=8.5, color="#9333EA", zorder=8)
+    ax.annotate(f"leg {'high' if buy else 'low'}", (xh, ev["leg_high"]), xytext=(0, 10 if buy else -14),
+                textcoords="offset points", ha="center", fontsize=8.5, color="#9333EA", zorder=8)
+    for y, col, lab in ((ev["leg_high"], "#C4C9D2", ""), (ev["entry"], "#2563EB", f"Entry 70.5%  {ev['entry']:.2f}"),
+                        (ev["sl"], "#DC2626", f"SL  {ev['sl']:.2f}"), (ev["tp"], "#16A34A", f"TP 1:1  {ev['tp']:.2f}")):
+        strong = bool(lab)
+        ax.plot([min(xl, xh), right], [y, y], color=col, lw=1.8 if strong else 0.9, zorder=4)
+        if strong:
+            ax.text(right + 0.3, y, lab, fontsize=9.5, color=col, va="center", ha="left", fontweight="bold")
+    ax.set_xlim(-1, n + 9)
+    ax.set_ylim(lo - pad, hi + pad)
+    step = max(1, n // 8)
+    ax.set_xticks(range(0, n, step))
+    ax.set_xticklabels([f"{t.tz_convert(TEHRAN):%H:%M}" for t in w.index[::step]], fontsize=8)
+    ax.tick_params(axis="y", labelsize=8)
+    ax.grid(alpha=0.25)
+    title = " ".join("".join(ch for ch in title if ord(ch) < 0x2000).split())      # بدون ایموجی (فونت ندارد)
+    ax.set_title(title, fontsize=12, loc="left")
+    fig.tight_layout()
+    buf = io.BytesIO()
+    fig.savefig(buf, format="png", facecolor=BG)
+    plt.close(fig)
+    return buf.getvalue()

@@ -120,11 +120,21 @@ class Telegram:
             return
         if m1 is None:
             m1 = live_candles(watch.sym, n_bars=60)
+        from .ote_alerts import picture
         for kind, ev in watch.poll(m15, m1, now):
             cap = watch.caption(kind, ev, now)
+            png = None
+            if kind != "cancel":                              # عکس با سوئینگ، لِگ و سطح‌ها (کاربر، ۶ دسامبر)
+                try:
+                    png = picture(m15, ev, cap.split("\n")[0], m1)
+                except Exception as e:
+                    print("ote picture error:", e)
             for chat in list(self.ote_chats):
                 try:
-                    self.bot.send_message(chat, cap)
+                    if png:
+                        self.bot.send_photo(chat, png, caption=cap)
+                    else:
+                        self.bot.send_message(chat, cap)
                 except Exception as e:
                     print("ote send error:", chat, e)
 
