@@ -64,6 +64,16 @@ purple line at the entry price from the trigger candle, text "5-min BUY/SELL ent
 entry TRIGGERED at <price> (<time> Tehran)"; not yet → purple box on the chart "5-min BUY/SELL entry NOT triggered yet (level now
 <price>)" and caption "⏳ …" (level = previous complete 5-min candle's low − 1 pipette for a buy / high + 1 for a sell).
 
+**🎯 OTE signals (6 Dec, user: "deploy its signal in the bot, separately, say it is OTE, entry, stop, and get ready"):**
+third button **🎯 OTE signals** / `/ote [on|off]`, own subscribers (`ote_subs.json` + env `OTE_CHAT_IDS`, lost on
+redeploy → tap again). `bot/ote_alerts.py`: `scan(m15)` = exact port of research/ote2.py with MAX_BARS 10 (checked on the
+broker CSV: same 965 fills, same entry levels); M15 candles fetched once per new bar (`Telegram.ote_tick`, same 15 s
+loop), M1 for the fill. Text messages only: "⏳ OTE · GET READY" (entry limit, SL, TP 1:1, risk $, valid until),
+"🔄 OTE · LEVEL MOVED" (only when the entry moves ≥ max($1, 25% of risk)), "✅ OTE · ENTRY" (M1 reached the live level),
+"❌ OTE · CANCELLED" (candle beyond the leg / 10 candles). No messages in the Off session. Replay of 5 days of Aug:
+~10 ready, ~6 entries a day. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
+
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.
 - **🔔 Gold gap alerts** (17 Nov, `bot/gap_alerts.py`, button or `/alerts [on|off]`): a thread polls TradingView every
   15 s (XAUUSD M1, 300 bars) only while at least one chat is subscribed. Every gold M1 gap (same `find_gap` rule, ALL

@@ -136,7 +136,7 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🔔 Gold gap alerts", "📦 Range boxes"])   # هشدار گپ + روشن/خاموش رنج‌ها
+                         ["🔔 Gold gap alerts", "📦 Range boxes", "🎯 OTE signals"])   # هشدار گپ + رنج‌ها + OTE
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
@@ -1076,3 +1076,33 @@ class TestStructAlerts(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OteAlertTest(unittest.TestCase):
+    """هشدار OTE ۱۵ دقیقه: آماده‌باش بعد از MSS، ورود وقتی M1 به سطح رسید (bot/ote_alerts.py)."""
+
+    def test_ready_then_entry(self):
+        import pandas as pd
+        from bot.ote_alerts import OteWatch
+        t0 = pd.Timestamp("2026-08-18 08:00", tz="UTC")          # لندن
+        hi = [10, 11, 13, 12, 11.5, 12.5, 14, 15]
+        lo = [9, 10, 11.5, 10.5, 10, 11, 12.5, 13.5]
+        cl = [9.5, 10.8, 12, 11, 11, 12.2, 13.8, 14.8]
+        n = len(hi)
+        m15 = pd.DataFrame({"Open": cl, "High": hi, "Low": lo, "Close": cl},
+                           index=[t0 + pd.Timedelta(minutes=15 * i) for i in range(n)])
+        m15 = pd.concat([pd.DataFrame({"Open": [9.5] * 6, "High": [9.8] * 6, "Low": [9.2] * 6, "Close": [9.5] * 6},
+                                      index=[t0 - pd.Timedelta(minutes=15 * (6 - i)) for i in range(6)]), m15])
+        w = OteWatch()
+        now = m15.index[-1] + pd.Timedelta(minutes=16)
+        ev = w.poll(m15, None, now)
+        self.assertEqual([k for k, _ in ev], ["ready"])
+        s = ev[0][1]
+        self.assertEqual(s["side"], 1)
+        self.assertAlmostEqual(s["entry"], 15 - 0.705 * (15 - 10), delta=0.011)
+        self.assertAlmostEqual(s["sl"], 9.99)
+        m1 = pd.DataFrame({"Open": [14], "High": [14.2], "Low": [s["entry"] - 0.05], "Close": [14]},
+                          index=[m15.index[-1] + pd.Timedelta(minutes=17)])
+        ev = w.poll(m15, m1, now + pd.Timedelta(minutes=2))
+        self.assertEqual([k for k, _ in ev], ["entry"])
+        self.assertIn("OTE", w.caption("entry", ev[0][1], now))

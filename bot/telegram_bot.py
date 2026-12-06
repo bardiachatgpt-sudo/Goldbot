@@ -13,13 +13,17 @@ from telebot import types
 from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
-VERSION = "gap alerts only · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday"
+VERSION = "gap alerts · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday · 🎯 OTE M15 signals"
 MENU_STRUCTURE = "📐 Structure"
 MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
 MENU_ALERTS = "🔔 Gold gap alerts"
 MENU_RUNNER = "🔥 Runner alerts"
 MENU_RANGES = "📦 Range boxes"
+MENU_OTE = "🎯 OTE signals"
+OTE_FILE = "ote_subs.json"              # چت‌هایی که سیگنال OTE را روشن کرده‌اند (با دیپلوی پاک می‌شود؛ env OTE_CHAT_IDS می‌ماند)
+# هشدارهای لبه‌ی رنج و تغییر ساختار ۵ دقیقه (۲ دسامبر) هنوز تأیید نشده‌اند → پیش‌فرض خاموش
+M5_ZONE_ALERTS = os.environ.get("M5_ZONE_ALERTS", "0") == "1"
 RANGE_OFF_FILE = "range_off.json"       # چت‌هایی که رنج‌ها را در هشدار خاموش کرده‌اند (پیش‌فرض روشن؛ با دیپلوی پاک می‌شود)
 RUNNER_FILE = "runner_subs.json"        # چت‌هایی که هشدار رانر را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
 ALERT_FILE = "alert_subs.json"          # چت‌هایی که هشدار گپ طلا را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
@@ -27,7 +31,9 @@ ALERT_POLL = 15                         # ثانیه بین هر بار گرفت
 HELP = ("🔔 Gap alerts only.\n"
         "Tap 🔔 Gold gap alerts to turn them on or off.\n"
         "• Gold: every 1-min gap (with the 5-min structure) and every 5-min gap.\n"
-        "• Saturday and Sunday (Tehran time): Bitcoin 1-min and 5-min gaps too.")
+        "• Saturday and Sunday (Tehran time): Bitcoin 1-min and 5-min gaps too.\n\n"
+        "🎯 OTE signals (separate button): gold 15-min OTE setup — get ready (entry / SL / TP), "
+        "level moves, entry reached, cancelled.")
 
 
 class Telegram:
@@ -39,6 +45,7 @@ class Telegram:
         self.alert_chats = self._load_alert_chats()
         self.range_off = self._load_alert_chats(RANGE_OFF_FILE, "RANGE_OFF_CHAT_IDS")
         self.runner_chats = self._load_alert_chats(RUNNER_FILE, "RUNNER_CHAT_IDS")
+        self.ote_chats = self._load_alert_chats(OTE_FILE, "OTE_CHAT_IDS")
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -49,6 +56,7 @@ class Telegram:
         kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
+        kb.add(types.KeyboardButton(MENU_OTE))             # سیگنال OTE ۱۵ دقیقه، جدا (کاربر، ۶ دسامبر)
         return kb
 
     # ------------------------------------------------------------ هشدار گپ طلا
@@ -85,6 +93,39 @@ class Telegram:
         self.bot.send_message(chat_id, "📦 Range boxes ON: gap pictures show the 1-min range (blue) and the 5-min range "
                                        "(grey) with their prices. Tap again to go back to the old picture." if on else
                               "📦 Range boxes OFF: gap pictures are back to the old style.")
+
+    def toggle_ote(self, chat_id, on=None):
+        on = (chat_id not in self.ote_chats) if on is None else on
+        (self.ote_chats.add if on else self.ote_chats.discard)(chat_id)
+        self._save_alert_chats(OTE_FILE, self.ote_chats)
+        self.bot.send_message(chat_id, "🎯 OTE signals are ON (gold, 15-min): ⏳ get ready with entry / SL / TP, "
+                                       "🔄 when the level moves, ✅ when price reaches the entry, ❌ when cancelled. "
+                                       "Not in the Off session. Tap again to turn off." if on else "🔕 OTE signals are OFF.")
+
+    def ote_tick(self, watch, cache, m1=None):
+        """OTE ۱۵ دقیقه: کندل‌های M15 فقط وقتی کندل تازه‌ای بسته شده (یا هر ۲ دقیقه تا برسد) گرفته می‌شوند."""
+        import pandas as pd
+        from .data import get_closed_candles
+        from .gap_alerts import live_candles
+        now = pd.Timestamp.now(tz="UTC")
+        m15 = cache.get("m15")
+        due = m15 is None or now >= m15.index[-1] + pd.Timedelta(minutes=30)
+        if due and now - cache.get("tried", now - pd.Timedelta(hours=1)) >= pd.Timedelta(seconds=60):
+            cache["tried"] = now
+            new = get_closed_candles("XAUUSD", 400, 50, interval="15", timeout=15)
+            if new is not None and len(new):
+                cache["m15"] = m15 = new
+        if m15 is None:
+            return
+        if m1 is None:
+            m1 = live_candles(n_bars=60)
+        for kind, ev in watch.poll(m15, m1, now):
+            cap = watch.caption(kind, ev, now)
+            for chat in list(self.ote_chats):
+                try:
+                    self.bot.send_message(chat, cap)
+                except Exception as e:
+                    print("ote send error:", chat, e)
 
     def toggle_runner(self, chat_id, on=None):
         on = (chat_id not in self.runner_chats) if on is None else on
@@ -246,31 +287,42 @@ class Telegram:
         """فقط هشدار گپ (کاربر، ۲۲ نوامبر): گپ‌های ۱ و ۵ دقیقه‌ی طلا، و شنبه/یکشنبه بیت‌کوین، به مشترکان 🔔."""
         from .edge_alerts import EdgeWatch, StructWatch
         from .gap_alerts import GapAlerter, M5GapAlerter, live_candles, m5_candles
+        from .ote_alerts import OteWatch
         alerter, m5gaps, edge, struct = GapAlerter(), M5GapAlerter(), EdgeWatch(), StructWatch()
+        ote, ote_cache = OteWatch(), {}
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
         while True:
             try:
                 self.btc_tick(btc1, btc5)
             except Exception as e:
                 print("btc alert error:", e)
+            df = None
             try:
                 if self.alert_chats:
                     df = live_candles()
                     self.alert_tick(alerter, df, m5_candles)
                     self.m5gap_tick(m5gaps, df, chats=self.alert_chats)
-                    try:
-                        self.struct_tick(struct, df, m5_candles)
-                    except Exception as e:
-                        print("structure alert error:", e)
-                    try:
-                        self.edge_tick(edge, df, m5_candles)
-                    except Exception as e:
-                        print("edge alert error:", e)
+                    if M5_ZONE_ALERTS:
+                        try:
+                            self.struct_tick(struct, df, m5_candles)
+                        except Exception as e:
+                            print("structure alert error:", e)
+                        try:
+                            self.edge_tick(edge, df, m5_candles)
+                        except Exception as e:
+                            print("edge alert error:", e)
                 else:
                     alerter.last_closed = m5gaps.last_closed = edge.last_closed = None
                     struct.m5_key = None   # کسی گوش نمی‌دهد: از همان لحظه‌ی روشن شدن
             except Exception as e:
                 print("alert loop error:", e)
+            try:
+                if self.ote_chats:
+                    self.ote_tick(ote, ote_cache, df)
+                else:
+                    ote.started = False
+            except Exception as e:
+                print("ote alert error:", e)
             time.sleep(ALERT_POLL)
 
     def structure_pairs(self):
@@ -583,6 +635,11 @@ class Telegram:
             parts = m.text.split()
             self.toggle_alerts(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["ote"])
+        def on_ote(m):                                           # /ote · /ote on · /ote off
+            parts = m.text.split()
+            self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
+
         @bot.message_handler(func=lambda m: True)
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if (m.text or "").strip() == MENU_ALERTS:
@@ -590,6 +647,9 @@ class Telegram:
                 return
             if (m.text or "").strip() == MENU_RANGES:
                 self.toggle_ranges(m.chat.id)
+                return
+            if (m.text or "").strip() == MENU_OTE:
+                self.toggle_ote(m.chat.id)
                 return
             bot.send_message(m.chat.id, HELP, reply_markup=self.menu())
 
@@ -608,7 +668,8 @@ class Telegram:
             print("remove_webhook error:", e)
         try:                                     # منوی دستورها در تلگرام
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
-                                      types.BotCommand("alerts", "🔔 Gap alerts on/off")])
+                                      types.BotCommand("alerts", "🔔 Gap alerts on/off"),
+                                      types.BotCommand("ote", "🎯 OTE signals on/off")])
         except Exception as e:
             print("set_my_commands error:", e)
         threading.Thread(target=self.alert_loop, daemon=True).start()     # هشدار زنده‌ی گپ طلا
