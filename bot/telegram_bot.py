@@ -13,7 +13,7 @@ from telebot import types
 from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
-VERSION = "gap alerts · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday · 🎯 OTE M15 signals"
+VERSION = "gap alerts · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday · 🎯 OTE M15 signals (gold + bitcoin)"
 MENU_STRUCTURE = "📐 Structure"
 MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
@@ -32,7 +32,7 @@ HELP = ("🔔 Gap alerts only.\n"
         "Tap 🔔 Gold gap alerts to turn them on or off.\n"
         "• Gold: every 1-min gap (with the 5-min structure) and every 5-min gap.\n"
         "• Saturday and Sunday (Tehran time): Bitcoin 1-min and 5-min gaps too.\n\n"
-        "🎯 OTE signals (separate button): gold 15-min OTE setup — get ready (entry / SL / TP), "
+        "🎯 OTE signals (separate button): gold and Bitcoin 15-min OTE setup — get ready (entry / SL / TP), "
         "level moves, entry reached, cancelled.")
 
 
@@ -98,11 +98,12 @@ class Telegram:
         on = (chat_id not in self.ote_chats) if on is None else on
         (self.ote_chats.add if on else self.ote_chats.discard)(chat_id)
         self._save_alert_chats(OTE_FILE, self.ote_chats)
-        self.bot.send_message(chat_id, "🎯 OTE signals are ON (gold, 15-min): ⏳ get ready with entry / SL / TP, "
+        self.bot.send_message(chat_id, "🎯 OTE signals are ON (15-min, gold + Bitcoin): ⏳ get ready with entry / SL / TP, "
                                        "🔄 when the level moves, ✅ when price reaches the entry, ❌ when cancelled. "
-                                       "Not in the Off session. Tap again to turn off." if on else "🔕 OTE signals are OFF.")
+                                       "Gold not in the Off session; Bitcoin every day, 24 h. Tap again to turn off." if on else "🔕 OTE signals are OFF.")
 
     def ote_tick(self, watch, cache, m1=None):
+        """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""
         """OTE ۱۵ دقیقه: کندل‌های M15 فقط وقتی کندل تازه‌ای بسته شده (یا هر ۲ دقیقه تا برسد) گرفته می‌شوند."""
         import pandas as pd
         from .data import get_closed_candles
@@ -112,13 +113,13 @@ class Telegram:
         due = m15 is None or now >= m15.index[-1] + pd.Timedelta(minutes=30)
         if due and now - cache.get("tried", now - pd.Timedelta(hours=1)) >= pd.Timedelta(seconds=60):
             cache["tried"] = now
-            new = get_closed_candles("XAUUSD", 400, 50, interval="15", timeout=15)
+            new = get_closed_candles(watch.sym, 400, 50, interval="15", timeout=15)
             if new is not None and len(new):
                 cache["m15"] = m15 = new
         if m15 is None:
             return
         if m1 is None:
-            m1 = live_candles(n_bars=60)
+            m1 = live_candles(watch.sym, n_bars=60)
         for kind, ev in watch.poll(m15, m1, now):
             cap = watch.caption(kind, ev, now)
             for chat in list(self.ote_chats):
@@ -290,6 +291,7 @@ class Telegram:
         from .ote_alerts import OteWatch
         alerter, m5gaps, edge, struct = GapAlerter(), M5GapAlerter(), EdgeWatch(), StructWatch()
         ote, ote_cache = OteWatch(), {}
+        ote_btc, ote_btc_cache = OteWatch("BTCUSD", sessions=False), {}     # بیت‌کوین هر روز، ۲۴ ساعته
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
         while True:
             try:
@@ -323,6 +325,13 @@ class Telegram:
                     ote.started = False
             except Exception as e:
                 print("ote alert error:", e)
+            try:
+                if self.ote_chats:
+                    self.ote_tick(ote_btc, ote_btc_cache)
+                else:
+                    ote_btc.started = False
+            except Exception as e:
+                print("ote btc alert error:", e)
             time.sleep(ALERT_POLL)
 
     def structure_pairs(self):

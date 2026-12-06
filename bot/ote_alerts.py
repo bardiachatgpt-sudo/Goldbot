@@ -17,12 +17,12 @@ MAX_BARS = 10
 PIP = 0.01
 
 
-def scan(m15, max_bars=MAX_BARS):
+def scan(m15, max_bars=MAX_BARS, sessions=True):
     """کندل‌های بسته‌شده‌ی M15 (ستون‌های Open/High/Low/Close، اندیس = شروع کندل، UTC) → برای هر سمت، ستاپ در انتظار
     یا None، و لیست ستاپ‌های لغوشده با دلیل. فقط گذشته: تصمیم هر کندل فقط با کندل‌های بسته‌شده تا خودش."""
     out, cancelled, filled = {}, [], []
     t = m15.index
-    off = [session_of(x) == "Off" for x in t]
+    off = [sessions and session_of(x) == "Off" for x in t]   # بیت‌کوین: sessions=False (۲۴ ساعته)
     for d in (1, -1):
         if d > 0:
             o, h, l, c = (m15[k].values for k in ("Open", "High", "Low", "Close"))
@@ -66,10 +66,11 @@ def scan(m15, max_bars=MAX_BARS):
 
 
 class OteWatch:
-    """یک نماد (طلا). poll(m15, m1) → رویدادها: ready / moved / entry / cancel. هر ستاپ با زمان کندل MSS شناخته می‌شود."""
+    """یک نماد (طلا، یا بیت‌کوین با sessions=False). poll(m15, m1) → رویدادها: ready / moved / entry / cancel. هر ستاپ با زمان کندل MSS شناخته می‌شود."""
 
-    def __init__(self, sym="XAUUSD"):
+    def __init__(self, sym="XAUUSD", sessions=True):
         self.sym = sym
+        self.sessions = sessions         # False = بدون فیلتر سشن (بیت‌کوین، کاربر ۶ دسامبر)
         self.state = {}                  # (side, mss) → {"entry": سطح اعلام‌شده، "done": پر شد/لغو}
         self.started = False
 
@@ -78,7 +79,7 @@ class OteWatch:
         events = []
         if m15 is None or len(m15) < 10:
             return events
-        armed, cancelled, filled = scan(m15)
+        armed, cancelled, filled = scan(m15, sessions=self.sessions)
         for fx in filled:                # پر شدن روی کندل ۱۵ دقیقه‌ی بسته که با M1 دیده نشده بود
             st = self.state.get((fx["side"], fx["mss"]))
             if st and not st["done"]:
@@ -91,7 +92,7 @@ class OteWatch:
             if st and not st["done"]:
                 st["done"] = True
                 events.append(("cancel", dict(cx, entry=st["entry"])))
-        in_session = session_of(now) != "Off"
+        in_session = not self.sessions or session_of(now) != "Off"
         for d, s in armed.items():
             key = (d, s["mss"])
             st = self.state.get(key)

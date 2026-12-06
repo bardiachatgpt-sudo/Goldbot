@@ -1106,3 +1106,18 @@ class OteAlertTest(unittest.TestCase):
         ev = w.poll(m15, m1, now + pd.Timedelta(minutes=2))
         self.assertEqual([k for k, _ in ev], ["entry"])
         self.assertIn("OTE", w.caption("entry", ev[0][1], now))
+
+    def test_btc_ignores_sessions(self):
+        """بیت‌کوین (sessions=False): در ساعت Off هم آماده‌باش می‌دهد؛ طلا نه."""
+        import pandas as pd
+        from bot.ote_alerts import OteWatch
+        t0 = pd.Timestamp("2026-08-18 20:15", tz="UTC")          # now ≈ 23:46 UTC = Off برای طلا
+        hi = [9.8] * 6 + [10, 11, 13, 12, 11.5, 12.5, 14, 15]
+        lo = [9.2] * 6 + [9, 10, 11.5, 10.5, 10, 11, 12.5, 13.5]
+        cl = [9.5] * 6 + [9.5, 10.8, 12, 11, 11, 12.2, 13.8, 14.8]
+        m15 = pd.DataFrame({"Open": cl, "High": hi, "Low": lo, "Close": cl},
+                           index=[t0 + pd.Timedelta(minutes=15 * i) for i in range(len(hi))])
+        now = m15.index[-1] + pd.Timedelta(minutes=16)
+        self.assertEqual(OteWatch().poll(m15, None, now), [])
+        ev = OteWatch("BTCUSD", sessions=False).poll(m15, None, now)
+        self.assertEqual([k for k, _ in ev], ["ready"])

@@ -71,7 +71,9 @@ broker CSV: same 965 fills, same entry levels); M15 candles fetched once per new
 loop), M1 for the fill. Text messages only: "⏳ OTE · GET READY" (entry limit, SL, TP 1:1, risk $, valid until),
 "🔄 OTE · LEVEL MOVED" (only when the entry moves ≥ max($1, 25% of risk)), "✅ OTE · ENTRY" (M1 reached the live level),
 "❌ OTE · CANCELLED" (candle beyond the leg / 10 candles). No messages in the Off session. Replay of 5 days of Aug:
-~10 ready, ~6 entries a day. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+~10 ready, ~6 entries a day. **Bitcoin too (6 Dec, user: "Bitcoin on the bot too, only the 15"):** same 🎯 button/subscribers
+also get BTCUSD M15 OTE (`OteWatch("BTCUSD", sessions=False)`, every day, 24 h, no Off filter; own M15 cache, M1 via
+`live_candles("BTCUSD")`). NOT backtested on Bitcoin (gold-only edge) — user asked for it anyway. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.
