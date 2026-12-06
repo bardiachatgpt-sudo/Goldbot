@@ -71,3 +71,12 @@ Book claims that are **false on gold**:
 5. **Check the fill candle.** A target touched on the candle that fills a limit order may have come BEFORE the entry
    (the OTE first showed a fake 77%). Check exits on M1.
 6. **Gold-only results need an out-of-sample check** (FX CSVs) before any live use. The sweep-reversal failed it.
+
+### 6 Dec — OTE + user's M15 structure, more splits (`research/struct_ote2.py`, strict fill, after spread)
+- OTE M15 "in the direction of the M15 correction" (458, 1R +91R, 10/11 months): SELLS (M15 uptrend in correction)
+  240 / 65% / +68.5R, t 4.6, 10/11 months; BUYS (downtrend in correction) 218 / 56% / +22.6R, t 1.5, 8/11. 2R: sells
+  +44.5R, buys +15.6R. Only Jan negative. Sells carry it (found after the fact; gold rose all year → sells in
+  uptrend corrections = short, quick pullback trades).
+- User's idea "M15 in MAIN phase (first inducement not yet taken) → only OTE in the trend direction, OTE on M1 signals":
+  1,105 trades (24/week), 53%, 1R **0R** (buys −3R, sells +3R, 6/11 months), 2R −1R. Better than all M1 OTE (−549R)
+  but no edge. The M15 main phase is short (most of the time M15 is in correction), and M1 OTE stop ≈ $2.5 → noise.
