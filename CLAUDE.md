@@ -678,6 +678,8 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   **v1.10 (6 Dec):** `InpMaxBars` default 48 → 10 (ML / walk-forward study `research/ote_ml*.py`, `ote_wait.py`: OTE
   orders filled within 10 M15 candles of the MSS win 63% vs 59%, M15 one at a time +135R / DD 8.4R / 11/11 months vs
   +129R / DD 12.6R; logistic meta-filter similar, trees worse, vol sizing no gain; details in GOLD_FINDINGS).
+  Also v1.10: `InpOneAtATime` default true. Persian install / tester guide `mt5/GoldbotOTE_EA-guide-fa.pdf` (6 Dec,
+  HTML → Chromium PDF with Vazirmatn; source in the session scratchpad).
 - `mt5/GapDetectorIndicator.mq5` ("Gap Detector Indicator", renamed at the user's request) — simple MT5 indicator, any symbol, (18 Nov): draws the gaps of whatever timeframe the chart shows
   (same find_gap rule), closed candles only, redrawn when a candle closes; inputs: how many of the latest gaps to
   show (default 5, 0 = all), bars to scan (3000), bear/bull fill + border colours, fill on/off,

@@ -9,7 +9,7 @@
 //| * BUY LIMIT at 70.5% retracement of the leg; moves up when the     |
 //|   leg high grows (after each closed M15 candle)                     |
 //| * cancelled if a closed M15 candle goes below the leg low or after |
-//|   48 M15 candles                                                    |
+//|   InpMaxBars M15 candles (10 since v1.10; was 48)                   |
 //| * SL = leg low - 1 pipette, TP = 1:1 (InpRR)                        |
 //| * sells: mirror                                                     |
 //| Backtest on gold Jan-Nov 2026: ~18-20 trades/week, ~59% wins at    |
@@ -34,7 +34,7 @@ input int        InpMaxBars      = 10;                // Cancel the order after 
 input ENUM_HOURS InpHours        = HOURS_SESSIONS;    // When orders may wait / fill
 input string     InpCustomHours  = "10:30-12:30; 16:30-19:00"; // Custom hours, TEHRAN time
 input ENUM_SIDE  InpSide         = SIDE_BOTH;         // Which side (also a chart button)
-input bool       InpOneAtATime   = false;             // Only one open trade at a time (backtest: both fine)
+input bool       InpOneAtATime   = true;              // Only one open trade at a time (v1.10 default true, as in the best backtest)
 input bool       InpShowHistory  = false;             // Show the account's old trades on the chart
 input bool       InpDraw         = true;              // Draw legs, OTE levels and results
 input int        InpServerMinusNY = 99;               // Server time minus New York (99 = auto-detect)
