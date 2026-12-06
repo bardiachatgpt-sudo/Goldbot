@@ -486,8 +486,10 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   into a gap it usually goes THROUGH it; gap edges are not support/resistance here. Our old bot entry split by type:
   M1 all ≈ 47% / negative; M5 breakaway 5,190 / 51% / +46R (6/11), M15 breakaway 1,560 / 51.5% / +37R (7/11), ifvg-type
   M15 +19R — ≈ noise. No rule.
-- **BOS / CHoCH (discussed 4 Dec, my proposal, user did not confirm yet):** BOS = body beyond the VALID high (trend goes
-  on); CHoCH = body beyond the MS start (trend reversed); last orange taken = only "correction / warning", not CHoCH.
+- **BOS / CHoCH (6 Dec, user confirmed CHoCH):** until the first orange is taken we are IN the trend; the first orange
+  taken = correction. **CHoCH = a BODY close beyond the low of the main trend (the MS low / start of the uptrend; mirror)
+  → the correction has itself become a trend (downtrend), its start = the valid high.** BOS (my proposal, not yet
+  confirmed) = body beyond the valid high → the old trend goes on.
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
