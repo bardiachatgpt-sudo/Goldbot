@@ -45,6 +45,7 @@ Book claims that are **false on gold**:
 | Gap WITH an M1 CHoCH / HH-HL / BOS | Jan–Feb looked good; 11 months ≈ 50% → luck |
 | Buy at the bottom / sell at the top of a live M5 range (any stop/target) | negative |
 | **M15 OTE + M1 gaps in the same direction** (user 4 Dec; ote_gap.py) | gaps whose candle 3 closes inside the OTE zone, bot gap rule + swing stop: 252 / 47% / −25R; every same-side gap while the OTE trade is open: 4,102 / 48% / −339R. With the OTE stop (below the leg low) instead: 252 / 55% / +21R (t 1.3), i.e. weaker than the plain OTE limit (+0.16R/trade) → the M1 gap adds nothing; the M1 swing stop (~$3.5) is the problem |
+| **User's structure on M15 + first inducement taken on M5/M1** (struct_mtf.py, 6 Dec) | ~5/week; M5 wick 1R 46% −21R, body ≈ 0; M1 wick 1R 55% +23R (t 1.4, 7/11), body ≈ 0; target HTF valid high ≈ +6…+14R → ≈ noise. Fact: M15 corrections end with BOS 63% / CHoCH 37% |
 | Video "3 gap types": retrace to the FVG edge or 50%, IFVG short, breakaway | retrace wins only 20–35% at 1:1 → big losses |
 | User's M15 pullback end + first M1 gap | negative |
 | Trading WITH the correction (first lower high in the correction) | Jan–Feb −14R; 11 months ≈ 0 |

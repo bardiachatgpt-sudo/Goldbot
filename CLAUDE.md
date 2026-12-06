@@ -493,6 +493,9 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   **Inducement (6 Dec, user):** the orange points INSIDE the correction = inducements; an inducement may be taken by a
   WICK; the main trend's low (MS start) only counts as broken by a BODY (CHoCH). User wants a system: structure on a
   chosen higher TF (e.g. M15), trigger on a lower TF (M5 / M1).
+  **Tested 6 Dec (`research/struct_mtf.py`):** HTF M15 user structure (284 corrections in 11 months, ended by BOS 63% /
+  CHoCH 37%) + trigger = first inducement of the correction taken on the LTF (wick or body close), stop beyond the
+  correction extreme, targets 1R / 2R / HTF valid high: ~5/week, all ≈ noise (best M1 wick 1R 260 / 55% / +23R, t 1.4).
 - **Trading WITH the correction (user 4 Dec: "logical? simple test on 1–2 months"; `research/corrtrade.py`, TF env,
   default M15, past-only, no mother bar):** correction known (last orange taken) → first LOWER HIGH inside the
   correction (inner pullback end on highs, confirmed by a lower high) → sell at that candle's close (downtrend mirror);
