@@ -88,3 +88,6 @@ Book claims that are **false on gold**:
   **Riding the main trend that works best: M5 OTE 70.5% in the M15 TREND direction while M15 is in correction** (= the
   end of the correction → next main leg): 1,149 (25/week) / 55% / 1R +81R (9/11, t 2.4), 2R +139R (t 2.8, stop $4.5);
   M5 70.5% in M15 MAIN phase WITH 196 / 1R +22R, 2R +31R. Found after many splits → still to be confirmed.
+- **User's structure on M5 + OTE on M1 signals (`research/struct5_ote1.py`, HTF=5):** M5 MAIN phase WITH trend:
+  70.5% 907 (20/week) / 51% / 1R −18R, 2R −3R; 50% 1,815 / 50% / 1R −57R, 2R +44R (t 0.7). Everything ≈ 0 or
+  negative → M1 entries do not work, whatever the structure TF (stop ≈ $2–4 too small for gold noise + spread).
