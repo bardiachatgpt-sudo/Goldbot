@@ -140,3 +140,10 @@ Jan–Jun, checked on Jul–Nov, plus a boosted-tree model. Base win: $2 BUY 45�
 $8 47% / 51.5% (the 2026 sell bias again). No bucket ≥ 53% in both halves at $2 or $4; at $8 only three weak ones
 (SELL when ATR60 $1.7–1.9, SELL 15–17 Tehran, BUY 00–04 Tehran, 54–55%). Model top 1%: contradictory (BUY 58% at $4 but
 48% at $8, SELL 41% at $4 but 60% at $8) → noise. Smaller stop = worse (spread). **M1 has no hidden 1:1 pattern.**
+
+## Check of a pasted "machine notebook" report (6 Dec, another AI's study) — `research/mtf_fade.py`
+Its claims: volatility is predictable (not direction), volatility jumps at :00/:30, and "all TFs aligned → reversal
+53–54%". Checked the last one as a trade: M1+M5+M15(+M30)(+H1) last-3-closed-candle direction all the same → fade at
+market, spread included, stop = target $4 / $8 / 1.5×ATR60, 30 or 120 min, one per 30 min, train Jan–Jun / test
+Jul–Nov: every variant 48–51% and negative in test (−17 … −110R). The 53–54% was gross movement before cost and one of
+186 combinations → no edge. Volatility prediction is real but gives size, not direction.
