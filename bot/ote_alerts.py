@@ -8,9 +8,34 @@
 - بدون ورود در سشن Off.
 پیام‌ها: ⏳ آماده‌باش (سطح ورود/استاپ/تارگت)، 🔄 سطح جابه‌جا شد، ✅ قیمت به ورود رسید، ❌ لغو.
 """
+import json
+import os
+
 import pandas as pd
 
 from .config import TEHRAN, session_of
+
+READY_CAP = 2          # حداکثر آماده‌باش هر نماد در ۱۵ دقیقه (در حالت عادی یک خرید + یک فروش کافی است)
+SEEN_FILE = "ote_seen_{}.json"
+
+
+def _load_seen(sym):
+    try:
+        with open(SEEN_FILE.format(sym)) as f:
+            return dict(json.load(f))
+    except Exception:
+        return {}
+
+
+def _save_seen(sym, seen, now):
+    for k in [k for k, v in seen.items() if now - pd.Timestamp(v) > pd.Timedelta(days=2)]:
+        del seen[k]
+    try:
+        with open(SEEN_FILE.format(sym), "w") as f:
+            json.dump(seen, f)
+    except Exception as e:
+        print("ote seen save error:", e)
+
 
 OTE = 0.705
 MAX_BARS = 10
@@ -76,11 +101,14 @@ def scan(m15, max_bars=MAX_BARS, sessions=True):
 class OteWatch:
     """یک نماد (طلا، یا بیت‌کوین با sessions=False). poll(m15, m1) → رویدادها: ready / moved / entry / cancel. هر ستاپ با زمان کندل MSS شناخته می‌شود."""
 
-    def __init__(self, sym="XAUUSD", sessions=True):
+    def __init__(self, sym="XAUUSD", sessions=True, persist=True):
         self.sym = sym
         self.sessions = sessions         # False = بدون فیلتر سشن (بیت‌کوین، کاربر ۶ دسامبر)
         self.state = {}                  # (side, mss) → {"entry": سطح اعلام‌شده، "done": پر شد/لغو}
         self.started = False
+        self.ready_times = []            # زمان آماده‌باش‌های اخیر (ترمز: حداکثر READY_CAP در ۱۵ دقیقه)
+        self.persist = persist
+        self.seen = _load_seen(sym) if persist else {}   # ستاپ‌های اعلام‌شده، روی دیسک (بعد از ری‌استارت دوباره اعلام نشوند)
 
     def poll(self, m15, m1=None, now=None):
         now = now or pd.Timestamp.now(tz="UTC")
@@ -120,11 +148,23 @@ class OteWatch:
                     self.state[key] = dict(s, done=True)          # ستاپ قدیمی هنگام شروع ربات: اعلام نکن
                     continue
                 self.state[key] = dict(s, done=False)
+                tag = f"{d}|{s['mss'].isoformat()}"
+                self.ready_times = [x for x in self.ready_times if now - x < pd.Timedelta(minutes=15)]
+                if tag in self.seen or len(self.ready_times) >= READY_CAP:
+                    print("OTE ready suppressed", self.sym, tag, "seen" if tag in self.seen else "cap",
+                          s["entry"], flush=True)
+                    continue
+                self.ready_times.append(now)
+                self.seen[tag] = now.isoformat()
+                if self.persist:
+                    _save_seen(self.sym, self.seen, now)
                 events.append(("ready", s))
             elif abs(s["entry"] - st["entry"]) >= max(1.0, 0.25 * st["risk"]):   # فقط جابه‌جایی محسوس (کم‌حرفی)
                 self.state[key].update(entry=s["entry"], sl=s["sl"], tp=s["tp"], risk=s["risk"])
                 events.append(("moved", s))
         self.started = True
+        for kind, ev in events:                                   # لاگ Render برای عیب‌یابی (کاربر ۷ دسامبر: ۲۰ آماده‌باش در ۲ دقیقه)
+            print("OTE event", self.sym, kind, ev["side"], ev["mss"], ev.get("entry"), "pid", os.getpid(), flush=True)
         for key in [k for k in self.state if k[1] < m15.index[-1] - pd.Timedelta(days=2)]:
             del self.state[key]
         return events

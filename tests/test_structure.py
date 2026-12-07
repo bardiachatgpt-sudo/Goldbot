@@ -1093,7 +1093,7 @@ class OteAlertTest(unittest.TestCase):
                            index=[t0 + pd.Timedelta(minutes=15 * i) for i in range(n)])
         m15 = pd.concat([pd.DataFrame({"Open": [9.5] * 6, "High": [9.8] * 6, "Low": [9.2] * 6, "Close": [9.5] * 6},
                                       index=[t0 - pd.Timedelta(minutes=15 * (6 - i)) for i in range(6)]), m15])
-        w = OteWatch()
+        w = OteWatch(persist=False)
         now = m15.index[-1] + pd.Timedelta(minutes=16)
         ev = w.poll(m15, None, now)
         self.assertEqual([k for k, _ in ev], ["ready"])
@@ -1118,6 +1118,6 @@ class OteAlertTest(unittest.TestCase):
         m15 = pd.DataFrame({"Open": cl, "High": hi, "Low": lo, "Close": cl},
                            index=[t0 + pd.Timedelta(minutes=15 * i) for i in range(len(hi))])
         now = m15.index[-1] + pd.Timedelta(minutes=16)
-        self.assertEqual(OteWatch().poll(m15, None, now), [])
-        ev = OteWatch("BTCUSD", sessions=False).poll(m15, None, now)
+        self.assertEqual(OteWatch(persist=False).poll(m15, None, now), [])
+        ev = OteWatch("BTCUSD", sessions=False, persist=False).poll(m15, None, now)
         self.assertEqual([k for k, _ in ev], ["ready"])

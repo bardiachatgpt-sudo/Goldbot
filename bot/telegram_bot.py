@@ -114,6 +114,9 @@ class Telegram:
         if due and now - cache.get("tried", now - pd.Timedelta(hours=1)) >= pd.Timedelta(seconds=60):
             cache["tried"] = now
             new = get_closed_candles(watch.sym, 400, 50, interval="15", timeout=15)
+            from .data import LAST_SOURCE
+            print("OTE m15 fetch", watch.sym, LAST_SOURCE.get(watch.sym), None if new is None else new.index[-1],
+                  flush=True)
             if new is not None and len(new):
                 cache["m15"] = m15 = new
         if m15 is None:
@@ -680,6 +683,7 @@ class Telegram:
 
     def run(self):
         """حلقه‌ی اصلی (مسدودکننده)."""
+        print("Goldbot start pid", os.getpid(), flush=True)          # برای دیدن ری‌استارت‌ها در لاگ Render
         if not self.bot:
             while True:
                 time.sleep(60)

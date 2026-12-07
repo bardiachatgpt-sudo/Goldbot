@@ -5,3 +5,4 @@ bot_state.json
 venv/
 .env
 alert_subs.json
+ote_seen_*.json

@@ -78,7 +78,11 @@ user), 24 h, no Off filter; own M15 cache, M1 via
 send a picture"):** ready / moved / entry come as a PHOTO + the same caption (`ote_alerts.picture`: last ~40 M15
 candles + the forming one built from M1, swing high/low line from the fractal to the MSS candle, "MSS" mark, purple
 leg line leg low → leg high, solid Entry 70.5% (blue) / SL (red) / TP 1:1 (green) lines with prices, grey leg-high
-line); cancel stays text. `scan` returns `swing_t/swing/low_t/leg_low/high_t/leg_high` for it. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+line); cancel stays text. `scan` returns `swing_t/swing/low_t/leg_low/high_t/leg_high` for it. **Brake (7 Dec, user: "20 gold get-ready in 2
+minutes", cause unknown — a 15 s replay on broker data gives max 1 per 2 min):** each setup (side + MSS time) is
+announced once, kept in `ote_seen_<sym>.json` (survives a process restart, not a redeploy); at most `READY_CAP` = 2
+ready per symbol per 15 min (extra ones logged "OTE ready suppressed"). Render logs: "Goldbot start pid", "OTE m15 fetch
+<sym> <source> <last bar>", "OTE event <sym> <kind> <side> <mss> <entry> pid" — read them if it happens again. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.
