@@ -193,7 +193,7 @@ class OteWatch:
 BG, UP_FACE, DOWN_FACE, EDGE = "#F4F6F9", "#FFFFFF", "#111111", "#111111"
 
 
-def picture(m15, ev, title, m1=None):
+def picture(m15, ev, title, m1=None, end=None, marks=()):
     """عکس OTE روی کندل‌های ۱۵ دقیقه (کاربر، ۶ دسامبر: «توی ربات باید عکس بده»): سوئینگ (سقف فرکتال) و کندل MSS،
     خط لِگ از کف تا سقف، و سطح‌های ورود ۷۰.۵٪ / استاپ / تارگت. کندل در حال تشکیل از M1 ساخته می‌شود (اگر باشد)."""
     import io
@@ -202,8 +202,11 @@ def picture(m15, ev, title, m1=None):
     matplotlib.use("Agg")
     import matplotlib.patches as patches
     import matplotlib.pyplot as plt
-    w = m15[m15.index >= ev["swing_t"] - pd.Timedelta(minutes=15 * 14)].iloc[-40:]
-    if m1 is not None and len(m1):
+    w = m15[m15.index >= ev["swing_t"] - pd.Timedelta(minutes=15 * 14)]
+    if end is not None:                                  # معامله‌ی گذشته: تا کمی بعد از خروج (📊 امروز، کاربر ۷ دسامبر)
+        w = w[w.index <= end + pd.Timedelta(minutes=15 * 4)]
+    w = w.iloc[-40:]
+    if m1 is not None and len(m1) and (end is None or end >= w.index[-1] + pd.Timedelta(minutes=15)):
         start = w.index[-1] + pd.Timedelta(minutes=15)
         f = m1[m1.index >= start]
         if len(f):
@@ -245,6 +248,11 @@ def picture(m15, ev, title, m1=None):
         ax.plot([min(xl, xh), right], [y, y], color=col, lw=1.8 if strong else 0.9, zorder=4)
         if strong:
             ax.text(right + 0.3, y, lab, fontsize=9.5, color=col, va="center", ha="left", fontweight="bold")
+    for mt, mp, mc, ml in marks:                         # نقطه‌ی ورود / خروج
+        mi = x(mt.floor("15min"))
+        ax.scatter([mi], [mp], s=90, color=mc, edgecolor="black", zorder=9, marker="o")
+        ax.annotate(ml, (mi, mp), xytext=(8, 0), textcoords="offset points", fontsize=9, fontweight="bold",
+                    color=mc, va="center", zorder=9, bbox=dict(facecolor=BG, edgecolor="none", pad=1))
     ax.set_xlim(-1, n + 9)
     ax.set_ylim(lo - pad, hi + pad)
     step = max(1, n // 8)
@@ -316,3 +324,23 @@ def today_text(m15, m1, sym="XAUUSD", now=None):
                      + (f" {tm(t['exit_t'])}" if t["exit_t"] is not None else ""))
     lines.append("(all signals counted, also ones that overlapped; TP/SL from 1-min candles)")
     return "\n".join(lines)
+
+
+def loser_pictures(m15, m1, trades):
+    """عکس هر معامله‌ی امروز که به SL خورد (کاربر، ۷ دسامبر): ستاپ، ورود، SL، TP و نقطه‌ی خروج. [(png, caption)]."""
+    out = []
+    losers = [t for t in trades if t["result"] == "SL"]
+    for i, t in enumerate(losers, 1):
+        side = "BUY" if t["side"] > 0 else "SELL"
+        et, xt = t["entry_t"].tz_convert(TEHRAN), t["exit_t"].tz_convert(TEHRAN)
+        cap = (f"❌ SL #{i}/{len(losers)} · {side} · XAUUSD M15\n"
+               f"📍 Entry {t['entry']:.2f} at {et:%H:%M} · 🛑 SL {t['sl']:.2f} hit at {xt:%H:%M}\n"
+               f"🎯 TP was {t['tp']:.2f}   (risk ${t['risk']:.2f})")
+        try:
+            png = picture(m15, t, f"SL #{i} {side} XAUUSD M15  entry {et:%H:%M}  SL {xt:%H:%M} Tehran", m1,
+                          end=t["exit_t"], marks=[(t["entry_t"], t["entry"], "#2563EB", "entry"),
+                                                  (t["exit_t"], t["sl"], "#DC2626", "SL hit")])
+            out.append((png, cap))
+        except Exception as e:
+            print("ote loser picture error:", e)
+    return out

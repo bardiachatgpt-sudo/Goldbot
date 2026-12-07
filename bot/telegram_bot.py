@@ -106,7 +106,7 @@ class Telegram:
                                        "Gold not in the Off session; Bitcoin only on Saturday and Sunday (Tehran). Tap again to turn off." if on else "🔕 OTE signals are OFF.")
 
     def ote_today(self, chat_id):
-        """📊 OTE طلا امروز (از ۰۰:۰۰ تهران): چند ستاپ، چند ورود، چند TP / SL. فقط متن."""
+        """📊 OTE طلا امروز (از ۰۰:۰۰ تهران): چند ستاپ، چند ورود، چند TP / SL؛ بعد عکس هر معامله‌ی SL خورده."""
         from .data import get_closed_candles
         from .gap_alerts import live_candles
         from .ote_alerts import today_text
@@ -119,6 +119,14 @@ class Telegram:
         except Exception as e:
             print("ote today error:", e)
             self.bot.send_message(chat_id, "⚠️ Could not get gold candles right now, try again in a minute.")
+            return
+        try:                                             # پشت سرش: عکس معامله‌هایی که SL خوردند (کاربر، ۷ دسامبر)
+            from .ote_alerts import loser_pictures, today_trades
+            _, trades = today_trades(m15, m1)
+            for png, cap in loser_pictures(m15, m1, trades):
+                self.bot.send_photo(chat_id, png, caption=cap)
+        except Exception as e:
+            print("ote today pictures error:", e)
 
     def ote_tick(self, watch, cache, m1=None):
         """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""

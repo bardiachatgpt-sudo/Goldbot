@@ -87,7 +87,10 @@ entries, TPs, SLs on gold, no picture"):** fourth button **📊 OTE today** / `/
 closed M15 + 1500 M1 gold candles and `ote_alerts.today_text` recomputes from the candles (not from sent messages):
 setups (MSS since 00:00 Tehran, not Off), entries (M1 touch of the live level, as the ✅ message), TP / SL / open
 (first M1 touch after entry; a bar hitting both = SL; in the entry minute only SL counts), +/−R and one line per trade.
-All signals counted (no one-at-a-time). Gold only. Text only. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+All signals counted (no one-at-a-time). Gold only. After the text (user 7 Dec: "send the losers' pictures too"): one
+PHOTO per SL trade (`ote_alerts.loser_pictures` → `picture(..., end=exit, marks=[entry, SL hit])`: setup, swing, MSS,
+leg, entry / SL / TP lines, blue dot at the entry candle, red dot "SL hit"), caption "❌ SL #i/n · entry … · SL hit at
+… · TP was …". Winners: text line only. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.
