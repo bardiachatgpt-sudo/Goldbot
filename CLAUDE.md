@@ -682,6 +682,10 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   in ONE column on the left (Filters, Trades, Candle 3, Entry, Gaps) from y 40 below the chart title, font 9, sizes
   scaled by the screen DPI (`gUiScale` = TERMINAL_SCREEN_DPI / 96, `UiButton`, `Px`); the confirm question text and
   its 4 buttons (TAKE / SKIP / Only BUY / Only SELL) under that column. v1.90 compiled fine on the user's MT5.
+  **v1.92 (7 Dec, user: "it showed the gap but did not enter"):** more Experts-log lines: "gap seen … (leg) · gap
+  lo-hi · entry when Bid goes 1 pipette ABOVE/BELOW the previous candle" (or "waiting for my TAKE"), Algo Trading OFF
+  warning, "replaced by a new gap (not triggered)", "price is beyond the stop, waiting", lot-calc failure, "ENTRY …",
+  "order FAILED …". No trading-logic change.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).

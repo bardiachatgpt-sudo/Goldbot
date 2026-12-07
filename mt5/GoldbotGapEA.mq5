@@ -19,7 +19,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.91"
+#property version   "1.92"
 
 #include <Trade\Trade.mqh>
 
@@ -1069,6 +1069,7 @@ void OnNewBar()
    int side = FindGap(o, h, l, c, i, zhi, zlo);
    if(side == 0) return;
    if(pend && pSide == side && t[i-2] <= pChain) { pChain = t[i]; return; }   // chained gap: same gap
+   if(pend) PrintFormat("waiting gap %s %s replaced by a new gap (not triggered)", TimeToString(pT1), pSide < 0 ? "SELL" : "BUY");
    if(!SideOk(side)) return;                       // only buy / only sell gaps: the other side is ignored completely
    pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i]; pChain = t[i];
    pC1High = h[i-2]; pC1Low = l[i-2]; pC2High = h[i-1]; pC2Low = l[i-1]; pGapHi = zhi; pGapLo = zlo;
@@ -1076,6 +1077,12 @@ void OnNewBar()
    DrawBox("GBG" + TimeToString(pT1, TIME_DATE | TIME_MINUTES), pT1, pT3 + 60, pGapHi, pGapLo,
            side < 0 ? InpColSellGap : InpColBuyGap);
    pApproved = !gConfirm;
+   PrintFormat("gap seen %s %s (leg %d) · gap %s-%s · %s", TimeToString(pT1, TIME_DATE | TIME_MINUTES),
+               side < 0 ? "SELL" : "BUY", pLeg, DoubleToString(pGapLo, _Digits), DoubleToString(pGapHi, _Digits),
+               gConfirm ? "waiting for my TAKE" : (side < 0 ? "entry when Bid goes 1 pipette ABOVE the previous candle's high"
+                                                            : "entry when Bid goes 1 pipette BELOW the previous candle's low"));
+   if(!MQLInfoInteger(MQL_TRADE_ALLOWED) || !TerminalInfoInteger(TERMINAL_TRADE_ALLOWED))
+      Print("WARNING: Algo Trading is OFF (toolbar button or 'Allow Algo Trading' in the EA settings) - no order can be sent");
    if(gConfirm)
    {
       if(HoursOk(t[i] + 60)) AskGap();                         // outside my hours: not asked, never traded
@@ -1155,7 +1162,12 @@ void OnTick()
    bool isEdited = EditedSL(pT1, edited);
    if(isEdited) sl = R8(edited);                                // this trade's stop moved by hand
    double risk = MathAbs(sl - entry);
-   if(risk <= 0 || (sl - entry) * pSide > 0) return;           // entry beyond the stop: wait (like the bot)
+   if(risk <= 0 || (sl - entry) * pSide > 0)                    // entry beyond the stop: wait (like the bot)
+   {
+      static datetime warned = 0;
+      if(warned != bar) { warned = bar; PrintFormat("gap %s: price is beyond the stop %s, waiting", TimeToString(pT1), DoubleToString(sl, _Digits)); }
+      return;
+   }
    double tp = R8(entry + pSide * InpRR * risk);
    // user, 2 Dec: TP exactly as the setup, but the stop moved further by the current spread (≈ 1:0.9 in practice);
    // the lot is sized on the wider stop, so the money risk stays InpRiskPct
@@ -1175,7 +1187,7 @@ void OnTick()
    // lot from risk %
    double loss1;
    if(!OrderCalcProfit(pSide < 0 ? ORDER_TYPE_SELL : ORDER_TYPE_BUY, _Symbol, 1.0, entry, sl, loss1) || loss1 >= 0)
-   { pend = false; return; }
+   { Print("gap skipped: could not compute the lot (OrderCalcProfit failed)"); pend = false; return; }
    double money = AccountInfoDouble(ACCOUNT_BALANCE) * InpRiskPct / 100.0;
    double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
    double vmin = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN), vmax = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
@@ -1188,7 +1200,9 @@ void OnTick()
    string cmt = "gap " + Key(pT1) + (isEdited ? " SL edited" : "");
    bool ok = pSide < 0 ? trade.Sell(lots, _Symbol, 0, sl, tp, cmt) : trade.Buy(lots, _Symbol, 0, sl, tp, cmt);
    pend = false;
-   if(!ok) { Print("order failed: ", trade.ResultRetcode(), " ", trade.ResultComment()); return; }
+   if(!ok) { Print("order FAILED: ", trade.ResultRetcode(), " ", trade.ResultComment(), " (Algo Trading on? market open? lot ", DoubleToString(lots, 2), ")"); return; }
+   PrintFormat("ENTRY %s %.2f lot at %s · SL %s · TP %s", pSide < 0 ? "SELL" : "BUY", lots, DoubleToString(entry, _Digits),
+               DoubleToString(sl, _Digits), DoubleToString(tp, _Digits));
    tradeNo++;
    OpenTrade tr;
    tr.ticket = trade.ResultOrder();
