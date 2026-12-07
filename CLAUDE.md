@@ -690,6 +690,9 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   `InpKeepClosed` (default false): when a trade closes its arrow is erased and no SL/TP/entry lines or result text are
   drawn (result only in the Experts log "trade #n closed ±R"); only the newest gap box stays; old GBT*/GBG2* objects
   are erased on start. true = old behaviour. Open trades keep MT5's own SL/TP lines.
+  **v1.94 (7 Dec, user: "it must mark every gap it sees, whether I take it or not"):** `MarkGap` draws a box for EVERY
+  M1 gap (other side, outside hours, during an open trade, unconfirmed — all), chained gaps = one box; on start the gaps
+  of the last 1440 M1 bars are drawn (`MarkPastGaps`); gap boxes are no longer erased (only closed-trade drawings are).
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).

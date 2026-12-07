@@ -19,7 +19,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.93"
+#property version   "1.94"
 
 #include <Trade\Trade.mqh>
 
@@ -87,6 +87,8 @@ bool   gUTC = false;
 int    gUTCoff = 0;
 double pp;                       // pipette
 datetime lastBar = 0;
+int      gDrawSide = 0;        // v1.94: every gap is drawn (user, 7 Dec), chains tracked separately from the trading
+datetime gDrawChain = 0;
 
 // waiting gap
 bool     pend = false;
@@ -299,7 +301,8 @@ int OnInit()
    // user, 3 Dec: the account's old deals (arrows / dotted lines) on the chart are not wanted
    gOldHistory = ChartGetInteger(0, CHART_SHOW_TRADE_HISTORY);
    ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, InpShowHistory);
-   if(!InpKeepClosed) { ObjectsDeleteAll(0, "GBT"); ObjectsDeleteAll(0, "GBG2"); }   // old trade results / gap boxes
+   if(!InpKeepClosed) ObjectsDeleteAll(0, "GBT");             // old trade results
+   if(!MQLInfoInteger(MQL_TESTER)) MarkPastGaps(1440);       // gaps of the last day on the chart
    DrawSideButton();
    DrawConfirmButton();
    DrawFilterButton();
@@ -1065,6 +1068,32 @@ void CheckClosedTrade()
 }
 
 //+------------------------------------------------------------------+
+// v1.94 (user, 7 Dec): mark EVERY gap the EA sees on the chart, whether it will be traded or not (other side, outside
+// the hours, a trade already open, not confirmed ...). A chained gap right behind the first one is the same gap.
+void MarkGap(const double &o[], const double &h[], const double &l[], const double &c[], const datetime &t[], int i)
+{
+   double zhi, zlo;
+   int side = FindGap(o, h, l, c, i, zhi, zlo);
+   if(side == 0) return;
+   bool chained = (side == gDrawSide && t[i-2] <= gDrawChain);
+   gDrawChain = t[i];
+   if(chained) return;
+   gDrawSide = side;
+   DrawBox("GBG" + TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), t[i-2], t[i] + 60, zhi, zlo,
+           side < 0 ? InpColSellGap : InpColBuyGap);
+}
+// on start: the gaps of the last bars, so the chart is not empty
+void MarkPastGaps(int n)
+{
+   double o[], h[], l[], c[]; datetime t[];
+   if(CopyOpen(_Symbol, PERIOD_M1, 1, n, o) != n || CopyHigh(_Symbol, PERIOD_M1, 1, n, h) != n ||
+      CopyLow(_Symbol, PERIOD_M1, 1, n, l) != n || CopyClose(_Symbol, PERIOD_M1, 1, n, c) != n ||
+      CopyTime(_Symbol, PERIOD_M1, 1, n, t) != n)
+      return;
+   for(int i = 2; i < n; i++) MarkGap(o, h, l, c, t, i);
+   ChartRedraw();
+}
+
 void OnNewBar()
 {
    // closed M1 candles, oldest first; the last one (index n-1) = the candle that just closed
@@ -1074,6 +1103,7 @@ void OnNewBar()
       CopyLow(_Symbol, PERIOD_M1, 1, n, l) != n || CopyClose(_Symbol, PERIOD_M1, 1, n, c) != n ||
       CopyTime(_Symbol, PERIOD_M1, 1, n, t) != n)
       return;
+   MarkGap(o, h, l, c, t, n - 1);                  // every gap is drawn, traded or not
    if(!gEvery && HasPosition()) return;           // one trade at a time: gaps during a trade are ignored
    double zhi, zlo;
    int i = n - 1;
@@ -1085,9 +1115,6 @@ void OnNewBar()
    pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i]; pChain = t[i];
    pC1High = h[i-2]; pC1Low = l[i-2]; pC2High = h[i-1]; pC2Low = l[i-1]; pGapHi = zhi; pGapLo = zlo;
    pLeg = LegNumber(o, h, l, c, n, side);
-   if(!InpKeepClosed) ObjectsDeleteAll(0, "GBG2");               // only the newest gap box stays on the chart
-   DrawBox("GBG" + TimeToString(pT1, TIME_DATE | TIME_MINUTES), pT1, pT3 + 60, pGapHi, pGapLo,
-           side < 0 ? InpColSellGap : InpColBuyGap);
    pApproved = !gConfirm;
    PrintFormat("gap seen %s %s (leg %d) · gap %s-%s · %s", TimeToString(pT1, TIME_DATE | TIME_MINUTES),
                side < 0 ? "SELL" : "BUY", pLeg, DoubleToString(pGapLo, _Digits), DoubleToString(pGapHi, _Digits),
