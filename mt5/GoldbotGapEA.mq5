@@ -19,7 +19,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.92"
+#property version   "1.93"
 
 #include <Trade\Trade.mqh>
 
@@ -49,6 +49,7 @@ input string     InpSLEdits      = "";               // Hand-moved stops: "2026.
 input bool       InpC3LikeC2     = false;            // Candle 3 must be the same colour as candle 2 (false = colour does not matter)
 input ENUM_SIDE  InpSide         = SIDE_BOTH;        // Which gaps: buy and sell / only buy / only sell (also a chart button)
 input bool       InpShowHistory  = false;            // Show the account's trade history (old deals) on the chart
+input bool       InpKeepClosed   = false;            // Keep the EA's drawings of CLOSED trades and old gaps (false = erase them)
 input bool       InpNoFilters    = false;            // ALL FILTERS OFF (structure, leg, hours) — every trigger
 input bool       InpUseStructure = false;            // M5 structure filter (TP inside the M5 box)
 input int        InpMaxLeg       = 0;                // Max leg (0 = all legs)
@@ -298,6 +299,7 @@ int OnInit()
    // user, 3 Dec: the account's old deals (arrows / dotted lines) on the chart are not wanted
    gOldHistory = ChartGetInteger(0, CHART_SHOW_TRADE_HISTORY);
    ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, InpShowHistory);
+   if(!InpKeepClosed) { ObjectsDeleteAll(0, "GBT"); ObjectsDeleteAll(0, "GBG2"); }   // old trade results / gap boxes
    DrawSideButton();
    DrawConfirmButton();
    DrawFilterButton();
@@ -1042,12 +1044,21 @@ void CheckClosedTrade()
       if(exitTime == 0) continue;
       double r = MathAbs(tr.entry - tr.sl) > 0 ? (exitPrice - tr.entry) * tr.side / MathAbs(tr.entry - tr.sl) : 0;
       string n = "GBT" + IntegerToString(tr.no);
+      if(!InpKeepClosed)                                        // user, 7 Dec: no history on the chart
+      {
+         ObjectsDeleteAll(0, n + "_");
+         PrintFormat("trade #%d closed %+.2fR %s", tr.no, r, profit >= 0 ? "WIN" : "LOSS");
+      }
+      else
+      {
       DrawLine(n + "_sl", tr.t, exitTime, tr.sl, InpColSL, STYLE_DASH);
       DrawLine(n + "_tp", tr.t, exitTime, tr.tp, InpColTP, STYLE_DASH);
       DrawLine(n + "_en", tr.t, exitTime, tr.entry, InpColEntry, STYLE_DOT);
       DrawText(n + "_res", exitTime, exitPrice, StringFormat(" #%d %+.2fR %s · %s%s", tr.no, r, profit >= 0 ? "WIN" : "LOSS",
                                                              tr.key, tr.edited ? " (SL edited)" : ""),
                profit >= 0 ? InpColWin : InpColLoss);
+      }
+      ChartRedraw();
       for(int j = k; j < ArraySize(open_) - 1; j++) open_[j] = open_[j + 1];
       ArrayResize(open_, ArraySize(open_) - 1);
    }
@@ -1074,6 +1085,7 @@ void OnNewBar()
    pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i]; pChain = t[i];
    pC1High = h[i-2]; pC1Low = l[i-2]; pC2High = h[i-1]; pC2Low = l[i-1]; pGapHi = zhi; pGapLo = zlo;
    pLeg = LegNumber(o, h, l, c, n, side);
+   if(!InpKeepClosed) ObjectsDeleteAll(0, "GBG2");               // only the newest gap box stays on the chart
    DrawBox("GBG" + TimeToString(pT1, TIME_DATE | TIME_MINUTES), pT1, pT3 + 60, pGapHi, pGapLo,
            side < 0 ? InpColSellGap : InpColBuyGap);
    pApproved = !gConfirm;
