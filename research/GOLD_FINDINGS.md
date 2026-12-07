@@ -163,3 +163,10 @@ Walk-forward by month (train on earlier months, predict the next, Apr–Nov):
   faster pullback (few bars from the leg high).
 - → `GoldbotOTE_EA` v1.10: `InpMaxBars` default 48 → 10. Caveat: chosen on the same 11 months (but monotonic in both
   halves); 2025 data would confirm.
+
+## Why did an OTE M15 trade lose? (7 Dec, user's SL #1 BUY 04:29 Tehran)
+Traits of that loss tested on all 965 broker-data fills (touch entry, SL first): late fill (7–10 bars) 63% / +0.27R,
+entry beyond the broken swing 62.5% / +0.25R, strong momentum into the entry (> 1R of bodies in the last 2 M15
+candles) 62% / +0.25R (> 1.5R: 75%), Tokyo 62% / +0.24R, all three together 61 trades / 70.5% / +0.41R.
+Both halves of the year the same. → none of them predicts losses; it was a normal loser (~38% of OTE trades lose).
+Only weak spot seen: Tokyo+London overlap 69 / 54% / +0.07R (small sample). No rule.
