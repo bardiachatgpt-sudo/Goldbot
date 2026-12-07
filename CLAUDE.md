@@ -737,6 +737,13 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   prefix `PBS_<TF>_` so several copies can sit on one chart), `InpBars` 1500, alerts/push on a new IDM/BOS/CHoCH (not
   for old events), colours, labels. Redrawn when a candle of that TF closes. Inner correction inducements NOT drawn
   (keep simple). Not compiled here.
+  **v1.10 (7 Dec, user: "every line / inducement must say it is the 15-min one; I must pick which timeframes I see,
+  15 with 1, 15 with 5, 5 with 1; and number the inducements"):** ONE indicator for several TFs: inputs `InpM1 … InpH4`
+  (default M1, M5, M15 on) + buttons at the bottom-left (M1 M5 M15 M30 H1 H4, gold = on; only TFs ≥ the chart's; state
+  kept per chart in terminal global variables `PBS_<chartid>_<TF>`); every text starts with the TF ("M15 IDM 3 taken",
+  "M15 BOS", "M5 valid low", "M15 4"), tooltips on lines/dots; inducements numbered 1, 2, 3 … in each main phase and
+  "IDM n taken" says which one; bigger TF = thicker lines and dots (M1 1, M5 2, M15 3, H1/H4 4). Object prefix
+  `PBS_<TF>_`. Example picture (Python replica, 28 Oct M1 + M15) in the session scratchpad.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
