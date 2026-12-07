@@ -726,6 +726,17 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   MT5 trend line the user can move, recolour or delete; edited → tooltip "edited…" + terminal global variable, deleted
   → global variable → never redrawn. Lines stay across timeframe changes (only removing the indicator deletes all).
   Separate colours/width/style for 5-min and 1-min; labels; "Redraw structure" button clears edits.
+- `mt5/PullbackStructure.mq5` ("Pullback Structure" v1.00, 7 Dec, user: "an indicator that marks the pullbacks, where
+  the inducement is violated, and where the structure low/high is broken by a candle body; and on a 1-min chart let me
+  pick 5 / 15 min to see where it happened there"): exact port of the HTF engine in `research/struct_mtf.py` (user's
+  rules, no mother bar, past-only): dashed grey = pullback start (main phase), orange dot = inducement (pullback end
+  confirmed by a higher low), orange line + "IDM" = last inducement taken by a wick → correction; green dot = trend
+  start and valid high/low, dotted green "valid high/low" (moved by wicks); blue "BOS" = close beyond the valid level
+  (new main phase from the correction extreme); magenta "CHoCH" = close beyond the trend start (trend flips, from the
+  valid extreme; also before any inducement). Input `InpTF` (CURRENT or higher, e.g. M5/M15 on an M1 chart; object
+  prefix `PBS_<TF>_` so several copies can sit on one chart), `InpBars` 1500, alerts/push on a new IDM/BOS/CHoCH (not
+  for old events), colours, labels. Redrawn when a candle of that TF closes. Inner correction inducements NOT drawn
+  (keep simple). Not compiled here.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
