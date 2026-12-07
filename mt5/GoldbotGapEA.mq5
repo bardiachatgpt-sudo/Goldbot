@@ -19,7 +19,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.90"
+#property version   "1.91"
 
 #include <Trade\Trade.mqh>
 
@@ -118,49 +118,54 @@ ENUM_HOURS Hours()  { return gNoFilters ? HOURS_ALL : InpHours; }
 #define FBTN "GBG_filters_btn"
 #define MBTN "GBG_mode_btn"
 #define CBTN "GBG_c3_btn"
+// v1.91: buttons in one column on the left, below the chart title; sizes follow the screen scaling (DPI)
+double gUiScale = 1.0;
+int Px(int v) { return (int)MathRound(v * gUiScale); }
+void UiButton(string name, int x, int y, int w, int h, string text, color bg)
+{
+   if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
+   ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, Px(x));
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, Px(y));
+   ObjectSetInteger(0, name, OBJPROP_XSIZE, Px(w));
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, Px(h));
+   ObjectSetString(0, name, OBJPROP_TEXT, text);
+   ObjectSetString(0, name, OBJPROP_FONT, "Arial");
+   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bg);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clrBlack);
+   ObjectSetInteger(0, name, OBJPROP_BORDER_COLOR, clrDimGray);
+   ObjectSetInteger(0, name, OBJPROP_STATE, false);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_ZORDER, 10);
+}
+#define BTN_X 8
+#define BTN_W 200
+#define BTN_H 22
+#define BTN_Y0 40
+#define BTN_DY 26
 void DrawC3Button()
 {
    if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   if(ObjectFind(0, CBTN) < 0) ObjectCreate(0, CBTN, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, CBTN, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, CBTN, OBJPROP_XDISTANCE, 400);
-   ObjectSetInteger(0, CBTN, OBJPROP_YDISTANCE, 30);
-   ObjectSetInteger(0, CBTN, OBJPROP_XSIZE, 230);
-   ObjectSetInteger(0, CBTN, OBJPROP_YSIZE, 24);
-   ObjectSetString(0, CBTN, OBJPROP_TEXT, gC3LikeC2 ? "Candle 3: SAME colour as 2" : "Candle 3: any colour");
-   ObjectSetInteger(0, CBTN, OBJPROP_BGCOLOR, gC3LikeC2 ? clrKhaki : clrLightGray);
-   ObjectSetInteger(0, CBTN, OBJPROP_COLOR, clrBlack);
-   ObjectSetInteger(0, CBTN, OBJPROP_STATE, false);
+   UiButton(CBTN, BTN_X, BTN_Y0 + 2 * BTN_DY, BTN_W, BTN_H,
+            gC3LikeC2 ? "Candle 3: SAME colour as 2" : "Candle 3: any colour",
+            gC3LikeC2 ? clrKhaki : clrLightGray);
    ChartRedraw();
 }
 void DrawModeButton()
 {
    if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   if(ObjectFind(0, MBTN) < 0) ObjectCreate(0, MBTN, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, MBTN, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, MBTN, OBJPROP_XDISTANCE, 190);
-   ObjectSetInteger(0, MBTN, OBJPROP_YDISTANCE, 30);
-   ObjectSetInteger(0, MBTN, OBJPROP_XSIZE, 200);
-   ObjectSetInteger(0, MBTN, OBJPROP_YSIZE, 24);
-   ObjectSetString(0, MBTN, OBJPROP_TEXT, gEvery ? "Trades: EVERY trade" : "Trades: ONE at a time");
-   ObjectSetInteger(0, MBTN, OBJPROP_BGCOLOR, gEvery ? clrLightSkyBlue : clrLightGray);
-   ObjectSetInteger(0, MBTN, OBJPROP_COLOR, clrBlack);
-   ObjectSetInteger(0, MBTN, OBJPROP_STATE, false);
+   UiButton(MBTN, BTN_X, BTN_Y0 + 1 * BTN_DY, BTN_W, BTN_H,
+            gEvery ? "Trades: EVERY trade" : "Trades: ONE at a time",
+            gEvery ? clrLightSkyBlue : clrLightGray);
    ChartRedraw();
 }
 void DrawFilterButton()
 {
    if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   if(ObjectFind(0, FBTN) < 0) ObjectCreate(0, FBTN, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, FBTN, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, FBTN, OBJPROP_XDISTANCE, 10);
-   ObjectSetInteger(0, FBTN, OBJPROP_YDISTANCE, 30);
-   ObjectSetInteger(0, FBTN, OBJPROP_XSIZE, 170);
-   ObjectSetInteger(0, FBTN, OBJPROP_YSIZE, 24);
-   ObjectSetString(0, FBTN, OBJPROP_TEXT, gNoFilters ? "Filters: ALL OFF" : "Filters: ON");
-   ObjectSetInteger(0, FBTN, OBJPROP_BGCOLOR, gNoFilters ? clrOrange : clrLightGray);
-   ObjectSetInteger(0, FBTN, OBJPROP_COLOR, clrBlack);
-   ObjectSetInteger(0, FBTN, OBJPROP_STATE, false);
+   UiButton(FBTN, BTN_X, BTN_Y0 + 0 * BTN_DY, BTN_W, BTN_H,
+            gNoFilters ? "Filters: ALL OFF" : "Filters: ON",
+            gNoFilters ? clrOrange : clrLightGray);
    ChartRedraw();
 }
 
@@ -168,16 +173,9 @@ void DrawFilterButton()
 void DrawSideButton()
 {
    if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
-   if(ObjectFind(0, SBTN) < 0) ObjectCreate(0, SBTN, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, SBTN, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, SBTN, OBJPROP_XDISTANCE, 880);
-   ObjectSetInteger(0, SBTN, OBJPROP_YDISTANCE, 30);
-   ObjectSetInteger(0, SBTN, OBJPROP_XSIZE, 200);
-   ObjectSetInteger(0, SBTN, OBJPROP_YSIZE, 24);
-   ObjectSetString(0, SBTN, OBJPROP_TEXT, gSide == SIDE_BUY ? "Gaps: only BUY" : (gSide == SIDE_SELL ? "Gaps: only SELL" : "Gaps: BUY and SELL"));
-   ObjectSetInteger(0, SBTN, OBJPROP_BGCOLOR, gSide == SIDE_BUY ? clrLightSkyBlue : (gSide == SIDE_SELL ? clrLightPink : clrLightGray));
-   ObjectSetInteger(0, SBTN, OBJPROP_COLOR, clrBlack);
-   ObjectSetInteger(0, SBTN, OBJPROP_STATE, false);
+   UiButton(SBTN, BTN_X, BTN_Y0 + 4 * BTN_DY, BTN_W, BTN_H,
+            gSide == SIDE_BUY ? "Gaps: only BUY" : (gSide == SIDE_SELL ? "Gaps: only SELL" : "Gaps: BUY and SELL"),
+            gSide == SIDE_BUY ? clrLightSkyBlue : (gSide == SIDE_SELL ? clrLightPink : clrLightGray));
    ChartRedraw();
 }
 // choose the side; a waiting gap of the other side is dropped
@@ -198,32 +196,15 @@ void SetSide(int s)
 void DrawConfirmButton()
 {
    if(MQLInfoInteger(MQL_TESTER)) return;
-   if(ObjectFind(0, QBTN) < 0) ObjectCreate(0, QBTN, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, QBTN, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, QBTN, OBJPROP_XDISTANCE, 640);
-   ObjectSetInteger(0, QBTN, OBJPROP_YDISTANCE, 30);
-   ObjectSetInteger(0, QBTN, OBJPROP_XSIZE, 230);
-   ObjectSetInteger(0, QBTN, OBJPROP_YSIZE, 24);
-   ObjectSetString(0, QBTN, OBJPROP_TEXT, gConfirm ? "Entry: CONFIRM each gap" : "Entry: AUTO");
-   ObjectSetInteger(0, QBTN, OBJPROP_BGCOLOR, gConfirm ? clrGold : clrLightGreen);
-   ObjectSetInteger(0, QBTN, OBJPROP_COLOR, clrBlack);
-   ObjectSetInteger(0, QBTN, OBJPROP_STATE, false);
+   UiButton(QBTN, BTN_X, BTN_Y0 + 3 * BTN_DY, BTN_W, BTN_H,
+            gConfirm ? "Entry: CONFIRM each gap" : "Entry: AUTO",
+            gConfirm ? clrGold : clrLightGreen);
    ChartRedraw();
 }
 
 void MakeBtn(string name, int x, int w, string text, color bg)
 {
-   if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, x);
-   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, 90);
-   ObjectSetInteger(0, name, OBJPROP_XSIZE, w);
-   ObjectSetInteger(0, name, OBJPROP_YSIZE, 30);
-   ObjectSetString(0, name, OBJPROP_TEXT, text);
-   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bg);
-   ObjectSetInteger(0, name, OBJPROP_COLOR, clrBlack);
-   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 11);
-   ObjectSetInteger(0, name, OBJPROP_STATE, false);
+   UiButton(name, x, BTN_Y0 + 6 * BTN_DY + 6, w, BTN_H + 4, text, bg);
 }
 
 void HideAsk()
@@ -242,15 +223,15 @@ void AskGap()
                              DoubleToString(pGapHi, _Digits), sl > 0 ? DoubleToString(sl, _Digits) : "-");
    if(ObjectFind(0, ASKT) < 0) ObjectCreate(0, ASKT, OBJ_LABEL, 0, 0, 0);
    ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, ASKT, OBJPROP_XDISTANCE, 10);
-   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, 62);
+   ObjectSetInteger(0, ASKT, OBJPROP_XDISTANCE, Px(BTN_X));
+   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, Px(BTN_Y0 + 5 * BTN_DY + 4));
    ObjectSetString(0, ASKT, OBJPROP_TEXT, msg);
    ObjectSetInteger(0, ASKT, OBJPROP_COLOR, pSide < 0 ? clrCrimson : clrSeaGreen);
-   ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, 12);
-   MakeBtn(ASKY, 10, 150, "TAKE", clrLimeGreen);
-   MakeBtn(ASKN, 170, 150, "SKIP", clrSalmon);
-   MakeBtn(ASKB, 330, 190, "Only BUY gaps", clrLightSkyBlue);     // user, 3 Dec: a third answer besides yes / no
-   MakeBtn(ASKS, 530, 190, "Only SELL gaps", clrLightPink);
+   ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, 10);
+   MakeBtn(ASKY, BTN_X, 90, "TAKE", clrLimeGreen);
+   MakeBtn(ASKN, BTN_X + 96, 90, "SKIP", clrSalmon);
+   MakeBtn(ASKB, BTN_X + 192, 130, "Only BUY gaps", clrLightSkyBlue);     // user, 3 Dec: a third answer besides yes / no
+   MakeBtn(ASKS, BTN_X + 328, 130, "Only SELL gaps", clrLightPink);
    ChartRedraw();
    pAskedAt = TimeCurrent();
    Alert(_Symbol, " ", msg);
@@ -308,6 +289,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
 
 int OnInit()
 {
+   gUiScale = MathMax(1.0, MathMin(3.0, TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0));   // Windows scaling 125% → 1.25
    gNoFilters = InpNoFilters;
    gEvery = InpEveryTrade;
    gC3LikeC2 = InpC3LikeC2;

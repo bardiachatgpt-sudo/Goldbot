@@ -678,6 +678,10 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   waiting gap); switching drops a waiting gap of the other side. The CONFIRM question now has 4 buttons: TAKE / SKIP /
   "Only BUY gaps" / "Only SELL gaps" (the last two set the side from now on and take this gap if it is on that side;
   confirm mode keeps asking for that side). Not compiled here.
+  **v1.91 (7 Dec, user's photo: buttons overlapped the chart title and each other, text overflowing):** all buttons
+  in ONE column on the left (Filters, Trades, Candle 3, Entry, Gaps) from y 40 below the chart title, font 9, sizes
+  scaled by the screen DPI (`gUiScale` = TERMINAL_SCREEN_DPI / 96, `UiButton`, `Px`); the confirm question text and
+  its 4 buttons (TAKE / SKIP / Only BUY / Only SELL) under that column. v1.90 compiled fine on the user's MT5.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
