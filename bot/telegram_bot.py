@@ -21,6 +21,7 @@ MENU_ALERTS = "🔔 Gold gap alerts"
 MENU_RUNNER = "🔥 Runner alerts"
 MENU_RANGES = "📦 Range boxes"
 MENU_OTE = "🎯 OTE signals"
+MENU_TODAY = "📊 OTE today"
 OTE_FILE = "ote_subs.json"              # چت‌هایی که سیگنال OTE را روشن کرده‌اند (با دیپلوی پاک می‌شود؛ env OTE_CHAT_IDS می‌ماند)
 # هشدارهای لبه‌ی رنج و تغییر ساختار ۵ دقیقه (۲ دسامبر) هنوز تأیید نشده‌اند → پیش‌فرض خاموش
 M5_ZONE_ALERTS = os.environ.get("M5_ZONE_ALERTS", "0") == "1"
@@ -33,7 +34,8 @@ HELP = ("🔔 Gap alerts only.\n"
         "• Gold: every 1-min gap (with the 5-min structure) and every 5-min gap.\n"
         "• Saturday and Sunday (Tehran time): Bitcoin 1-min and 5-min gaps too.\n\n"
         "🎯 OTE signals (separate button): gold 15-min OTE setup (Bitcoin on Saturday and Sunday) — get ready (entry / SL / TP), "
-        "level moves, entry reached, cancelled.")
+        "level moves, entry reached, cancelled.\n"
+        "📊 OTE today: gold setups, entries, TP and SL since 00:00 Tehran.")
 
 
 class Telegram:
@@ -57,6 +59,7 @@ class Telegram:
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
         kb.add(types.KeyboardButton(MENU_OTE))             # سیگنال OTE ۱۵ دقیقه، جدا (کاربر، ۶ دسامبر)
+        kb.add(types.KeyboardButton(MENU_TODAY))           # آمار OTE طلا از ۰۰:۰۰ تهران (کاربر، ۷ دسامبر)
         return kb
 
     # ------------------------------------------------------------ هشدار گپ طلا
@@ -101,6 +104,21 @@ class Telegram:
         self.bot.send_message(chat_id, "🎯 OTE signals are ON (15-min, gold + Bitcoin): ⏳ get ready with entry / SL / TP, "
                                        "🔄 when the level moves, ✅ when price reaches the entry, ❌ when cancelled. "
                                        "Gold not in the Off session; Bitcoin only on Saturday and Sunday (Tehran). Tap again to turn off." if on else "🔕 OTE signals are OFF.")
+
+    def ote_today(self, chat_id):
+        """📊 OTE طلا امروز (از ۰۰:۰۰ تهران): چند ستاپ، چند ورود، چند TP / SL. فقط متن."""
+        from .data import get_closed_candles
+        from .gap_alerts import live_candles
+        from .ote_alerts import today_text
+        try:
+            m15 = get_closed_candles("XAUUSD", 400, 50, interval="15", timeout=20)
+            m1 = live_candles(n_bars=1500, timeout=20)
+            if m15 is None or m1 is None:
+                raise RuntimeError("no data")
+            self.bot.send_message(chat_id, today_text(m15, m1))
+        except Exception as e:
+            print("ote today error:", e)
+            self.bot.send_message(chat_id, "⚠️ Could not get gold candles right now, try again in a minute.")
 
     def ote_tick(self, watch, cache, m1=None):
         """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""
@@ -659,6 +677,10 @@ class Telegram:
             parts = m.text.split()
             self.toggle_alerts(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["today"])
+        def on_today(m):                                         # /today = همان دکمه‌ی 📊
+            self.ote_today(m.chat.id)
+
         @bot.message_handler(commands=["ote"])
         def on_ote(m):                                           # /ote · /ote on · /ote off
             parts = m.text.split()
@@ -671,6 +693,9 @@ class Telegram:
                 return
             if (m.text or "").strip() == MENU_RANGES:
                 self.toggle_ranges(m.chat.id)
+                return
+            if (m.text or "").strip() == MENU_TODAY:
+                self.ote_today(m.chat.id)
                 return
             if (m.text or "").strip() == MENU_OTE:
                 self.toggle_ote(m.chat.id)
@@ -694,7 +719,8 @@ class Telegram:
         try:                                     # منوی دستورها در تلگرام
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),
-                                      types.BotCommand("ote", "🎯 OTE signals on/off")])
+                                      types.BotCommand("ote", "🎯 OTE signals on/off"),
+                                      types.BotCommand("today", "📊 OTE today: entries, TP, SL")])
         except Exception as e:
             print("set_my_commands error:", e)
         threading.Thread(target=self.alert_loop, daemon=True).start()     # هشدار زنده‌ی گپ طلا

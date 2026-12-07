@@ -259,3 +259,60 @@ def picture(m15, ev, title, m1=None):
     fig.savefig(buf, format="png", facecolor=BG)
     plt.close(fig)
     return buf.getvalue()
+
+
+def today_trades(m15, m1, now=None):
+    """OTE طلا از ساعت ۰۰:۰۰ تهران امروز تا الان (کاربر، ۷ دسامبر: «یک دکمه که بگوید امروز چند ورود، چند TP، چند SL»).
+    از روی کندل‌ها دوباره حساب می‌شود (نه از پیام‌های فرستاده‌شده)، پس با ری‌استارت ربات هم درست است.
+    ورود = لمس سطح روی M1 (مثل پیام ✅)؛ بعد از ورود اولین برخورد به TP یا SL روی M1؛ کندلی که هر دو را بزند = SL؛
+    در دقیقه‌ی ورود فقط SL حساب می‌شود. همه‌ی ستاپ‌ها (مثل پیام‌های ربات)، نه «یک معامله در هر زمان»."""
+    now = now or pd.Timestamp.now(tz="UTC")
+    day0 = now.tz_convert(TEHRAN).normalize().tz_convert("UTC")
+    armed, cancelled, filled = scan(m15)
+    setups = {(x["side"], x["mss"]) for x in list(filled) + list(cancelled) + list(armed.values()) if x["mss"] >= day0
+              and session_of(x["mss"] + pd.Timedelta(minutes=15)) != "Off"}   # مثل ربات: در Off اعلام نمی‌شود
+    trades = []
+    cands = [(fx, fx["last"] + pd.Timedelta(minutes=15), fx["last"] + pd.Timedelta(minutes=30)) for fx in filled]
+    cands += [(s, s["last"] + pd.Timedelta(minutes=15), now) for s in armed.values()]
+    for s, a, b in cands:
+        d = s["side"]
+        w = m1[(m1.index >= a) & (m1.index < b)]
+        hit = w[w.Low <= s["entry"]] if d > 0 else w[w.High >= s["entry"]]
+        if not len(hit):
+            continue
+        t0 = hit.index[0]
+        if t0 < day0:
+            continue
+        res, t1 = "open", None
+        for t, r in m1[m1.index >= t0].iterrows():
+            sl = r.Low <= s["sl"] if d > 0 else r.High >= s["sl"]
+            tp = r.High >= s["tp"] if d > 0 else r.Low <= s["tp"]
+            if sl:
+                res, t1 = "SL", t
+                break
+            if tp and t > t0:
+                res, t1 = "TP", t
+                break
+        trades.append(dict(s, entry_t=t0, result=res, exit_t=t1))
+    trades.sort(key=lambda x: x["entry_t"])
+    return setups, trades
+
+
+def today_text(m15, m1, sym="XAUUSD", now=None):
+    now = now or pd.Timestamp.now(tz="UTC")
+    setups, trades = today_trades(m15, m1, now)
+    n_tp = sum(t["result"] == "TP" for t in trades)
+    n_sl = sum(t["result"] == "SL" for t in trades)
+    n_open = sum(t["result"] == "open" for t in trades)
+    tm = lambda x: f"{x.tz_convert(TEHRAN):%H:%M}"
+    lines = [f"📊 OTE today · {sym} M15 (00:00 → {tm(now)} Tehran)",
+             f"⏳ Setups: {len(setups)}",
+             f"📍 Entries: {len(trades)}",
+             f"✅ TP: {n_tp}   ❌ SL: {n_sl}   ⏸ Open: {n_open}",
+             f"💰 Result: {n_tp - n_sl:+d}R"]
+    for t in trades:
+        mark = {"TP": "✅ TP", "SL": "❌ SL", "open": "⏸ open"}[t["result"]]
+        lines.append(f"{tm(t['entry_t'])} {'BUY ' if t['side'] > 0 else 'SELL'} {t['entry']:.2f} → {mark}"
+                     + (f" {tm(t['exit_t'])}" if t["exit_t"] is not None else ""))
+    lines.append("(all signals counted, also ones that overlapped; TP/SL from 1-min candles)")
+    return "\n".join(lines)

@@ -82,7 +82,12 @@ line); cancel stays text. `scan` returns `swing_t/swing/low_t/leg_low/high_t/leg
 minutes", cause unknown — a 15 s replay on broker data gives max 1 per 2 min):** each setup (side + MSS time) is
 announced once, kept in `ote_seen_<sym>.json` (survives a process restart, not a redeploy); at most `READY_CAP` = 2
 ready per symbol per 15 min (extra ones logged "OTE ready suppressed"). Render logs: "Goldbot start pid", "OTE m15 fetch
-<sym> <source> <last bar>", "OTE event <sym> <kind> <side> <mss> <entry> pid" — read them if it happens again. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+<sym> <source> <last bar>", "OTE event <sym> <kind> <side> <mss> <entry> pid" — read them if it happens again. **📊 OTE today (7 Dec, user: "a button: since 00:00 how many
+entries, TPs, SLs on gold, no picture"):** fourth button **📊 OTE today** / `/today` → `Telegram.ote_today` fetches 400
+closed M15 + 1500 M1 gold candles and `ote_alerts.today_text` recomputes from the candles (not from sent messages):
+setups (MSS since 00:00 Tehran, not Off), entries (M1 touch of the live level, as the ✅ message), TP / SL / open
+(first M1 touch after entry; a bar hitting both = SL; in the entry minute only SL counts), +/−R and one line per trade.
+All signals counted (no one-at-a-time). Gold only. Text only. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.
