@@ -808,6 +808,8 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   that's all"):** input `InpOnlyIdm` (default TRUE): only pink inducement dots + pink dashed line to the candle that
   takes it + orange arrow (+ alert); no grey pullback lines, no Valid marks, no black structure lines / BOS / CHoCH /
   correction marks (`Outer()` skipped). false = the full v1.72 picture. Picture only_idm.png (scratchpad).
+  **v1.74 (8 Dec, user: "no, the previous state; I just didn't understand, you wrote too crowded and put numbers"):**
+  `InpOnlyIdm` default back to FALSE (full picture). Explain pictures to this user WITHOUT numbered badges, short.
   User's trading idea (8 Dec, discussion only, not coded / tested): an M15 inducement violated in the main trend →
   correction → think SELL on M1 (uptrend); the correction's first inducement violated → trend likely back → think BUY.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).

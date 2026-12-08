@@ -18,7 +18,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.73"
+#property version   "1.74"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -29,7 +29,7 @@ input color InpPbColor    = clrDarkGray;    // Dashed pullback-start line
 input color InpStartColor = clrOrange;      // Dot on the candle that starts the pullback
 input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
-input bool  InpOnlyIdm    = true;           // ONLY the inducements and where they are taken (nothing else)
+input bool  InpOnlyIdm    = false;          // ONLY the inducements and where they are taken (nothing else)
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
 input bool  InpCorrection = true;           // Mark each correction: dotted vertical lines at its start and end + "Correction"
 input color InpCorrColor  = clrDodgerBlue;  // Colour of the correction marks
