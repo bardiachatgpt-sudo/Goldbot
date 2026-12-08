@@ -17,7 +17,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.40"
+#property version   "1.41"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -29,6 +29,8 @@ input color InpStartColor = clrOrange;      // Dot on the candle that starts the
 input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
+input bool  InpTakenOrange = true;          // Dashed line from an orange dot to the candle that takes its level
+input bool  InpTakenPink   = true;          // Dashed line from a pink dot to the candle that takes its level
 input bool  InpAlert      = true;           // Alert on a new arrow / BOS / CHoCH
 input bool  InpPush       = false;          // Also a push notification to the phone
 input int   InpFontSize   = 8;              // Label font size
@@ -68,6 +70,12 @@ void Dot(string nm, int i, double p, bool below, color col)
    ObjectSetInteger(0, nm, OBJPROP_WIDTH, 3);
    ObjectSetInteger(0, nm, OBJPROP_ANCHOR, below ? ANCHOR_TOP : ANCHOR_BOTTOM);
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+}
+// dashed line from a dot at bar i / price p to the first later candle that trades beyond p (wick counts)
+void Taken(string nm, int i, double p, bool above, color col)
+{
+   for(int k = i + 1; k < gN; k++)
+      if((above && gH[k] > p) || (!above && gL[k] < p)) { Line(nm, i, k, p, col, STYLE_DASH, 1); return; }
 }
 void Arrow(string nm, int i, bool up)
 {
@@ -128,6 +136,7 @@ void Build()
                ph = 1; ext = i;
                Line("pb" + sd + IntegerToString(cmp), cmp, i, Rp(Ls(cmp)), InpPbColor, STYLE_DASH, 1);
                Dot("ps" + sd + IntegerToString(i), i, Rp(Hs(i)), !up, InpStartColor);
+               if(InpTakenOrange) Taken("pt" + sd + IntegerToString(i), i, Rp(Hs(i)), up, InpStartColor);
             }
          }
          else
@@ -137,6 +146,7 @@ void Build()
             {
                last = ext; ph = 0;
                Dot("in" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), up, InpIdmColor);
+               if(InpTakenPink) Taken("it" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), !up, InpIdmColor);
             }
          }
          cmp = i;

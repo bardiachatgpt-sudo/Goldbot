@@ -765,6 +765,10 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   (LightCoral) dot under the lowest low; last inducement taken = orange arrow; structure low (trend start) and valid
   high = plain black solid lines (to the BOS/CHoCH candle, or to now); small "BOS"/"CHoCH" texts (`InpLabels`).
   No TF texts. Prefix `PBS_`; OnInit deletes all old `PBS*` objects. Sample pictures (Python replica `pbs4.py`).
+  **v1.41 (8 Dec, user marked the 20:15 orange dot → 21:00 candle: "where the inducement is violated, a dashed line from
+  it to the candle that took it, body or even wick"):** `Taken`: every orange dot (level = that candle's high in an
+  uptrend / low in a downtrend) and every pink dot (the pullback-end low / high) gets a dashed line in its own colour to
+  the FIRST later candle whose wick passes that level; untaken dots get none. Inputs `InpTakenOrange` / `InpTakenPink`.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
