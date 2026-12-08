@@ -744,6 +744,13 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   "M15 BOS", "M5 valid low", "M15 4"), tooltips on lines/dots; inducements numbered 1, 2, 3 … in each main phase and
   "IDM n taken" says which one; bigger TF = thicker lines and dots (M1 1, M5 2, M15 3, H1/H4 4). Object prefix
   `PBS_<TF>_`. Example picture (Python replica, 28 Oct M1 + M15) in the session scratchpad.
+  **v1.20 (8 Dec, user: "no, I want something else: always TWO timeframes chosen in the settings, a BIG one and a
+  SMALL one (15 with 1 or 15 with 5); big = all BLACK, small = all ORANGE, every line says its TF"):** replaces the
+  v1.10 buttons. Inputs `InpBigTF` (M15) / `InpSmallTF` (M1), `InpShowBig` / `InpShowSmall`, `InpBigColor` black /
+  `InpSmallColor` DarkOrange; every object of a layer has that layer's colour, the meaning is in the line style and
+  text (dashed = pullback start, dot + "M15 IDM n" = inducement, solid "IDM n taken" / thicker "BOS" / "CHoCH",
+  dotted "valid high/low", big dot + "structure low/high" = trend start); big layer thicker (width 2, small 1).
+  Prefixes `PBS0_` (big) / `PBS1_` (small); same TF twice → only the big one. No buttons, no global variables.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
