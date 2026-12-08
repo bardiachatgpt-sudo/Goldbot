@@ -10,12 +10,15 @@
 //|    that candle + orange arrow, the highest high since the start  |
 //|    = "Valid High", and from the valid high on we watch the HIGHS |
 //|    (correction). Then the same again on the other side.          |
+//|  - Correction = from the valid point until ITS inducement is     |
+//|    taken; it becomes the TREND if a body closes beyond the old   |
+//|    trend's highs/lows (dotted vertical lines + texts).           |
 //|  - Black lines: structure low / valid high; BOS = close above    |
 //|    the valid high, CHoCH = close below the structure low.        |
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.60"
+#property version   "1.70"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -27,6 +30,9 @@ input color InpStartColor = clrOrange;      // Dot on the candle that starts the
 input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
+input bool  InpCorrection = true;           // Mark each correction: dotted vertical lines at its start and end + "Correction"
+input color InpCorrColor  = clrDodgerBlue;  // Colour of the correction marks
+input color InpTrendColor = clrSeaGreen;    // Colour of "Correction -> Trend" (the correction became the trend)
 input bool  InpStartDots   = false;         // Orange dot on the candle that starts a pullback
 input bool  InpTakenPink   = true;          // Dashed line from the inducement to the candle that takes it
 input bool  InpAlert      = true;           // Alert on a new arrow / BOS / CHoCH
@@ -83,6 +89,29 @@ void ValidAt(string nm, int v, double p, bool up)
    ObjectSetInteger(0, t, OBJPROP_ANCHOR, up ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
    ObjectSetInteger(0, t, OBJPROP_SELECTABLE, false);
 }
+// dotted vertical line at bar i (start / end of a correction)
+void VLine(string nm, int i, color col)
+{
+   nm = PRE + nm;
+   if(ObjectFind(0, nm) >= 0) return;
+   ObjectCreate(0, nm, OBJ_VLINE, 0, gT[i], 0);
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, col);
+   ObjectSetInteger(0, nm, OBJPROP_STYLE, STYLE_DOT);
+   ObjectSetInteger(0, nm, OBJPROP_WIDTH, 1);
+   ObjectSetInteger(0, nm, OBJPROP_BACK, true);
+   ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+}
+void CorrText(string nm, int i, double p, bool below, string txt, color col)
+{
+   nm = PRE + nm;
+   if(ObjectFind(0, nm) >= 0) return;
+   ObjectCreate(0, nm, OBJ_TEXT, 0, gT[i], p);
+   ObjectSetString(0, nm, OBJPROP_TEXT, " " + txt);
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, col);
+   ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, InpFontSize);
+   ObjectSetInteger(0, nm, OBJPROP_ANCHOR, below ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
+   ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+}
 void Arrow(string nm, int i, bool up)
 {
    nm = PRE + nm;
@@ -118,6 +147,15 @@ void Event(int i, string what)
 // INDUCEMENTS (user 8 Dec): pullbacks on one side; the moment the last inducement is taken we learn the extreme
 // since the start is VALID and that the correction started there -> from the valid point we look at the OTHER side
 // (uptrend: lows -> after the take: highs). Dots are drawn only from the taking candle on (no redrawing of the past).
+// MAIN / CORRECTION (user 8 Dec): the leg after the main trend's inducement is taken = CORRECTION (from the valid
+// point). It ends when ITS inducement is taken (-> main trend again from the correction extreme), or it BECOMES the
+// trend when a candle BODY closes beyond the old trend's highs (downtrend) / lows (uptrend) = its inducements except
+// the one whose take started the correction (none -> the old trend's start).
+void CorrMark(string nm, int i, double p, bool below, string txt, color col)
+{
+   if(!InpCorrection) return;
+   VLine(nm, i, col); CorrText(nm + "t", i, p, below, txt, col);
+}
 void Flow()
 {
    int n = gN;
@@ -125,13 +163,18 @@ void Flow()
    int s = 0;
    for(int i = 1; i < MathMin(20, n); i++) if(gL[i] < gL[s]) s = i;
    int st = s, loops = 0;
+   bool corr = false;                      // the leg now scanned is a correction
+   int mside = 1;                          // side of the main trend
+   double mstart = gL[s], mlev = 0;        // main trend start; level whose body break turns a correction into the trend
+   int mind[]; ArrayResize(mind, 0);       // inducements of the main trend leg
    while(st < n - 3 && loops++ < 100000)
    {
       bool up = gSide > 0;
       string sd = up ? "u" : "d";
-      int cmp = st, ph = 0, ext = -1, il = -1, fl = -1, tk = -1;
+      int cmp = st, ph = 0, ext = -1, il = -1, fl = -1, tk = -1, cb = -1;
       for(int i = st + 1; i < n; i++)
       {
+         if(corr && (mside > 0 ? gC[i] < mlev : gC[i] > mlev)) { cb = i; break; }   // body beyond the old trend's lows/highs
          if(il < 0 && Cs(i) < Ls(s)) { fl = i; break; }            // body beyond the start before any inducement
          if(il >= 0 && Ls(i) < Ls(il)) { tk = i; break; }          // inducement taken (wick is enough)
          if(Hs(i) <= Hs(cmp) && Ls(i) >= Ls(cmp)) { cmp = i; continue; }   // inside bar: compare the next with it
@@ -151,9 +194,17 @@ void Flow()
             {
                il = ext; ph = 0;
                Dot("in" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), up, InpIdmColor);
+               if(!corr) { int m = ArraySize(mind); ArrayResize(mind, m + 1); mind[m] = ext; }
             }
          }
          cmp = i;
+      }
+      if(cb >= 0)                                                   // the correction is now the MAIN trend (from s)
+      {
+         CorrMark("tr" + IntegerToString(cb), cb, gC[cb], mside < 0, "Correction -> Trend", InpTrendColor);
+         Event(cb, "correction became the trend");
+         corr = false; mside = -mside; mstart = Rp(Ls(s)); ArrayResize(mind, 0);
+         st = cb; continue;
       }
       if(tk >= 0)
       {
@@ -162,14 +213,35 @@ void Flow()
          if(InpTakenPink) Line("it" + sd + IntegerToString(il), il, tk, Rp(Ls(il)), InpIdmColor, STYLE_DASH, 1);
          Arrow("idm" + sd + IntegerToString(tk), tk, up);
          ValidAt("vh" + sd + IntegerToString(v), v, Rp(Hs(v)), up);
-         Event(tk, up ? "inducement taken -> Valid High, correction" : "inducement taken -> Valid Low, correction");
+         if(corr)
+         {
+            Event(tk, "correction finished");
+            CorrMark("ce" + IntegerToString(tk), tk, up ? gL[tk] : gH[tk], up, "Correction finished", InpCorrColor);
+            mstart = Rp(Hs(v)); ArrayResize(mind, 0);
+         }
+         else
+         {
+            bool any = false; mlev = mstart;
+            for(int k = 0; k < ArraySize(mind); k++)
+            {
+               if(mind[k] == il) continue;
+               double lv = up ? gL[mind[k]] : gH[mind[k]];
+               if(!any || (up ? lv < mlev : lv > mlev)) { mlev = lv; any = true; }
+            }
+            Event(tk, up ? "inducement taken -> Valid High, correction" : "inducement taken -> Valid Low, correction");
+            CorrMark("cs" + IntegerToString(v), v, Rp(Hs(v)), up, "Correction", InpCorrColor);
+         }
+         corr = !corr;
          gSide = -gSide; s = v; st = tk; continue;
       }
       if(fl >= 0)
       {
          int top = s;
          for(int k = s; k <= fl; k++) if(Hs(k) > Hs(top)) top = k;
-         gSide = -gSide; s = top; st = fl; continue;
+         if(corr) CorrMark("ce" + IntegerToString(fl), fl, up ? gL[fl] : gH[fl], up, "Correction finished", InpCorrColor);
+         corr = false;
+         gSide = -gSide; mside = gSide; mstart = up ? gH[top] : gL[top]; ArrayResize(mind, 0);
+         s = top; st = fl; continue;
       }
       break;
    }

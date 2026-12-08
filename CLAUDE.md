@@ -788,6 +788,16 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   new start and dots drawn only from the taking candle on (no hindsight redraw); a close beyond the start before any
   inducement also flips. `Outer()` = only the black structure lines + BOS / CHoCH texts (old engine, start = the
   BOS/CHoCH candle, no guard). Replica `pbs6.py`; on 28 Oct M15: Valid High 12:15, then high-dot 14:30 taken 15:00.
+  **v1.70 (8 Dec, user's markups of 28 Oct M15: "Main" 10:00–11:45, "Correction" 11:45 → 15:00, "understood correction
+  started" at the 13:00 take; then: "it was a correction at first, but it took the highs of the previous decline and
+  broke them with a candle BODY → we understood it became the trend"):** dotted vertical lines + texts (`InpCorrection`,
+  `InpCorrColor` blue, `InpTrendColor` green). Rule in `Flow()`: the leg after the MAIN trend's inducement is taken =
+  CORRECTION, marked from the valid point ("Correction"); it ends when ITS inducement is taken ("Correction finished"
+  → main trend again from the correction extreme), or it BECOMES THE TREND ("Correction -> Trend") when a body closes
+  beyond the old main leg's inducements (downtrend: highest inducement high; uptrend: lowest low) EXCEPT the one whose
+  take started the correction; none left → the old trend's start. Close beyond the start before any inducement → new
+  main from the extreme. 28 Oct: 04:30 down = trend, 10:00 correction → trend at 11:30 (body above 4051.49 of 05:45),
+  correction 11:45 → 15:00. Replica `pbs9.py` (scratchpad), picture v170c_zoom.png.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
@@ -808,8 +818,3 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   Postgres via `DATABASE_URL` (`bot/storage.py`): tables `goldbot_users (chat_id)` and `goldbot_follows (chat_id,
   pair)`. The current bot no longer reads or writes it, so those tables only hold users up to 16 Nov. To count:
   Neon console → SQL Editor → `SELECT count(*) FROM goldbot_users;`. Render/GitHub cannot tell Telegram users.
-  **v1.70 (8 Dec, NOT committed, in `git stash`):** dotted vertical lines + "Correction" / "Correction finished" at
-  the start / end of each correction. Unsolved: which flow leg is MAIN and which is CORRECTION (simple alternation
-  was wrong on 28 Oct M15; user: "you know it when that structure's floor was broken earlier by a candle body";
-  the outer CHoCH trend is down all day 28 Oct, so it does not match the user's markup 11:45→15:00 either).
-  User: "leave it for now, just give me what we have" → v1.60 is the version given.
