@@ -804,6 +804,12 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   correction is known → italic blue "Correction may end" + alert. "Correction finished" stays the body break of the
   valid level. Last ~3 months of gold M15 (replica): corrections with the sign 70 → 47 finished (BOS), 23 became the
   trend (CHoCH); 28 Oct: sign 13:00, then the correction became the trend at 22:45 (sign wrong that day).
+  **v1.73 (8 Dec, user after the numbered explanation picture: "no numbers, just tell me the inducement violations,
+  that's all"):** input `InpOnlyIdm` (default TRUE): only pink inducement dots + pink dashed line to the candle that
+  takes it + orange arrow (+ alert); no grey pullback lines, no Valid marks, no black structure lines / BOS / CHoCH /
+  correction marks (`Outer()` skipped). false = the full v1.72 picture. Picture only_idm.png (scratchpad).
+  User's trading idea (8 Dec, discussion only, not coded / tested): an M15 inducement violated in the main trend →
+  correction → think SELL on M1 (uptrend); the correction's first inducement violated → trend likely back → think BUY.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not

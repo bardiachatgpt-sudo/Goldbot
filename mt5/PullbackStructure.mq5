@@ -18,7 +18,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.72"
+#property version   "1.73"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -29,6 +29,7 @@ input color InpPbColor    = clrDarkGray;    // Dashed pullback-start line
 input color InpStartColor = clrOrange;      // Dot on the candle that starts the pullback
 input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
+input bool  InpOnlyIdm    = true;           // ONLY the inducements and where they are taken (nothing else)
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
 input bool  InpCorrection = true;           // Mark each correction: dotted vertical lines at its start and end + "Correction"
 input color InpCorrColor  = clrDodgerBlue;  // Colour of the correction marks
@@ -174,7 +175,7 @@ void Flow()
             if(Ls(i) < Ls(cmp))                                     // pullback starts
             {
                ph = 1; ext = i;
-               Line("pb" + sd + IntegerToString(cmp), cmp, i, Rp(Ls(cmp)), InpPbColor, STYLE_DASH, 1);
+               if(!InpOnlyIdm) Line("pb" + sd + IntegerToString(cmp), cmp, i, Rp(Ls(cmp)), InpPbColor, STYLE_DASH, 1);
                if(InpStartDots) Dot("ps" + sd + IntegerToString(i), i, Rp(Hs(i)), !up, InpStartColor);
             }
          }
@@ -195,7 +196,7 @@ void Flow()
          for(int k = s; k <= tk; k++) if(Hs(k) > Hs(v)) v = k;
          if(InpTakenPink) Line("it" + sd + IntegerToString(il), il, tk, Rp(Ls(il)), InpIdmColor, STYLE_DASH, 1);
          Arrow("idm" + sd + IntegerToString(tk), tk, up);
-         ValidAt("vh" + sd + IntegerToString(v), v, Rp(Hs(v)), up);
+         if(!InpOnlyIdm) ValidAt("vh" + sd + IntegerToString(v), v, Rp(Hs(v)), up);
          Event(tk, up ? "inducement taken -> Valid High" : "inducement taken -> Valid Low");
          gSide = -gSide; s = v; st = tk; continue;
       }
@@ -312,7 +313,7 @@ void Build()
 {
    ObjectsDeleteAll(0, PRE);
    if(gN < 30) return;
-   Outer();
+   if(!InpOnlyIdm) Outer();
    Flow();
 }
 
