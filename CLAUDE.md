@@ -808,3 +808,8 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   Postgres via `DATABASE_URL` (`bot/storage.py`): tables `goldbot_users (chat_id)` and `goldbot_follows (chat_id,
   pair)`. The current bot no longer reads or writes it, so those tables only hold users up to 16 Nov. To count:
   Neon console → SQL Editor → `SELECT count(*) FROM goldbot_users;`. Render/GitHub cannot tell Telegram users.
+  **v1.70 (8 Dec, NOT committed, in `git stash`):** dotted vertical lines + "Correction" / "Correction finished" at
+  the start / end of each correction. Unsolved: which flow leg is MAIN and which is CORRECTION (simple alternation
+  was wrong on 28 Oct M15; user: "you know it when that structure's floor was broken earlier by a candle body";
+  the outer CHoCH trend is down all day 28 Oct, so it does not match the user's markup 11:45→15:00 either).
+  User: "leave it for now, just give me what we have" → v1.60 is the version given.
