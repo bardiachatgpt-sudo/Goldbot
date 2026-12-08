@@ -18,7 +18,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.71"
+#property version   "1.72"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -209,6 +209,28 @@ void Flow()
    }
 }
 
+// First inducement of the CORRECTION taken (wick enough) = a SIGN that the correction may end (user 8 Dec).
+// The correction runs against gSide from v0: in an uptrend it goes down, its pullbacks are on the HIGHS.
+// Returns the first take at or after bar `from` and before bar `end`, else -1.
+int CorrSign(int v0, int from, int end)
+{
+   int cmp = v0, ph = 0, ext = -1, il = -1;
+   for(int i = v0 + 1; i < end; i++)
+   {
+      double hi = -Ls(i), lo = -Hs(i), chi = -Ls(cmp), clo = -Hs(cmp);   // correction coordinates
+      if(il >= 0 && lo < -Hs(il) && i >= from) return i;
+      if(hi <= chi && lo >= clo) { cmp = i; continue; }
+      if(ph == 0) { if(lo < clo) { ph = 1; ext = i; } }
+      else
+      {
+         if(lo < -Hs(ext)) ext = i;
+         else if(lo > clo) { il = ext; ph = 0; }
+      }
+      cmp = i;
+   }
+   return -1;
+}
+
 // STRUCTURE (black lines): structure low / valid high, BOS = close beyond the valid level, CHoCH = close beyond
 // the structure low. Same rules, outer level only.
 void Outer()
@@ -260,6 +282,12 @@ void Outer()
       // CORRECTION (user 8 Dec): from the valid point (known when the inducement is taken) until a BODY passes the
       // valid level (BOS -> correction finished, the trend goes on) or the trend's start (-> the correction is the trend)
       CorrMark("cs" + IntegerToString(v0), v0, Rp(Hs(v0)), up, "Correction", InpCorrColor);
+      int sg = CorrSign(v0, b, (brk >= 0 || rev >= 0) ? end : n);
+      if(sg >= 0 && InpCorrection)
+      {
+         CorrText("cm" + IntegerToString(sg), sg, gC[sg], !up, "Correction may end", InpCorrColor);
+         Event(sg, "first inducement of the correction taken -> correction may end");
+      }
       if(brk >= 0)
       {
          CorrMark("ce" + IntegerToString(brk), brk, gC[brk], !up, "Correction finished", InpCorrColor);

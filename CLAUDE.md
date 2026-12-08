@@ -798,6 +798,12 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   back to v1.60 = the legs inside a correction (user's "Main 10:00–11:45 / correction 11:45–15:00" on 28 Oct are
   inner legs). 28 Oct M15: correction from the 10:00 Valid Low until 22:45 (close above 4070.73 → trend). Replica
   `pbs10.py` (scratchpad), picture v171_m15.png.
+  **v1.72 (8 Dec, user: "the correction is finished when the previous valid high/low is broken; a SIGN of it can be that
+  the correction's first inducement is taken"):** `CorrSign` in `Outer()`: the correction's own mirror pullbacks from
+  the valid point (uptrend correction → pullbacks on the HIGHS); the first one taken (wick) at/after the moment the
+  correction is known → italic blue "Correction may end" + alert. "Correction finished" stays the body break of the
+  valid level. Last ~3 months of gold M15 (replica): corrections with the sign 70 → 47 finished (BOS), 23 became the
+  trend (CHoCH); 28 Oct: sign 13:00, then the correction became the trend at 22:45 (sign wrong that day).
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
