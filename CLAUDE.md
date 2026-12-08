@@ -514,7 +514,8 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   50% entry worse (20–25%), IFVG short on the retest 1:1 win 28–31% (all negative, 0/11 months). → once price comes back
   into a gap it usually goes THROUGH it; gap edges are not support/resistance here. Our old bot entry split by type:
   M1 all ≈ 47% / negative; M5 breakaway 5,190 / 51% / +46R (6/11), M15 breakaway 1,560 / 51.5% / +37R (7/11), ifvg-type
-  M15 +19R — ≈ noise. No rule.
+  M15 +19R — ≈ noise. No rule. **Re-checked 8 Dec (Instagram video, `research/fvgclaims.py`):** price returns into
+  the gap 81–95% (breakaway too); after the return it closes through the whole gap first ~58–62% vs continues ~38–42%.
 - **BOS / CHoCH (6 Dec, user confirmed CHoCH):** until the first orange is taken we are IN the trend; the first orange
   taken = correction. **CHoCH = a BODY close beyond the low of the main trend (the MS low / start of the uptrend; mirror)
   → the correction has itself become a trend (downtrend), its start = the valid high.** BOS (my proposal, not yet

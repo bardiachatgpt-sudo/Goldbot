@@ -170,3 +170,10 @@ entry beyond the broken swing 62.5% / +0.25R, strong momentum into the entry (> 
 candles) 62% / +0.25R (> 1.5R: 75%), Tokyo 62% / +0.24R, all three together 61 trades / 70.5% / +0.41R.
 Both halves of the year the same. → none of them predicts losses; it was a normal loser (~38% of OTE trades lose).
 Only weak spot seen: Tokyo+London overlap 69 / 54% / +0.07R (small sample). No rule.
+
+## FVG "three types" video (8 Dec, @tradewithaliasadi; `research/fvgclaims.py`, TF 1/5/15, window 30 candles)
+Claims checked directly, gold 11 months, both sides: price comes back into the gap 81–95% of the time (breakaway
+~81% too, so "breakaway does not come back" is false). After coming back, only ~37–42% go on to a new high/low beyond
+the gap candles first; ~57–62% close through the whole gap first ("inverted"). Same picture on M1, M5, M15 and for
+every type. Trading it (fvg3.py, 3 Dec): retrace entry + stop beyond the gap 28–35% at 1:1, IFVG retest 28–31%, all
+negative. → The gap is not support; no edge.
