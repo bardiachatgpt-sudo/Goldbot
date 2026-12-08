@@ -23,7 +23,7 @@
 //| candles closes.                                                  |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.30"
+#property version   "1.31"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -164,7 +164,6 @@ void Build()
             {
                last = ext; ph = 0; cnt++; lastNo = cnt;
                Dot("in" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), LowBelow(), 0, InpIdmColor);
-               Text("int" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), "IDM " + IntegerToString(cnt), LowBelow(), InpIdmColor);
             }
          }
          cmp = i;
@@ -181,8 +180,7 @@ void Build()
       if(b < 0) break;                                            // still in the main phase
       // ---------- the last inducement taken = CORRECTION
       Arrow("idm" + IntegerToString(b), b, LowBelow());
-      Text("idmt" + IntegerToString(b), b, gSide > 0 ? gL[b] : gH[b], "IDM " + IntegerToString(lastNo) + " taken", LowBelow(), InpIdmColor);
-      Event(b, StringFormat("IDM %d taken -> correction of the %s", lastNo, gSide > 0 ? "UPtrend" : "DOWNtrend"));
+      Event(b, StringFormat("inducement taken -> correction of the %s", gSide > 0 ? "UPtrend" : "DOWNtrend"));
       int v0 = pos;
       for(int k = pos; k <= b; k++) if(Hs(k) > Hs(v0)) v0 = k;
       double lev = Hs(v0); int levBar = v0, brk = -1, rev = -1;
@@ -193,7 +191,7 @@ void Build()
          if(Hs(k) > lev) { lev = Hs(k); levBar = k; }             // a wick moves the valid level
       }
       Dot("v" + IntegerToString(levBar), levBar, Rp(lev), !LowBelow(), 1);
-      Text("vt" + IntegerToString(levBar), levBar, Rp(lev), gSide > 0 ? "structure high" : "structure low", !LowBelow());
+      Text("vt" + IntegerToString(levBar), levBar, Rp(lev), gSide > 0 ? "valid high" : "valid low", !LowBelow());
       if(brk >= 0)
       {
          Line("bos" + IntegerToString(brk), levBar, brk, Rp(lev), STYLE_SOLID, w + 1);

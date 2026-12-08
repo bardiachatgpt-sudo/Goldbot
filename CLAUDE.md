@@ -756,6 +756,8 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   and the dotted valid line removed; inducement dots + "IDM n" and the arrow (`Arrow`, OBJ_ARROW_UP under the low in an
   uptrend / DOWN over the high) in `InpIdmColor` (DarkOrange) for both TFs; the valid extreme is now labelled
   "structure high/low" (dot moves with wicks); BOS / CHoCH lines + structure points in the layer colour.
+  **v1.31 (8 Dec, user: "no numbers; just write valid high and put a dot"):** inducements = orange dot only, the
+  taken candle = orange arrow only (no "IDM n" texts); the valid extreme = dot + "valid high/low".
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
