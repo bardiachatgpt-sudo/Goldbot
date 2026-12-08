@@ -775,6 +775,11 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   inside structure" not in the indicator), and after a CHoCH the move is re-scanned as the new trend, so e.g. 28 Oct
   M15 10:00–22:45 shows its dots only after the 22:45 CHoCH, labelled as an uptrend. Proposed to the user: draw the
   correction's own mirror structure; not done yet.
+  **v1.43 (8 Dec, user's markup of 28 Oct M15 12:15–13:00: orange dots crossed out, pink 12:30 circled "why? because
+  of" the 13:00 candle that took it, "Valid High" written at the 12:15 wick):** orange pullback-start dots OFF
+  (`InpStartDots=false`); whenever a pink dot is taken (`Taken` returns the bar) → `ValidMark`: the extreme from that
+  pullback's start candle to the taking candle = short thick black line + "Valid High" / "Valid Low". This is drawn
+  for every pink take, so it also shows inside the stretches the main engine skips (guard / correction).
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not

@@ -17,7 +17,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.42"
+#property version   "1.43"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -29,6 +29,7 @@ input color InpStartColor = clrOrange;      // Dot on the candle that starts the
 input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
+input bool  InpStartDots   = false;         // Orange dot on the candle that starts a pullback
 input bool  InpTakenOrange = false;         // Also a dashed line when an ORANGE dot is taken (= trend goes on, new high/low)
 input bool  InpTakenPink   = true;          // Dashed line when a PINK dot (inducement) is taken = correction starts
 input bool  InpAlert      = true;           // Alert on a new arrow / BOS / CHoCH
@@ -72,10 +73,28 @@ void Dot(string nm, int i, double p, bool below, color col)
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
 }
 // dashed line from a dot at bar i / price p to the first later candle that trades beyond p (wick counts)
-void Taken(string nm, int i, double p, bool above, color col)
+int Taken(string nm, int i, double p, bool above, color col)
 {
    for(int k = i + 1; k < gN; k++)
-      if((above && gH[k] > p) || (!above && gL[k] < p)) { Line(nm, i, k, p, col, STYLE_DASH, 1); return; }
+      if((above && gH[k] > p) || (!above && gL[k] < p)) { Line(nm, i, k, p, col, STYLE_DASH, 1); return k; }
+   return -1;
+}
+// inducement taken at bar k -> the extreme from the pullback start to k = "Valid High" (uptrend) / "Valid Low"
+void ValidMark(string nm, int from, int k, bool up)
+{
+   int v = from;
+   for(int j = from; j <= k; j++)
+      if((up && gH[j] > gH[v]) || (!up && gL[j] < gL[v])) v = j;
+   double p = up ? gH[v] : gL[v];
+   Line(nm, v, MathMin(v + 3, gN - 1), p, InpLineColor, STYLE_SOLID, 2);
+   string t = PRE + nm + "t";
+   if(ObjectFind(0, t) >= 0) return;
+   ObjectCreate(0, t, OBJ_TEXT, 0, gT[v], p);
+   ObjectSetString(0, t, OBJPROP_TEXT, up ? "Valid High" : "Valid Low");
+   ObjectSetInteger(0, t, OBJPROP_COLOR, InpLineColor);
+   ObjectSetInteger(0, t, OBJPROP_FONTSIZE, InpFontSize);
+   ObjectSetInteger(0, t, OBJPROP_ANCHOR, up ? ANCHOR_LEFT_LOWER : ANCHOR_LEFT_UPPER);
+   ObjectSetInteger(0, t, OBJPROP_SELECTABLE, false);
 }
 void Arrow(string nm, int i, bool up)
 {
@@ -123,7 +142,7 @@ void Build()
       bool up = gSide > 0;
       string sd = up ? "u" : "d";
       // ---------- MAIN phase
-      int last = -1, cmp = pos, ph = 0, ext = -1, b = -1, flip = -1;
+      int last = -1, cmp = pos, ph = 0, ext = -1, b = -1, flip = -1, pbs = pos;
       for(int i = pos + 1; i < n; i++)
       {
          if(i > guard && last < 0 && Cs(i) < Ls(pos)) { flip = i; break; }
@@ -133,9 +152,9 @@ void Build()
          {
             if(Ls(i) < Ls(cmp))                                    // pullback starts
             {
-               ph = 1; ext = i;
+               ph = 1; ext = i; pbs = cmp;
                Line("pb" + sd + IntegerToString(cmp), cmp, i, Rp(Ls(cmp)), InpPbColor, STYLE_DASH, 1);
-               Dot("ps" + sd + IntegerToString(i), i, Rp(Hs(i)), !up, InpStartColor);
+               if(InpStartDots) Dot("ps" + sd + IntegerToString(i), i, Rp(Hs(i)), !up, InpStartColor);
                if(InpTakenOrange) Taken("pt" + sd + IntegerToString(i), i, Rp(Hs(i)), up, InpStartColor);
             }
          }
@@ -146,7 +165,11 @@ void Build()
             {
                last = ext; ph = 0;
                Dot("in" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), up, InpIdmColor);
-               if(InpTakenPink) Taken("it" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), !up, InpIdmColor);
+               if(InpTakenPink)
+               {
+                  int tk = Taken("it" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), !up, InpIdmColor);
+                  if(tk >= 0) ValidMark("vm" + sd + IntegerToString(ext), pbs, tk, up);
+               }
             }
          }
          cmp = i;
