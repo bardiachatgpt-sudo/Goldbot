@@ -780,6 +780,14 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   (`InpStartDots=false`); whenever a pink dot is taken (`Taken` returns the bar) → `ValidMark`: the extreme from that
   pullback's start candle to the taking candle = short thick black line + "Valid High" / "Valid Low". This is drawn
   for every pink take, so it also shows inside the stretches the main engine skips (guard / correction).
+  **v1.50 → v1.60 (8 Dec, user's markup 12:15–14:45: "correction start" at the valid high, lows 14:00 / 14:45 crossed
+  out, a HIGH ticked; then: "the moment the first inducement is taken we learn the valid high is valid and that we
+  entered the correction FROM the valid high, so from there on we look at the HIGHS"):** two parts. `Flow()` = dots:
+  pullbacks / pink inducements on one side; when the last one is taken (wick) → pink dashed line to that candle,
+  orange arrow, "Valid High" at the highest high since the start, then the SIDE FLIPS with the valid point as the
+  new start and dots drawn only from the taking candle on (no hindsight redraw); a close beyond the start before any
+  inducement also flips. `Outer()` = only the black structure lines + BOS / CHoCH texts (old engine, start = the
+  BOS/CHoCH candle, no guard). Replica `pbs6.py`; on 28 Oct M15: Valid High 12:15, then high-dot 14:30 taken 15:00.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
