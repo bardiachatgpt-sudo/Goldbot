@@ -23,7 +23,7 @@
 //| candles closes.                                                  |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.20"
+#property version   "1.30"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -34,11 +34,12 @@ input ENUM_TIMEFRAMES InpSmallTF   = PERIOD_M1;       // SMALL timeframe (drawn 
 input bool            InpShowBig   = true;            // Show the big timeframe
 input bool            InpShowSmall = true;            // Show the small timeframe
 input group "Colours"
-input color           InpBigColor   = clrBlack;       // Big timeframe: inducements, structure low/high, lines
-input color           InpSmallColor = clrDarkOrange;  // Small timeframe: inducements, structure low/high, lines
+input color           InpBigColor   = clrBlack;       // Big timeframe: structure low/high, BOS, CHoCH
+input color           InpSmallColor = clrDarkOrange;  // Small timeframe: structure low/high, BOS, CHoCH
+input color           InpIdmColor   = clrDarkOrange;  // Inducements and the arrow where one is taken (both timeframes)
 input group "Other"
 input int             InpBars      = 1500;            // Candles to read per timeframe
-input bool            InpPullbacks = true;            // Draw the pullback starts (dashed) and the inducements
+input bool            InpPullbacks = false;           // Also draw the pullback starts (dashed lines)
 input bool            InpAlert     = true;            // Alert when IDM / BOS / CHoCH happens on a new candle
 input bool            InpPush      = false;           // Also a push notification to the phone
 input int             InpFontSize  = 8;               // Label font size
@@ -78,28 +79,41 @@ void Line(string nm, int i1, int i2, double p, ENUM_LINE_STYLE st, int w)
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
    ObjectSetString(0, nm, OBJPROP_TOOLTIP, gTag);
 }
-void Dot(string nm, int i, double p, bool below, int extra = 0)
+void Dot(string nm, int i, double p, bool below, int extra = 0, color col = clrNONE)
 {
    nm = gPre + nm;
    if(ObjectFind(0, nm) >= 0) return;
    ObjectCreate(0, nm, OBJ_ARROW, 0, gT[i], p);
    ObjectSetInteger(0, nm, OBJPROP_ARROWCODE, 159);
-   ObjectSetInteger(0, nm, OBJPROP_COLOR, gCol[gK]);
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, col == clrNONE ? gCol[gK] : col);
    ObjectSetInteger(0, nm, OBJPROP_WIDTH, gW[gK] + 1 + extra);
    ObjectSetInteger(0, nm, OBJPROP_ANCHOR, below ? ANCHOR_TOP : ANCHOR_BOTTOM);
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
    ObjectSetString(0, nm, OBJPROP_TOOLTIP, gTag);
 }
-void Text(string nm, int i, double p, string txt, bool below)
+void Text(string nm, int i, double p, string txt, bool below, color col = clrNONE)
 {
    nm = gPre + nm;
    if(ObjectFind(0, nm) >= 0) return;
    ObjectCreate(0, nm, OBJ_TEXT, 0, gT[i], p);
    ObjectSetString(0, nm, OBJPROP_TEXT, " " + gTag + " " + txt);
-   ObjectSetInteger(0, nm, OBJPROP_COLOR, gCol[gK]);
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, col == clrNONE ? gCol[gK] : col);
    ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, InpFontSize);
    ObjectSetInteger(0, nm, OBJPROP_ANCHOR, below ? ANCHOR_LEFT_UPPER : ANCHOR_LEFT_LOWER);
    ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+}
+
+// arrow at the candle that takes the inducement: under its low (uptrend), over its high (downtrend)
+void Arrow(string nm, int i, bool up)
+{
+   nm = gPre + nm;
+   if(ObjectFind(0, nm) >= 0) return;
+   ObjectCreate(0, nm, up ? OBJ_ARROW_UP : OBJ_ARROW_DOWN, 0, gT[i], up ? gL[i] : gH[i]);
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, InpIdmColor);
+   ObjectSetInteger(0, nm, OBJPROP_WIDTH, gW[gK] + 1);
+   ObjectSetInteger(0, nm, OBJPROP_ANCHOR, up ? ANCHOR_TOP : ANCHOR_BOTTOM);
+   ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+   ObjectSetString(0, nm, OBJPROP_TOOLTIP, gTag + " inducement taken");
 }
 
 void Event(int i, string what)
@@ -149,11 +163,8 @@ void Build()
             else if(Ls(i) > Ls(cmp))
             {
                last = ext; ph = 0; cnt++; lastNo = cnt;
-               if(InpPullbacks)
-               {
-                  Dot("in" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), LowBelow());
-                  Text("int" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), "IDM " + IntegerToString(cnt), LowBelow());
-               }
+               Dot("in" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), LowBelow(), 0, InpIdmColor);
+               Text("int" + sd + IntegerToString(ext), ext, Rp(Ls(ext)), "IDM " + IntegerToString(cnt), LowBelow(), InpIdmColor);
             }
          }
          cmp = i;
@@ -169,8 +180,8 @@ void Build()
       }
       if(b < 0) break;                                            // still in the main phase
       // ---------- the last inducement taken = CORRECTION
-      Line("idm" + IntegerToString(b), last, b, Rp(Ls(last)), STYLE_SOLID, w);
-      Text("idmt" + IntegerToString(b), b, Rp(Ls(last)), "IDM " + IntegerToString(lastNo) + " taken", LowBelow());
+      Arrow("idm" + IntegerToString(b), b, LowBelow());
+      Text("idmt" + IntegerToString(b), b, gSide > 0 ? gL[b] : gH[b], "IDM " + IntegerToString(lastNo) + " taken", LowBelow(), InpIdmColor);
       Event(b, StringFormat("IDM %d taken -> correction of the %s", lastNo, gSide > 0 ? "UPtrend" : "DOWNtrend"));
       int v0 = pos;
       for(int k = pos; k <= b; k++) if(Hs(k) > Hs(v0)) v0 = k;
@@ -181,8 +192,8 @@ void Build()
          if(Cs(k) < Ls(pos)) { rev = k; break; }
          if(Hs(k) > lev) { lev = Hs(k); levBar = k; }             // a wick moves the valid level
       }
-      int end = brk >= 0 ? brk : (rev >= 0 ? rev : n - 1);
-      Dot("v" + IntegerToString(v0), v0, Rp(Hs(v0)), !LowBelow(), 1);
+      Dot("v" + IntegerToString(levBar), levBar, Rp(lev), !LowBelow(), 1);
+      Text("vt" + IntegerToString(levBar), levBar, Rp(lev), gSide > 0 ? "structure high" : "structure low", !LowBelow());
       if(brk >= 0)
       {
          Line("bos" + IntegerToString(brk), levBar, brk, Rp(lev), STYLE_SOLID, w + 1);
@@ -192,8 +203,6 @@ void Build()
          for(int k = v0; k <= brk; k++) if(Ls(k) < Ls(lo)) lo = k;
          pos = lo; guard = brk; continue;
       }
-      Line("val" + IntegerToString(levBar), levBar, end, Rp(lev), STYLE_DOT, w);
-      Text("valt" + IntegerToString(levBar), levBar, Rp(lev), gSide > 0 ? "valid high" : "valid low", !LowBelow());
       if(rev >= 0)
       {
          Line("ch" + IntegerToString(rev), pos, rev, Rp(Ls(pos)), STYLE_SOLID, w + 1);

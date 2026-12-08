@@ -751,6 +751,11 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   text (dashed = pullback start, dot + "M15 IDM n" = inducement, solid "IDM n taken" / thicker "BOS" / "CHoCH",
   dotted "valid high/low", big dot + "structure low/high" = trend start); big layer thicker (width 2, small 1).
   Prefixes `PBS0_` (big) / `PBS1_` (small); same TF twice → only the big one. No buttons, no global variables.
+  **v1.30 (8 Dec, user: "I only want each TF's structure: structure low, BOS, CHoCH; inducements only in orange; an
+  ARROW on the candle where it is taken"):** pullback dashed lines OFF by default (`InpPullbacks`), the "IDM taken" line
+  and the dotted valid line removed; inducement dots + "IDM n" and the arrow (`Arrow`, OBJ_ARROW_UP under the low in an
+  uptrend / DOWN over the high) in `InpIdmColor` (DarkOrange) for both TFs; the valid extreme is now labelled
+  "structure high/low" (dot moves with wicks); BOS / CHoCH lines + structure points in the layer colour.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
