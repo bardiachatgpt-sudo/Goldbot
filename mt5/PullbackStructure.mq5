@@ -18,7 +18,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.74"
+#property version   "1.75"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -215,17 +215,26 @@ void Flow()
 // Returns the first take at or after bar `from` and before bar `end`, else -1.
 int CorrSign(int v0, int from, int end)
 {
+   // the correction's pullback ends are drawn as pink dots (from the valid point on), the first one taken gets the
+   // dashed pink line + orange arrow (user's sketch 8 Dec: "Correction ... May End")
+   bool cup = gSide < 0;                                    // the correction goes up (downtrend) -> dots on the lows
+   string sd = cup ? "u" : "d";
    int cmp = v0, ph = 0, ext = -1, il = -1;
    for(int i = v0 + 1; i < end; i++)
    {
       double hi = -Ls(i), lo = -Hs(i), chi = -Ls(cmp), clo = -Hs(cmp);   // correction coordinates
-      if(il >= 0 && lo < -Hs(il) && i >= from) return i;
+      if(il >= 0 && lo < -Hs(il) && i >= from)
+      {
+         if(InpTakenPink) Line("it" + sd + IntegerToString(il), il, i, Rp(Hs(il)), InpIdmColor, STYLE_DASH, 1);
+         Arrow("idm" + sd + IntegerToString(i), i, cup);
+         return i;
+      }
       if(hi <= chi && lo >= clo) { cmp = i; continue; }
       if(ph == 0) { if(lo < clo) { ph = 1; ext = i; } }
       else
       {
          if(lo < -Hs(ext)) ext = i;
-         else if(lo > clo) { il = ext; ph = 0; }
+         else if(lo > clo) { il = ext; ph = 0; Dot("in" + sd + IntegerToString(ext), ext, Rp(Hs(ext)), cup, InpIdmColor); }
       }
       cmp = i;
    }

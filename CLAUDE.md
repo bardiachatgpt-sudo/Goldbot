@@ -810,6 +810,12 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   correction marks (`Outer()` skipped). false = the full v1.72 picture. Picture only_idm.png (scratchpad).
   **v1.74 (8 Dec, user: "no, the previous state; I just didn't understand, you wrote too crowded and put numbers"):**
   `InpOnlyIdm` default back to FALSE (full picture). Explain pictures to this user WITHOUT numbered badges, short.
+  **v1.75 (8 Dec, user's sketch: downtrend → "Correction" at the low → a pullback low inside the rising correction,
+  dotted line to the candle that breaks it, "May End"; user: "the correction is bullish, so we look for the pullback
+  points on the LOWS and put them on the chart when we enter the correction"):** `CorrSign` now also DRAWS the
+  correction's pullback ends from the valid point on (pink dots, on the lows for a bullish correction / highs for a
+  bearish one) and, for the first one taken, the pink dashed line + orange arrow at the "Correction may end" candle
+  (same object names as `Flow()` → no duplicates). 22 Oct M15: dot 20:30 low, taken 21:00 → may end; BOS 21:30.
   User's trading idea (8 Dec, discussion only, not coded / tested): an M15 inducement violated in the main trend →
   correction → think SELL on M1 (uptrend); the correction's first inducement violated → trend likely back → think BUY.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
