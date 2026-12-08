@@ -758,6 +758,13 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   "structure high/low" (dot moves with wicks); BOS / CHoCH lines + structure points in the layer colour.
   **v1.31 (8 Dec, user: "no numbers; just write valid high and put a dot"):** inducements = orange dot only, the
   taken candle = orange arrow only (no "IDM n" texts); the valid extreme = dot + "valid high/low".
+  **v1.40 (8 Dec, user's photo: M1 layer drawn on an M15 chart = unreadable clutter; user: "M1 structure on the M1
+  chart, M15 on the M15 chart; inducements like this (video screenshot); structure low/high as a plain black line"):**
+  ONLY the chart's own TF (no big/small inputs). Pullback start = grey dashed line from the previous low to the
+  violating candle + ORANGE dot on that candle's high (downtrend: under its low); pullback end = inducement = PINK
+  (LightCoral) dot under the lowest low; last inducement taken = orange arrow; structure low (trend start) and valid
+  high = plain black solid lines (to the BOS/CHoCH candle, or to now); small "BOS"/"CHoCH" texts (`InpLabels`).
+  No TF texts. Prefix `PBS_`; OnInit deletes all old `PBS*` objects. Sample pictures (Python replica `pbs4.py`).
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not
