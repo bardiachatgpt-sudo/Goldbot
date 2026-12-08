@@ -769,6 +769,12 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   it to the candle that took it, body or even wick"):** `Taken`: every orange dot (level = that candle's high in an
   uptrend / low in a downtrend) and every pink dot (the pullback-end low / high) gets a dashed line in its own colour to
   the FIRST later candle whose wick passes that level; untaken dots get none. Inputs `InpTakenOrange` / `InpTakenPink`.
+  **v1.42 (8 Dec, user: "taken is for knowing the CORRECTION, not a new low in a downtrend"):** only the PINK dot
+  (inducement) taken against the trend gets the dashed line; orange-taken lines (= continuation) OFF by default
+  (`InpTakenOrange=false`). Known gap: during a correction the engine draws NO inner structure (user's "structure
+  inside structure" not in the indicator), and after a CHoCH the move is re-scanned as the new trend, so e.g. 28 Oct
+  M15 10:00–22:45 shows its dots only after the 22:45 CHoCH, labelled as an uptrend. Proposed to the user: draw the
+  correction's own mirror structure; not done yet.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not

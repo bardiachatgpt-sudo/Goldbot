@@ -17,7 +17,7 @@
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.41"
+#property version   "1.42"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -29,8 +29,8 @@ input color InpStartColor = clrOrange;      // Dot on the candle that starts the
 input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
-input bool  InpTakenOrange = true;          // Dashed line from an orange dot to the candle that takes its level
-input bool  InpTakenPink   = true;          // Dashed line from a pink dot to the candle that takes its level
+input bool  InpTakenOrange = false;         // Also a dashed line when an ORANGE dot is taken (= trend goes on, new high/low)
+input bool  InpTakenPink   = true;          // Dashed line when a PINK dot (inducement) is taken = correction starts
 input bool  InpAlert      = true;           // Alert on a new arrow / BOS / CHoCH
 input bool  InpPush       = false;          // Also a push notification to the phone
 input int   InpFontSize   = 8;              // Label font size
