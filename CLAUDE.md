@@ -816,6 +816,17 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   correction's pullback ends from the valid point on (pink dots, on the lows for a bullish correction / highs for a
   bearish one) and, for the first one taken, the pink dashed line + orange arrow at the "Correction may end" candle
   (same object names as `Flow()` → no duplicates). 22 Oct M15: dot 20:30 low, taken 21:00 → may end; BOS 21:30.
+  **v1.76 (8 Dec, user, emphatic — "why don't you understand": THE PHASE RULE):** uptrend MAIN → watch pullbacks on the
+  LOWS; the FIRST one violated = phase change → CORRECTION (bearish, from the valid high) → watch pullbacks on the HIGHS;
+  the FIRST one violated = phase change → MAIN again (probably) → lows again … (downtrend mirror). Pure alternation at
+  every first inducement take. Code: `Flow()` keeps `corr`, toggles it at every take, draws a dotted vertical line at
+  the new phase's start point (valid point) with "Correction" (blue) / "Main" (`InpMainColor` dim grey), and scans the
+  new phase from that point so its pullback dots show from there (takes before the take candle are ignored). The trend
+  direction only changes when the black-line structure flips (`Outer()` fills `gTr[]` per bar at CHoCH / flip) →
+  green "Trend changed", phase re-synced (corr = Flow side ≠ trend). A close beyond the phase start before any
+  inducement (fl) → side flips, phase from `gTr`. `CorrSign` and the v1.71–v1.75 Outer correction marks ("may end",
+  "Correction finished", "Correction -> Trend") REMOVED. 28 Oct M15: down from 03:00, correction 10:00, main 11:45,
+  correction 14:00, main 15:15, …, trend changed 22:45. Replica `pbs11.py` (scratchpad).
   User's trading idea (8 Dec, discussion only, not coded / tested): an M15 inducement violated in the main trend →
   correction → think SELL on M1 (uptrend); the correction's first inducement violated → trend likely back → think BUY.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).

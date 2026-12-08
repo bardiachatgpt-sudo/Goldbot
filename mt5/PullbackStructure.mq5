@@ -10,15 +10,16 @@
 //|    that candle + orange arrow, the highest high since the start  |
 //|    = "Valid High", and from the valid high on we watch the HIGHS |
 //|    (correction). Then the same again on the other side.          |
-//|  - Correction = from the valid point until a BODY closes beyond  |
-//|    the valid level (finished, trend goes on) or beyond the       |
-//|    trend's start (the correction becomes the trend).             |
+//|  - Phases: MAIN (uptrend: pullbacks on the lows) -> first one    |
+//|    taken -> CORRECTION from the valid high (pullbacks on the     |
+//|    highs) -> first one taken -> MAIN again (probably) -> ...     |
+//|    "Trend changed" when the black-line structure flips (CHoCH).  |
 //|  - Black lines: structure low / valid high; BOS = close above    |
 //|    the valid high, CHoCH = close below the structure low.        |
 //| Closed candles only; redrawn when a new candle opens.            |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.75"
+#property version   "1.76"
 #property indicator_chart_window
 #property indicator_buffers 0
 #property indicator_plots   0
@@ -31,9 +32,10 @@ input color InpIdmColor   = clrLightCoral;  // Inducement dot (pullback end)
 input color InpArrowColor = clrDarkOrange;  // Arrow where the inducement is taken
 input bool  InpOnlyIdm    = false;          // ONLY the inducements and where they are taken (nothing else)
 input bool  InpLabels     = true;           // Write "BOS" / "CHoCH"
-input bool  InpCorrection = true;           // Mark each correction: dotted vertical lines at its start and end + "Correction"
+input bool  InpCorrection = true;           // Mark the phases: dotted vertical line + "Main" / "Correction" / "Trend changed"
 input color InpCorrColor  = clrDodgerBlue;  // Colour of the correction marks
-input color InpTrendColor = clrSeaGreen;    // Colour of "Correction -> Trend" (the correction became the trend)
+input color InpTrendColor = clrSeaGreen;    // Colour of "Trend changed"
+input color InpMainColor  = clrDimGray;     // Colour of "Main"
 input bool  InpStartDots   = false;         // Orange dot on the candle that starts a pullback
 input bool  InpTakenPink   = true;          // Dashed line from the inducement to the candle that takes it
 input bool  InpAlert      = true;           // Alert on a new arrow / BOS / CHoCH
@@ -45,6 +47,7 @@ input int   InpFontSize   = 8;              // Label font size
 datetime gLast = 0, gAlerted = 0;
 int      gN = 0, gSide = 1;
 double   gH[], gL[], gC[];
+int      gTr[];                                   // side of the structure (black lines) at each bar
 datetime gT[];
 
 double Hs(int i) { return gSide > 0 ? gH[i] : -gL[i]; }
@@ -147,28 +150,43 @@ void Event(int i, string what)
 //+------------------------------------------------------------------+
 // INDUCEMENTS (user 8 Dec): pullbacks on one side; the moment the last inducement is taken we learn the extreme
 // since the start is VALID and that the correction started there -> from the valid point we look at the OTHER side
-// (uptrend: lows -> after the take: highs). Dots are drawn only from the taking candle on (no redrawing of the past).
+// (uptrend: lows -> after the take: highs).
 void CorrMark(string nm, int i, double p, bool below, string txt, color col)
 {
    if(!InpCorrection) return;
    VLine(nm, i, col); CorrText(nm + "t", i, p, below, txt, col);
 }
+void Phase(int i, double p, bool low, bool corr)
+{
+   CorrMark((corr ? "pc" : "pm") + IntegerToString(i), i, p, !low, corr ? "Correction" : "Main", corr ? InpCorrColor : InpMainColor);
+}
+// PHASES (user 8 Dec): MAIN uptrend -> we watch the pullbacks on the LOWS; the first one taken = phase change ->
+// CORRECTION (from the valid high) -> we watch the pullbacks on the HIGHS; the first one taken = phase change ->
+// MAIN again, probably (from the correction's low) -> lows again ... Downtrend mirror. The trend itself only changes
+// when the black-line structure does (CHoCH: body beyond the structure start) -> "Trend changed".
+// When a phase starts, its pullback ends are drawn from its start point (the valid point) on.
 void Flow()
 {
    int n = gN;
    gSide = 1;
    int s = 0;
    for(int i = 1; i < MathMin(20, n); i++) if(gL[i] < gL[s]) s = i;
-   int st = s, loops = 0;
+   int st = s, frm = s, loops = 0;
+   bool corr = (gTr[s] != 1);
    while(st < n - 3 && loops++ < 100000)
    {
       bool up = gSide > 0;
       string sd = up ? "u" : "d";
-      int cmp = st, ph = 0, ext = -1, il = -1, fl = -1, tk = -1;
+      int cmp = st, ph = 0, ext = -1, il = -1, fl = -1, tk = -1, chg = -1;
       for(int i = st + 1; i < n; i++)
       {
-         if(il < 0 && Cs(i) < Ls(s)) { fl = i; break; }            // body beyond the start before any inducement
-         if(il >= 0 && Ls(i) < Ls(il)) { tk = i; break; }          // inducement taken (wick is enough)
+         if(i > frm && gTr[i] != gTr[i - 1]) { chg = i; break; }   // the structure (trend) changed
+         if(il < 0 && i > frm && Cs(i) < Ls(s)) { fl = i; break; } // body beyond the start before any inducement
+         if(il >= 0 && Ls(i) < Ls(il))                             // inducement taken (wick is enough)
+         {
+            if(i > frm) { tk = i; break; }
+            il = -1;                                                // taken before this phase was known: forget it
+         }
          if(Hs(i) <= Hs(cmp) && Ls(i) >= Ls(cmp)) { cmp = i; continue; }   // inside bar: compare the next with it
          if(ph == 0)
          {
@@ -190,6 +208,13 @@ void Flow()
          }
          cmp = i;
       }
+      if(chg >= 0)
+      {
+         corr = (gSide != gTr[chg]);
+         CorrMark("tc" + IntegerToString(chg), chg, gC[chg], gTr[chg] < 0, "Trend changed", InpTrendColor);
+         Event(chg, gTr[chg] > 0 ? "trend changed -> UP" : "trend changed -> DOWN");
+         st = chg; frm = chg; continue;
+      }
       if(tk >= 0)
       {
          int v = s;
@@ -197,48 +222,21 @@ void Flow()
          if(InpTakenPink) Line("it" + sd + IntegerToString(il), il, tk, Rp(Ls(il)), InpIdmColor, STYLE_DASH, 1);
          Arrow("idm" + sd + IntegerToString(tk), tk, up);
          if(!InpOnlyIdm) ValidAt("vh" + sd + IntegerToString(v), v, Rp(Hs(v)), up);
-         Event(tk, up ? "inducement taken -> Valid High" : "inducement taken -> Valid Low");
-         gSide = -gSide; s = v; st = tk; continue;
+         corr = !corr;
+         Phase(v, Rp(Hs(v)), !up, corr);
+         Event(tk, corr ? "inducement taken -> CORRECTION" : "inducement taken -> MAIN trend again (probably)");
+         gSide = -gSide; s = v; st = v; frm = tk; continue;
       }
       if(fl >= 0)
       {
          int top = s;
          for(int k = s; k <= fl; k++) if(Hs(k) > Hs(top)) top = k;
-         gSide = -gSide; s = top; st = fl; continue;
+         gSide = -gSide; corr = (gSide != gTr[fl]);
+         Phase(top, up ? gH[top] : gL[top], up ? false : true, corr);
+         s = top; st = fl; frm = fl; continue;
       }
       break;
    }
-}
-
-// First inducement of the CORRECTION taken (wick enough) = a SIGN that the correction may end (user 8 Dec).
-// The correction runs against gSide from v0: in an uptrend it goes down, its pullbacks are on the HIGHS.
-// Returns the first take at or after bar `from` and before bar `end`, else -1.
-int CorrSign(int v0, int from, int end)
-{
-   // the correction's pullback ends are drawn as pink dots (from the valid point on), the first one taken gets the
-   // dashed pink line + orange arrow (user's sketch 8 Dec: "Correction ... May End")
-   bool cup = gSide < 0;                                    // the correction goes up (downtrend) -> dots on the lows
-   string sd = cup ? "u" : "d";
-   int cmp = v0, ph = 0, ext = -1, il = -1;
-   for(int i = v0 + 1; i < end; i++)
-   {
-      double hi = -Ls(i), lo = -Hs(i), chi = -Ls(cmp), clo = -Hs(cmp);   // correction coordinates
-      if(il >= 0 && lo < -Hs(il) && i >= from)
-      {
-         if(InpTakenPink) Line("it" + sd + IntegerToString(il), il, i, Rp(Hs(il)), InpIdmColor, STYLE_DASH, 1);
-         Arrow("idm" + sd + IntegerToString(i), i, cup);
-         return i;
-      }
-      if(hi <= chi && lo >= clo) { cmp = i; continue; }
-      if(ph == 0) { if(lo < clo) { ph = 1; ext = i; } }
-      else
-      {
-         if(lo < -Hs(ext)) ext = i;
-         else if(lo > clo) { il = ext; ph = 0; Dot("in" + sd + IntegerToString(ext), ext, Rp(Hs(ext)), cup, InpIdmColor); }
-      }
-      cmp = i;
-   }
-   return -1;
 }
 
 // STRUCTURE (black lines): structure low / valid high, BOS = close beyond the valid level, CHoCH = close beyond
@@ -247,6 +245,7 @@ void Outer()
 {
    int n = gN;
    gSide = 1;
+   ArrayResize(gTr, n); ArrayInitialize(gTr, 1);
    int pos = 0;
    for(int i = 1; i < MathMin(20, n); i++) if(gL[i] < gL[pos]) pos = i;
    int start = pos, loops = 0;
@@ -274,7 +273,7 @@ void Outer()
          Line("st" + IntegerToString(pos), pos, flip, Rp(Ls(pos)), InpLineColor, STYLE_SOLID, 1);
          Text("cht" + IntegerToString(flip), flip, Rp(Ls(pos)), "CHoCH", up);
          Event(flip, up ? "CHoCH down" : "CHoCH up");
-         gSide = -gSide; pos = top; start = flip; continue;
+         gSide = -gSide; for(int k = flip; k < n; k++) gTr[k] = gSide; pos = top; start = flip; continue;
       }
       if(b < 0) { Line("st" + IntegerToString(pos), pos, n - 1, Rp(Ls(pos)), InpLineColor, STYLE_SOLID, 1); break; }
       int v0 = pos;
@@ -289,18 +288,8 @@ void Outer()
       int end = brk >= 0 ? brk : (rev >= 0 ? rev : n - 1);
       Line("st" + IntegerToString(pos), pos, end, Rp(Ls(pos)), InpLineColor, STYLE_SOLID, 1);
       Line("va" + IntegerToString(levBar), levBar, end, Rp(lev), InpLineColor, STYLE_SOLID, 1);
-      // CORRECTION (user 8 Dec): from the valid point (known when the inducement is taken) until a BODY passes the
-      // valid level (BOS -> correction finished, the trend goes on) or the trend's start (-> the correction is the trend)
-      CorrMark("cs" + IntegerToString(v0), v0, Rp(Hs(v0)), up, "Correction", InpCorrColor);
-      int sg = CorrSign(v0, b, (brk >= 0 || rev >= 0) ? end : n);
-      if(sg >= 0 && InpCorrection)
-      {
-         CorrText("cm" + IntegerToString(sg), sg, gC[sg], !up, "Correction may end", InpCorrColor);
-         Event(sg, "first inducement of the correction taken -> correction may end");
-      }
       if(brk >= 0)
       {
-         CorrMark("ce" + IntegerToString(brk), brk, gC[brk], !up, "Correction finished", InpCorrColor);
          Text("bos" + IntegerToString(brk), brk, Rp(lev), "BOS", !up);
          Event(brk, up ? "BOS up" : "BOS down");
          int lo = v0;
@@ -309,10 +298,9 @@ void Outer()
       }
       if(rev >= 0)
       {
-         CorrMark("tr" + IntegerToString(rev), rev, gC[rev], up, "Correction -> Trend", InpTrendColor);
          Text("cht" + IntegerToString(rev), rev, Rp(Ls(pos)), "CHoCH", up);
          Event(rev, up ? "CHoCH down" : "CHoCH up");
-         gSide = -gSide; pos = v0; start = rev; continue;
+         gSide = -gSide; for(int k = rev; k < n; k++) gTr[k] = gSide; pos = v0; start = rev; continue;
       }
       break;
    }
@@ -322,7 +310,8 @@ void Build()
 {
    ObjectsDeleteAll(0, PRE);
    if(gN < 30) return;
-   if(!InpOnlyIdm) Outer();
+   Outer();
+   if(InpOnlyIdm) ObjectsDeleteAll(0, PRE);   // the structure is still needed for the phases, but not drawn
    Flow();
 }
 
