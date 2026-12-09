@@ -854,7 +854,9 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   **9 Dec, user's bias rule for the gap EA (wanted AUTOMATIC, HTF selectable):** downtrend = SELL; first inducement
   (high) taken → WAIT; body below the valid low → SELL again; a confirmed higher low above the valid low → BUY (mirror
   in an uptrend); then take only the M1 gaps of that side. Tested first (`research/bias_gap.py`, M5/M15/H1): WITH bias
-  47% / −1,623R ≈ AGAINST ≈ WAIT, 0/11 months → no edge (GOLD_FINDINGS). EA NOT changed; waiting for the user.
+  47% / −1,623R ≈ AGAINST ≈ WAIT, 0/11 months → no edge (GOLD_FINDINGS). The user wanted it anyway → GoldbotGapEA v2.00/v2.10.
+  Structure TF + trigger TF (`research/bias_gap2.py`): H1 > M5 WITH 69/wk / 50% / −17R (no edge); M15 > M5 −48R;
+  H1 > M15 WITH 23/wk / 52% / +44.5R (9/11 months, stop $18, t ≈ 1.4 = noise level).
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not

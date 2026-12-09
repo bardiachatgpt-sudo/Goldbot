@@ -185,3 +185,11 @@ old CHoCH kept. Then every M1 gap (bot rule, swing SL, after spread, no Off). M1
 CHoCH 251 → the bias flips at most corrections; 70% of the time a bias, 30% wait. Results (1R): WITH bias 17,650 /
 47% / −1,623R, AGAINST 18,051 / 48% / −1,324R, WAIT 15,150 / 47% / −1,368R; 0/11 months positive. M5 and H1 the
 same (H1 2R WITH −972R best). → the bias does not change the gap win rate at all; the M1 gap entry is the problem.
+
+### Bias structure on a higher TF + gaps on another TF (9 Dec, `research/bias_gap2.py`, env HTF / LTF)
+Same bias engine as `bias_gap.py`, gaps + entry + swing stop on the trigger TF (fill minute found on M1), after spread, no Off.
+| structure > trigger | WITH 1R | AGAINST 1R | WAIT 1R | WITH 2R |
+| H1 > M15 | 1,060 (23/wk) / 52% / +44.5R, 9/11, stop $18 | 959 / −10R | 965 / −10R | 1,042 / +48.5R, 7/11 |
+| H1 > M5  | 3,194 (69/wk) / 50% / −17R, 4/11, stop $9.5 | 3,143 / +17R | 2,861 / −45R | 3,185 / −120R |
+| M15 > M5 | 3,418 (74/wk) / 50% / −48R, 3/11 | 3,074 / +60R | 2,744 / −62R | 3,402 / −89R |
+→ H1 > M5 (the user's example) = no edge; AGAINST even slightly better. H1 > M15 WITH looks positive but t ≈ 1.4 (noise level).
