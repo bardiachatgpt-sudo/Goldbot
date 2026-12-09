@@ -22,7 +22,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "2.01"
+#property version   "2.10"
 
 #include <Trade\Trade.mqh>
 
@@ -52,6 +52,8 @@ input ENUM_SIDE  InpSide         = SIDE_BOTH;        // Which gaps: buy and sell
 input ENUM_HOURS InpHours        = HOURS_ALL;        // Trading hours
 input string     InpCustomHours  = "10:30-12:30; 16:30-19:00"; // Custom hours, TEHRAN time ("HH:MM-HH:MM; ...")
 input bool       InpConfirm      = false;            // CONFIRM mode (live): ask me to accept each gap before it can trade
+input group      "Timeframes"
+input ENUM_TIMEFRAMES InpTriggerTF = PERIOD_M1;      // TRIGGER timeframe: the gaps are found and entered on this timeframe (M1, M5 ...)
 input group      "BOS CHoCH structure (direction)"
 input bool       InpBosChoch     = true;             // BOS CHoCH: take only the gaps in the structure's direction (none while WAIT)
 input ENUM_TIMEFRAMES InpBosChochTF = PERIOD_M15;    // BOS CHoCH: timeframe of the structure (M5, M15, H1 ...)
@@ -120,6 +122,8 @@ bool     gC3LikeC2 = false;             // candle 3 must have the colour of cand
 int      gSide = SIDE_BOTH;             // which gaps are taken (input or the "Gaps" button)
 bool     SideOk(int side) { return gSide == SIDE_BOTH || (gSide == SIDE_BUY && side > 0) || (gSide == SIDE_SELL && side < 0); }
 long     gOldHistory = -1;
+// v2.10 (user, 9 Dec): structure TF and trigger TF chosen separately (e.g. structure H1 + trigger M5)
+ENUM_TIMEFRAMES TrigTF() { return InpTriggerTF == PERIOD_CURRENT ? (ENUM_TIMEFRAMES)_Period : InpTriggerTF; }
 // BOS CHoCH structure (user, 9 Dec): +1 = BUY, -1 = SELL, 0 = WAIT (first inducement taken, not decided yet)
 bool     gBosChoch = true;
 int      gBias = 0;
@@ -193,7 +197,7 @@ void DrawBiasButton()
 {
    if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
    string st = !gBosChoch ? "OFF" : (gBias > 0 ? "BUY" : (gBias < 0 ? "SELL" : "WAIT"));
-   UiButton(BBTN, BTN_X, BTN_Y0 + 5 * BTN_DY, BTN_W, BTN_H, "BOS CHoCH " + TfName(InpBosChochTF) + ": " + st,
+   UiButton(BBTN, BTN_X, BTN_Y0 + 5 * BTN_DY, BTN_W + 40, BTN_H, "BOS CHoCH " + TfName(InpBosChochTF) + " > gaps " + TfName(TrigTF()) + ": " + st,
             !gBosChoch ? clrLightGray : (gBias > 0 ? clrLightSkyBlue : (gBias < 0 ? clrLightPink : clrKhaki)));
    ChartRedraw();
 }
@@ -247,7 +251,7 @@ void AskGap()
 {
    double sl = SwingSL(pSide, pSide > 0 ? 1e12 : 0);           // the stop known now (same swing rule as the trade)
    string msg = StringFormat("%s gap %s · gap %s-%s · SL now %s · take it?", pSide < 0 ? "SELL" : "BUY",
-                             TimeToString(pT3 + 60, TIME_MINUTES), DoubleToString(pGapLo, _Digits),
+                             TimeToString(pT3 + PeriodSeconds(TrigTF()), TIME_MINUTES), DoubleToString(pGapLo, _Digits),
                              DoubleToString(pGapHi, _Digits), sl > 0 ? DoubleToString(sl, _Digits) : "-");
    if(ObjectFind(0, ASKT) < 0) ObjectCreate(0, ASKT, OBJ_LABEL, 0, 0, 0);
    ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_UPPER);
@@ -381,8 +385,11 @@ int OnInit()
    if(!MQLInfoInteger(MQL_TESTER)) EventSetTimer(1);
    if(gEvery && AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
       Print("WARNING: 'every trade' needs a HEDGING account; on a netting account a new trade changes the open one.");
-   if(_Period != PERIOD_M1)
-      Print("GoldbotGapEA: attach to an M1 chart (the setup is defined on M1).");
+   PrintFormat("GoldbotGapEA: structure (BOS CHoCH) %s · trigger (gaps) %s", TfName(InpBosChochTF), TfName(TrigTF()));
+   if(_Period != TrigTF())
+      PrintFormat("GoldbotGapEA: the gaps are on %s; best open the EA on a %s chart to see them.", TfName(TrigTF()), TfName(TrigTF()));
+   if(gBosChoch && PeriodSeconds(InpBosChochTF) <= PeriodSeconds(TrigTF()))
+      Print("WARNING: the structure timeframe should be HIGHER than the trigger timeframe.");
    pp = InpPipette;
    if(pp <= 0)
       pp = (StringFind(_Symbol, "XAU") >= 0 || StringFind(_Symbol, "GOLD") >= 0) ? 0.01 : _Point;
@@ -1152,16 +1159,16 @@ void MarkGap(const double &o[], const double &h[], const double &l[], const doub
    gDrawChain = t[i];
    if(chained) return;
    gDrawSide = side;
-   DrawBox("GBG" + TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), t[i-2], t[i] + 60, zhi, zlo,
+   DrawBox("GBG" + TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), t[i-2], t[i] + PeriodSeconds(TrigTF()), zhi, zlo,
            side < 0 ? InpColSellGap : InpColBuyGap);
 }
 // on start: the gaps of the last bars, so the chart is not empty
 void MarkPastGaps(int n)
 {
    double o[], h[], l[], c[]; datetime t[];
-   if(CopyOpen(_Symbol, PERIOD_M1, 1, n, o) != n || CopyHigh(_Symbol, PERIOD_M1, 1, n, h) != n ||
-      CopyLow(_Symbol, PERIOD_M1, 1, n, l) != n || CopyClose(_Symbol, PERIOD_M1, 1, n, c) != n ||
-      CopyTime(_Symbol, PERIOD_M1, 1, n, t) != n)
+   if(CopyOpen(_Symbol, TrigTF(), 1, n, o) != n || CopyHigh(_Symbol, TrigTF(), 1, n, h) != n ||
+      CopyLow(_Symbol, TrigTF(), 1, n, l) != n || CopyClose(_Symbol, TrigTF(), 1, n, c) != n ||
+      CopyTime(_Symbol, TrigTF(), 1, n, t) != n)
       return;
    for(int i = 2; i < n; i++) MarkGap(o, h, l, c, t, i);
    ChartRedraw();
@@ -1271,9 +1278,9 @@ void OnNewBar()
    // closed M1 candles, oldest first; the last one (index n-1) = the candle that just closed
    int n = MathMax(InpLegLookback, 50);
    double o[], h[], l[], c[]; datetime t[];
-   if(CopyOpen(_Symbol, PERIOD_M1, 1, n, o) != n || CopyHigh(_Symbol, PERIOD_M1, 1, n, h) != n ||
-      CopyLow(_Symbol, PERIOD_M1, 1, n, l) != n || CopyClose(_Symbol, PERIOD_M1, 1, n, c) != n ||
-      CopyTime(_Symbol, PERIOD_M1, 1, n, t) != n)
+   if(CopyOpen(_Symbol, TrigTF(), 1, n, o) != n || CopyHigh(_Symbol, TrigTF(), 1, n, h) != n ||
+      CopyLow(_Symbol, TrigTF(), 1, n, l) != n || CopyClose(_Symbol, TrigTF(), 1, n, c) != n ||
+      CopyTime(_Symbol, TrigTF(), 1, n, t) != n)
       return;
    MarkGap(o, h, l, c, t, n - 1);                  // every gap is drawn, traded or not
    if(!gEvery && HasPosition()) return;           // one trade at a time: gaps during a trade are ignored
@@ -1303,7 +1310,7 @@ void OnNewBar()
       Print("WARNING: Algo Trading is OFF (toolbar button or 'Allow Algo Trading' in the EA settings) - no order can be sent");
    if(gConfirm)
    {
-      if(HoursOk(t[i] + 60)) AskGap();                         // outside my hours: not asked, never traded
+      if(HoursOk(t[i] + PeriodSeconds(TrigTF()))) AskGap();                         // outside my hours: not asked, never traded
       else HideAsk();
    }
 }
@@ -1318,7 +1325,7 @@ double SwingSL(int side, double entry)
    int n = 1000;
    double h[], l[];
    ArraySetAsSeries(h, true); ArraySetAsSeries(l, true);
-   if(CopyHigh(_Symbol, PERIOD_M1, 0, n, h) != n || CopyLow(_Symbol, PERIOD_M1, 0, n, l) != n) return 0;
+   if(CopyHigh(_Symbol, TrigTF(), 0, n, h) != n || CopyLow(_Symbol, TrigTF(), 0, n, l) != n) return 0;
    // candles side by side with EQUAL lows (sell: highs) are one swing, compared with the candles before and after
    // the group (user, 22 Nov). k = newest candle of the group, s = oldest.
    for(int k = 2; k < n - 1; k++)
@@ -1349,7 +1356,7 @@ void OnTick()
    PollButtons();
    if(gBosChoch) UpdateBias();
    CheckClosedTrade();
-   datetime bar = iTime(_Symbol, PERIOD_M1, 0);
+   datetime bar = iTime(_Symbol, TrigTF(), 0);
    if(bar != lastBar) { lastBar = bar; OnNewBar(); }
    if(!pend) { HideAsk(); return; }
    if(!pApproved)                                               // CONFIRM mode: waiting for my answer
@@ -1361,7 +1368,7 @@ void OnTick()
    if((!gEvery && HasPosition()) || bar <= pT3) return;
 
    double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID), ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-   double prevH = iHigh(_Symbol, PERIOD_M1, 1), prevL = iLow(_Symbol, PERIOD_M1, 1);
+   double prevH = iHigh(_Symbol, TrigTF(), 1), prevL = iLow(_Symbol, TrigTF(), 1);
    double level = R8(pSide < 0 ? prevH + pp : prevL - pp);
    bool hit = pSide < 0 ? (bid >= level) : (bid <= level);    // the chart price (Bid) reaches the level
    if(!hit) return;

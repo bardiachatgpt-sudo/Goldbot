@@ -710,6 +710,11 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   M5 structure colours + draw M5 box. Left in Properties: risk %, every trade, RR, SL + spread, SL mode, candle-3
   colour, side, hours + custom hours, confirm, BOS CHoCH (on / TF / bars), server time, pipette, draw, leg lookback,
   magic, slippage, 9 colours.
+  **v2.10 (9 Dec, user: "structure TF and trigger TF each chosen separately, e.g. structure H1 + trigger M5"):** input
+  `InpTriggerTF` (group "Timeframes", default M1; `TrigTF()`): gaps are found, entered (prev-candle level) and the swing
+  stop searched on that TF (all former PERIOD_M1 uses except `DetectServerTime`); structure TF = `InpBosChochTF`.
+  Button text "BOS CHoCH H1 > gaps M5: BUY"; log prints both TFs and warns if the structure TF is not higher.
+  Only the M1 trigger was ever backtested (bias_gap.py). Persian Telegram description written for the user's friend.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
