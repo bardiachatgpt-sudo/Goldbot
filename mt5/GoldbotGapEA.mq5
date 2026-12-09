@@ -16,10 +16,13 @@
 //|    of that moment (500 closed M5 candles; same algorithm as the  |
 //|    bot: spike / channel / trading range on closes).              |
 //|  - Max leg, trading hours (all / sessions / first 90 minutes).   |
+//|  - BOS CHoCH structure (v2.00): direction from the user's       |
+//|    structure on a chosen timeframe (SELL / WAIT / BUY); only    |
+//|    the gaps of that direction are taken, none while WAITING.    |
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.94"
+#property version   "2.00"
 
 #include <Trade\Trade.mqh>
 
@@ -58,6 +61,11 @@ input string     InpCustomHours  = "10:30-12:30; 16:30-19:00"; // Custom hours, 
 input bool       InpConfirm      = false;            // CONFIRM mode (live): ask me to accept each gap before it can trade
 input int        InpConfirmSecs  = 0;                // Confirm: seconds to wait for my answer (0 = until the gap is replaced)
 input bool       InpPush         = true;             // Confirm: push notification to my phone (MetaQuotes ID)
+input group      "BOS CHoCH structure (direction)"
+input bool       InpBosChoch     = true;             // BOS CHoCH: take only the gaps in the structure's direction (none while WAIT)
+input ENUM_TIMEFRAMES InpBosChochTF = PERIOD_M15;    // BOS CHoCH: timeframe of the structure (M5, M15, H1 ...)
+input int        InpBosChochBars = 1500;             // BOS CHoCH: candles of that timeframe used to build the structure
+input group      "Other"
 input int        InpServerMinusNY = 99;              // Server time minus New York time (hours; 99 = auto-detect)
 input double     InpPipette      = 0.0;              // Pipette (0 = auto: gold 0.01, else Point)
 input bool       InpDraw         = true;             // Draw gaps and trades on the chart
@@ -109,7 +117,12 @@ bool     gEvery = true;                 // every trade (many at once) or one tra
 bool     gC3LikeC2 = false;             // candle 3 must have the colour of candle 2
 int      gSide = SIDE_BOTH;             // which gaps are taken (input or the "Gaps" button)
 bool     SideOk(int side) { return gSide == SIDE_BOTH || (gSide == SIDE_BUY && side > 0) || (gSide == SIDE_SELL && side < 0); }
-long     gOldHistory = -1;              // chart's own "show trade history" setting before the EA changed it
+long     gOldHistory = -1;
+// BOS CHoCH structure (user, 9 Dec): +1 = BUY, -1 = SELL, 0 = WAIT (first inducement taken, not decided yet)
+bool     gBosChoch = true;
+int      gBias = 0;
+string   gBiasWhy = "";
+datetime gBiasBar = 0;              // chart's own "show trade history" setting before the EA changed it
 
 //+------------------------------------------------------------------+
 // all filters off (input InpNoFilters, or the "Filters" button on a live chart)
@@ -172,6 +185,16 @@ void DrawFilterButton()
    ChartRedraw();
 }
 
+#define BBTN "GBG_boschoch_btn"
+string TfName(ENUM_TIMEFRAMES tf) { string s = EnumToString(tf); StringReplace(s, "PERIOD_", ""); return s; }
+void DrawBiasButton()
+{
+   if(MQLInfoInteger(MQL_TESTER) && !MQLInfoInteger(MQL_VISUAL_MODE)) return;
+   string st = !gBosChoch ? "OFF" : (gBias > 0 ? "BUY" : (gBias < 0 ? "SELL" : "WAIT"));
+   UiButton(BBTN, BTN_X, BTN_Y0 + 5 * BTN_DY, BTN_W, BTN_H, "BOS CHoCH " + TfName(InpBosChochTF) + ": " + st,
+            !gBosChoch ? clrLightGray : (gBias > 0 ? clrLightSkyBlue : (gBias < 0 ? clrLightPink : clrKhaki)));
+   ChartRedraw();
+}
 #define SBTN "GBG_side_btn"
 void DrawSideButton()
 {
@@ -207,7 +230,7 @@ void DrawConfirmButton()
 
 void MakeBtn(string name, int x, int w, string text, color bg)
 {
-   UiButton(name, x, BTN_Y0 + 6 * BTN_DY + 6, w, BTN_H + 4, text, bg);
+   UiButton(name, x, BTN_Y0 + 7 * BTN_DY + 6, w, BTN_H + 4, text, bg);
 }
 
 void HideAsk()
@@ -227,7 +250,7 @@ void AskGap()
    if(ObjectFind(0, ASKT) < 0) ObjectCreate(0, ASKT, OBJ_LABEL, 0, 0, 0);
    ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_UPPER);
    ObjectSetInteger(0, ASKT, OBJPROP_XDISTANCE, Px(BTN_X));
-   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, Px(BTN_Y0 + 5 * BTN_DY + 4));
+   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, Px(BTN_Y0 + 6 * BTN_DY + 4));
    ObjectSetString(0, ASKT, OBJPROP_TEXT, msg);
    ObjectSetInteger(0, ASKT, OBJPROP_COLOR, pSide < 0 ? clrCrimson : clrSeaGreen);
    ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, 10);
@@ -241,54 +264,88 @@ void AskGap()
    if(InpPush) SendNotification(_Symbol + " " + msg);
 }
 
-void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
+// v2.00 (user, 9 Dec: "the buttons on the screen do not apply, I have to change it in the properties"):
+// a click is handled ONCE, either from the click event or, if MT5 did not deliver the event, from the button's pressed
+// state (checked every tick and every second). The button states are kept for this chart (terminal global variables),
+// so changing the timeframe / reloading keeps them; only a change in the Properties window resets them to the inputs.
+bool Pressed(string name) { return ObjectFind(0, name) >= 0 && ObjectGetInteger(0, name, OBJPROP_STATE) != 0; }
+string GvName(string k) { return "GBG_" + IntegerToString(ChartID()) + "_" + k; }
+void SaveState()
 {
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == ASKY)
+   if(MQLInfoInteger(MQL_TESTER)) return;
+   GlobalVariableSet(GvName("filters"), gNoFilters); GlobalVariableSet(GvName("every"), gEvery);
+   GlobalVariableSet(GvName("c3"), gC3LikeC2); GlobalVariableSet(GvName("confirm"), gConfirm);
+   GlobalVariableSet(GvName("side"), gSide); GlobalVariableSet(GvName("boschoch"), gBosChoch);
+}
+void HandleClick(string sparam)
+{
+   if(sparam == ASKY)
    {
       if(pend) { pApproved = true; Print("gap accepted: waiting for the entry trigger"); }
       HideAsk();
    }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == ASKN)
+   if(sparam == ASKN)
    {
       if(pend) { pend = false; Print("gap skipped by me"); }
       HideAsk();
    }
    // "Only BUY / SELL gaps" in the question: from now on only that side is asked / traded; this gap is taken if it is
    // on that side (= TAKE), otherwise skipped
-   if(id == CHARTEVENT_OBJECT_CLICK && (sparam == ASKB || sparam == ASKS))
+   if((sparam == ASKB || sparam == ASKS))
    {
       SetSide(sparam == ASKB ? SIDE_BUY : SIDE_SELL);
       if(pend) { pApproved = true; Print("gap accepted: waiting for the entry trigger"); }
       HideAsk();
    }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == SBTN)
+   if(sparam == SBTN)
       SetSide(gSide == SIDE_BOTH ? SIDE_BUY : (gSide == SIDE_BUY ? SIDE_SELL : SIDE_BOTH));
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == QBTN)
+   if(sparam == QBTN)
    {
       gConfirm = !gConfirm;
       if(!gConfirm) { pApproved = true; HideAsk(); }
       PrintFormat("entry mode: %s", gConfirm ? "CONFIRM each gap" : "AUTO");
       DrawConfirmButton();
    }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == CBTN)
+   if(sparam == CBTN)
    {
       gC3LikeC2 = !gC3LikeC2;
       PrintFormat("candle 3: %s", gC3LikeC2 ? "same colour as candle 2" : "any colour");
       DrawC3Button();
    }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == MBTN)
+   if(sparam == MBTN)
    {
       gEvery = !gEvery;
       PrintFormat("trades: %s", gEvery ? "EVERY trade (many open at once)" : "ONE at a time");
       DrawModeButton();
    }
-   if(id == CHARTEVENT_OBJECT_CLICK && sparam == FBTN)
+   if(sparam == FBTN)
    {
       gNoFilters = !gNoFilters;
       PrintFormat("filters %s", gNoFilters ? "ALL OFF: every trigger is taken" : "ON (as set in the inputs)");
       DrawFilterButton();
    }
+   if(sparam == BBTN)
+   {
+      gBosChoch = !gBosChoch;
+      PrintFormat("BOS CHoCH %s: %s", TfName(InpBosChochTF), gBosChoch ? "ON (only gaps in its direction)" : "OFF");
+      if(gBosChoch) { gBiasBar = 0; UpdateBias(); }
+      DrawBiasButton();
+   }
+   SaveState();
 }
+void PollButtons()
+{
+   string names[] = { FBTN, MBTN, CBTN, QBTN, SBTN, BBTN, ASKY, ASKN, ASKB, ASKS };
+   for(int i = 0; i < ArraySize(names); i++)
+      if(Pressed(names[i])) { ObjectSetInteger(0, names[i], OBJPROP_STATE, false); HandleClick(names[i]); }
+}
+void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
+{
+   if(id != CHARTEVENT_OBJECT_CLICK || !Pressed(sparam)) return;   // not pressed any more = already handled
+   ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
+   HandleClick(sparam);
+}
+void OnTimer() { PollButtons(); if(gBosChoch) UpdateBias(); }
 
 int OnInit()
 {
@@ -298,6 +355,15 @@ int OnInit()
    gC3LikeC2 = InpC3LikeC2;
    gConfirm = InpConfirm && !MQLInfoInteger(MQL_TESTER);      // asking makes no sense in the Strategy Tester
    gSide = InpSide;
+   gBosChoch = InpBosChoch;
+   // button states of this chart survive a timeframe change / reload; a change in the Properties window resets them
+   if(!MQLInfoInteger(MQL_TESTER) && UninitializeReason() != REASON_PARAMETERS && GlobalVariableCheck(GvName("side")))
+   {
+      gNoFilters = GlobalVariableGet(GvName("filters")) != 0; gEvery = GlobalVariableGet(GvName("every")) != 0;
+      gC3LikeC2 = GlobalVariableGet(GvName("c3")) != 0; gConfirm = GlobalVariableGet(GvName("confirm")) != 0;
+      gSide = (int)GlobalVariableGet(GvName("side")); gBosChoch = GlobalVariableGet(GvName("boschoch")) != 0;
+   }
+   SaveState();
    // user, 3 Dec: the account's old deals (arrows / dotted lines) on the chart are not wanted
    gOldHistory = ChartGetInteger(0, CHART_SHOW_TRADE_HISTORY);
    ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, InpShowHistory);
@@ -308,6 +374,9 @@ int OnInit()
    DrawFilterButton();
    DrawC3Button();
    DrawModeButton();
+   if(gBosChoch) UpdateBias();
+   DrawBiasButton();
+   if(!MQLInfoInteger(MQL_TESTER)) EventSetTimer(1);
    if(gEvery && AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
       Print("WARNING: 'every trade' needs a HEDGING account; on a netting account a new trade changes the open one.");
    if(_Period != PERIOD_M1)
@@ -329,6 +398,8 @@ void OnDeinit(const int reason)
    HideAsk();
    ObjectDelete(0, CBTN);
    ObjectDelete(0, SBTN);
+   ObjectDelete(0, BBTN);
+   EventKillTimer();
    if(gOldHistory >= 0) ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, gOldHistory != 0);   // give the chart its setting back
 }
 
@@ -1094,6 +1165,105 @@ void MarkPastGaps(int n)
    ChartRedraw();
 }
 
+//+------------------------------------------------------------------+
+// BOS CHoCH structure (user, 9 Dec), on InpBosChochTF, closed candles only, no mother bar (an inside bar is compared
+// with the previous candle). Written for an uptrend; a downtrend is the mirror (prices negated, highs <-> lows).
+//  BUY (uptrend) main phase: pullbacks on the LOWS; pullback end = inducement (confirmed by a higher low).
+//  The last inducement taken (a wick is enough) -> WAIT. Valid high = highest high of the main phase (a wick above it
+//  moves it). Then:  body above the valid high -> BUY again (BOS; new main phase from the correction's lowest low);
+//                    a LOWER HIGH made below the valid high (pullback end on the highs inside the correction,
+//                    confirmed by a lower high) -> SELL (new downtrend from the valid high);
+//                    body below the trend start -> SELL (CHoCH).
+//  A body below the trend start before any inducement -> SELL (CHoCH, new trend from the highest high).
+double bH[], bL[], bC[];
+int    bS = 1;
+double Hs(int i) { return bS > 0 ? bH[i] : -bL[i]; }
+double Ls(int i) { return bS > 0 ? bL[i] : -bH[i]; }
+double Cs(int i) { return bS > 0 ? bC[i] : -bC[i]; }
+bool BiasOn() { return gBosChoch && !gNoFilters; }
+void UpdateBias()
+{
+   datetime cur = iTime(_Symbol, InpBosChochTF, 0);
+   if(cur == 0 || cur == gBiasBar) return;                       // once per new candle of that timeframe
+   MqlRates r[];
+   int n = CopyRates(_Symbol, InpBosChochTF, 1, MathMax(InpBosChochBars, 100), r);   // closed candles, oldest first
+   if(n < 50) return;
+   gBiasBar = cur;
+   ArrayResize(bH, n); ArrayResize(bL, n); ArrayResize(bC, n);
+   for(int i = 0; i < n; i++) { bH[i] = r[i].high; bL[i] = r[i].low; bC[i] = r[i].close; }
+   bS = 1;
+   int pos = 0;
+   for(int i = 1; i < 20; i++) if(bL[i] < bL[pos]) pos = i;
+   int guard = 0, bias = 1;
+   string why = "start";
+   datetime when = r[pos].time;
+   while(pos < n - 5)
+   {
+      int last = -1, cmp = pos, ext = -1, b = -1, flip = -1;
+      bool pb = false;
+      for(int i = pos + 1; i < n; i++)
+      {
+         if(i > guard && last < 0 && Cs(i) < Ls(pos)) { flip = i; break; }
+         if(i > guard && last >= 0 && Ls(i) < Ls(last)) { b = i; break; }
+         if(Hs(i) <= Hs(cmp) && Ls(i) >= Ls(cmp)) { cmp = i; continue; }
+         if(!pb) { if(Ls(i) < Ls(cmp)) { pb = true; ext = i; } }
+         else
+         {
+            if(Ls(i) < Ls(ext)) ext = i;
+            else if(Ls(i) > Ls(cmp)) { last = ext; pb = false; }
+         }
+         cmp = i;
+      }
+      if(flip >= 0)
+      {
+         int top = pos;
+         for(int k = pos; k <= flip; k++) if(Hs(k) > Hs(top)) top = k;
+         bS = -bS; pos = top; guard = flip; bias = bS; why = "CHoCH"; when = r[flip].time; continue;
+      }
+      if(b < 0) break;
+      bias = 0; why = "inducement taken"; when = r[b].time;
+      int vb = pos;
+      for(int k = pos; k <= b; k++) if(Hs(k) > Hs(vb)) vb = k;
+      double lev = Hs(vb);
+      int c2 = vb, e2 = -1, res = 0, rk = -1;
+      bool pb2 = false;
+      for(int k = vb + 1; k < n; k++)
+      {
+         if(k > b)
+         {
+            if(Cs(k) > lev) { res = 1; rk = k; break; }            // BOS: same direction again
+            if(Cs(k) < Ls(pos)) { res = 2; rk = k; break; }        // CHoCH
+            if(Hs(k) > lev) { lev = Hs(k); vb = k; c2 = k; pb2 = false; continue; }   // wick: valid point moved
+         }
+         if(Hs(k) <= Hs(c2) && Ls(k) >= Ls(c2)) { c2 = k; continue; }
+         if(!pb2) { if(Hs(k) > Hs(c2)) { pb2 = true; e2 = k; } }
+         else
+         {
+            if(Hs(k) > Hs(e2)) e2 = k;
+            else if(Hs(k) < Hs(c2)) { pb2 = false; if(k > b) { res = 3; rk = k; break; } }   // lower high made
+         }
+         c2 = k;
+      }
+      if(res == 0) break;                                         // still WAIT
+      when = r[rk].time;
+      if(res == 1)
+      {
+         int lo = vb;
+         for(int k = vb; k <= rk; k++) if(Ls(k) < Ls(lo)) lo = k;
+         pos = lo; guard = rk; bias = bS; why = "BOS";
+      }
+      else { bS = -bS; pos = vb; guard = rk; bias = bS; why = res == 2 ? "CHoCH" : (bS > 0 ? "higher low" : "lower high"); }
+   }
+   if(bias != gBias || why != gBiasWhy)
+   {
+      if(gBiasWhy != "") PrintFormat("BOS CHoCH %s: %s (%s at %s)", TfName(InpBosChochTF),
+                                     bias > 0 ? "BUY" : (bias < 0 ? "SELL" : "WAIT"), why, TimeToString(when));
+      gBias = bias; gBiasWhy = why;
+      if(BiasOn() && pend && pSide != gBias) { pend = false; HideAsk(); Print("waiting gap dropped: BOS CHoCH direction"); }
+   }
+   DrawBiasButton();
+}
+
 void OnNewBar()
 {
    // closed M1 candles, oldest first; the last one (index n-1) = the candle that just closed
@@ -1112,6 +1282,13 @@ void OnNewBar()
    if(pend && pSide == side && t[i-2] <= pChain) { pChain = t[i]; return; }   // chained gap: same gap
    if(pend) PrintFormat("waiting gap %s %s replaced by a new gap (not triggered)", TimeToString(pT1), pSide < 0 ? "SELL" : "BUY");
    if(!SideOk(side)) return;                       // only buy / only sell gaps: the other side is ignored completely
+   if(BiasOn() && side != gBias)                   // BOS CHoCH: only its direction, nothing while WAIT
+   {
+      PrintFormat("gap %s %s ignored: BOS CHoCH %s is %s", TimeToString(t[i-2]), side < 0 ? "SELL" : "BUY",
+                  TfName(InpBosChochTF), gBias > 0 ? "BUY" : (gBias < 0 ? "SELL" : "WAIT"));
+      if(pend) { pend = false; HideAsk(); }
+      return;
+   }
    pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i]; pChain = t[i];
    pC1High = h[i-2]; pC1Low = l[i-2]; pC2High = h[i-1]; pC2Low = l[i-1]; pGapHi = zhi; pGapLo = zlo;
    pLeg = LegNumber(o, h, l, c, n, side);
@@ -1167,6 +1344,8 @@ double SwingSL(int side, double entry)
 
 void OnTick()
 {
+   PollButtons();
+   if(gBosChoch) UpdateBias();
    CheckClosedTrade();
    datetime bar = iTime(_Symbol, PERIOD_M1, 0);
    if(bar != lastBar) { lastBar = bar; OnNewBar(); }
@@ -1215,6 +1394,7 @@ void OnTick()
    string why = "";
    if(MaxLeg() > 0 && pLeg > MaxLeg()) why = "leg";
    else if(!HoursOk(bar)) why = "hours";
+   else if(BiasOn() && pSide != gBias) why = "BOS CHoCH changed to " + (gBias > 0 ? "BUY" : (gBias < 0 ? "SELL" : "WAIT"));
    else if(UseStructure() && !StructureOk(bar, pSide, tp)) why = "M5 structure";
    if(why != "")
    {

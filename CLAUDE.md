@@ -694,6 +694,16 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   **v1.94 (7 Dec, user: "it must mark every gap it sees, whether I take it or not"):** `MarkGap` draws a box for EVERY
   M1 gap (other side, outside hours, during an open trade, unconfirmed — all), chained gaps = one box; on start the gaps
   of the last 1440 M1 bars are drawn (`MarkPastGaps`); gap boxes are no longer erased (only closed-trade drawings are).
+  **v2.00 (9 Dec, user: "give me the EA anyway" after the no-edge test; "the 4 buttons on the screen do not apply, I
+  have to change Properties"; "call the structure BOS CHoCH, I choose its timeframe in the settings"):** (1) BOS CHoCH
+  direction filter (`InpBosChoch` default true, `InpBosChochTF` M15, `InpBosChochBars` 1500; `UpdateBias` = port of
+  `research/bias_gap.py` on closed candles of that TF, once per new candle): SELL / WAIT / BUY; gaps of the other side
+  and all gaps while WAIT are ignored, a waiting gap is dropped when the direction changes, re-checked at the entry;
+  "Filters: ALL OFF" also turns it off. Button row 6 "BOS CHoCH M15: SELL/BUY/WAIT/OFF" (click = on/off); the confirm
+  question moved one row down. Log line "BOS CHoCH M15: BUY (higher low at …)". (2) Buttons: a click is handled once
+  from the event OR from the pressed state polled every tick + 1 s timer (`PollButtons`, `HandleClick`); button states
+  saved per chart in terminal global variables `GBG_<chartid>_*` (survive TF change / reload; a Properties change
+  resets them to the inputs). Not compiled here. Persian PDF guide not updated.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
