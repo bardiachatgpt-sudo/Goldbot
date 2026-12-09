@@ -830,6 +830,10 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   correction 14:00, main 15:15, …, trend changed 22:45. Replica `pbs11.py` (scratchpad).
   User's trading idea (8 Dec, discussion only, not coded / tested): an M15 inducement violated in the main trend →
   correction → think SELL on M1 (uptrend); the correction's first inducement violated → trend likely back → think BUY.
+  **9 Dec, user's bias rule for the gap EA (wanted AUTOMATIC, HTF selectable):** downtrend = SELL; first inducement
+  (high) taken → WAIT; body below the valid low → SELL again; a confirmed higher low above the valid low → BUY (mirror
+  in an uptrend); then take only the M1 gaps of that side. Tested first (`research/bias_gap.py`, M5/M15/H1): WITH bias
+  47% / −1,623R ≈ AGAINST ≈ WAIT, 0/11 months → no edge (GOLD_FINDINGS). EA NOT changed; waiting for the user.
 - `mt5/GoldbotGapEA-guide-fa.pdf` — Persian user guide of the expert (made from HTML with Chromium + Vazirmatn font).
 - `HYPOTHESES.md` — parked hypotheses (not rules, not coded).
 - `data/` — the user's broker CSVs (gzip; gold M1 Jan 2 → Nov 17 2026 complete, received 21 Nov), list in `data/README.md`. Keep every file the user sends there; do not

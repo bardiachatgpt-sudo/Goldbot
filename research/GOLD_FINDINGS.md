@@ -177,3 +177,11 @@ Claims checked directly, gold 11 months, both sides: price comes back into the g
 the gap candles first; ~57–62% close through the whole gap first ("inverted"). Same picture on M1, M5, M15 and for
 every type. Trading it (fvg3.py, 3 Dec): retrace entry + stop beyond the gap 28–35% at 1:1, IFVG retest 28–31%, all
 negative. → The gap is not support; no edge.
+
+## User's bias structure + M1 gaps (9 Dec, `research/bias_gap.py`, HTF env 5/15/60)
+Bias on the HTF: trend → first inducement taken → WAIT → body beyond the valid point = same bias again, or a
+confirmed higher low (uptrend: lower high) above/below the valid point = bias flips (new trend from the valid point);
+old CHoCH kept. Then every M1 gap (bot rule, swing SL, after spread, no Off). M15: waits end by HL 933 / BOS 257 /
+CHoCH 251 → the bias flips at most corrections; 70% of the time a bias, 30% wait. Results (1R): WITH bias 17,650 /
+47% / −1,623R, AGAINST 18,051 / 48% / −1,324R, WAIT 15,150 / 47% / −1,368R; 0/11 months positive. M5 and H1 the
+same (H1 2R WITH −972R best). → the bias does not change the gap win rate at all; the M1 gap entry is the problem.
