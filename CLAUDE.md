@@ -704,6 +704,12 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   from the event OR from the pressed state polled every tick + 1 s timer (`PollButtons`, `HandleClick`); button states
   saved per chart in terminal global variables `GBG_<chartid>_*` (survive TF change / reload; a Properties change
   resets them to the inputs). Not compiled here. Persian PDF guide not updated.
+  **v2.01 (9 Dec, user picked from a numbered list):** removed from Properties, now fixed constants (`const`) at their
+  old defaults: SL value 0.5, hand-moved stops (none), show account history (off), keep closed drawings (off), all
+  filters off (off; the chart button stays), M5 structure filter (off), max leg (all), confirm seconds (0), push (on),
+  M5 structure colours + draw M5 box. Left in Properties: risk %, every trade, RR, SL + spread, SL mode, candle-3
+  colour, side, hours + custom hours, confirm, BOS CHoCH (on / TF / bars), server time, pipette, draw, leg lookback,
+  magic, slippage, 9 colours.
   **All filters off switch** (v1.10, user 22 Nov): input `InpNoFilters` (works in the Strategy Tester) and an on-chart
   button "Filters: ON / ALL OFF" (live chart only — buttons do not work in the tester) → trend, M5 structure, max leg
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).

@@ -22,7 +22,7 @@
 //| Attach to an M1 chart.                                           |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "2.00"
+#property version   "2.01"
 
 #include <Trade\Trade.mqh>
 
@@ -47,20 +47,11 @@ input bool       InpEveryTrade   = true;             // Take EVERY trade (many o
 input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1)
 input bool       InpSLAddSpread  = true;             // Widen the stop by the spread (TP stays as the setup; lot follows the wider stop)
 input ENUM_SL    InpSLMode       = SL_SWING;         // Where the stop-loss goes
-input double     InpSLValue      = 0.5;              // SL value (fraction or price distance, see SL mode)
-input string     InpSLEdits      = "";               // Hand-moved stops: "2026.01.15 10:32=4012.50; 2026.02.03 16:05=3998.20"
 input bool       InpC3LikeC2     = false;            // Candle 3 must be the same colour as candle 2 (false = colour does not matter)
 input ENUM_SIDE  InpSide         = SIDE_BOTH;        // Which gaps: buy and sell / only buy / only sell (also a chart button)
-input bool       InpShowHistory  = false;            // Show the account's trade history (old deals) on the chart
-input bool       InpKeepClosed   = false;            // Keep the EA's drawings of CLOSED trades and old gaps (false = erase them)
-input bool       InpNoFilters    = false;            // ALL FILTERS OFF (structure, leg, hours) — every trigger
-input bool       InpUseStructure = false;            // M5 structure filter (TP inside the M5 box)
-input int        InpMaxLeg       = 0;                // Max leg (0 = all legs)
 input ENUM_HOURS InpHours        = HOURS_ALL;        // Trading hours
 input string     InpCustomHours  = "10:30-12:30; 16:30-19:00"; // Custom hours, TEHRAN time ("HH:MM-HH:MM; ...")
 input bool       InpConfirm      = false;            // CONFIRM mode (live): ask me to accept each gap before it can trade
-input int        InpConfirmSecs  = 0;                // Confirm: seconds to wait for my answer (0 = until the gap is replaced)
-input bool       InpPush         = true;             // Confirm: push notification to my phone (MetaQuotes ID)
 input group      "BOS CHoCH structure (direction)"
 input bool       InpBosChoch     = true;             // BOS CHoCH: take only the gaps in the structure's direction (none while WAIT)
 input ENUM_TIMEFRAMES InpBosChochTF = PERIOD_M15;    // BOS CHoCH: timeframe of the structure (M5, M15, H1 ...)
@@ -82,11 +73,22 @@ input color      InpColWin       = clrGreen;         // Result text: win
 input color      InpColLoss      = clrRed;           // Result text: loss
 input color      InpColSellArrow = clrRed;           // Sell arrow
 input color      InpColBuyArrow  = clrBlue;          // Buy arrow
-input color      InpColRange     = clrSteelBlue;     // M5 structure: range edges
-input color      InpColBullCh    = clrSeaGreen;      // M5 structure: bull channel edges
-input color      InpColBearCh    = clrCrimson;       // M5 structure: bear channel edges
-input color      InpColSpike     = clrDarkOrange;    // M5 structure: spike edges
-input bool       InpDrawStructure = true;            // Draw the M5 box used by the structure filter
+
+// v2.01 (user, 9 Dec): these settings were removed from Properties; they stay fixed at these values
+const double     InpSLValue      = 0.5;              // SL value (fraction or price distance, see SL mode)
+const string     InpSLEdits      = "";               // Hand-moved stops: "2026.01.15 10:32=4012.50; 2026.02.03 16:05=3998.20"
+const bool       InpShowHistory  = false;            // Show the account's trade history (old deals) on the chart
+const bool       InpKeepClosed   = false;            // Keep the EA's drawings of CLOSED trades and old gaps (false = erase them)
+const bool       InpNoFilters    = false;            // ALL FILTERS OFF (structure, leg, hours) — every trigger
+const bool       InpUseStructure = false;            // M5 structure filter (TP inside the M5 box)
+const int        InpMaxLeg       = 0;                // Max leg (0 = all legs)
+const int        InpConfirmSecs  = 0;                // Confirm: seconds to wait for my answer (0 = until the gap is replaced)
+const bool       InpPush         = true;             // Confirm: push notification to my phone (MetaQuotes ID)
+const color      InpColRange     = clrSteelBlue;     // M5 structure: range edges
+const color      InpColBullCh    = clrSeaGreen;      // M5 structure: bull channel edges
+const color      InpColBearCh    = clrCrimson;       // M5 structure: bear channel edges
+const color      InpColSpike     = clrDarkOrange;    // M5 structure: spike edges
+const bool       InpDrawStructure = true;            // Draw the M5 box used by the structure filter
 
 CTrade trade;
 // server-time model: server = New York + gNY (gUTC = false) or server = UTC + gUTCoff (gUTC = true)
