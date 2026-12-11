@@ -8,7 +8,7 @@
 import numpy as np
 
 
-def bias_state(h, l, c, stop_gap=1):
+def bias_state(h, l, c, stop_gap=1, close_only=False):
     """h, l, c: کندل‌های بسته‌شده (قدیمی → جدید). خروجی dict:
     bias +1 BUY / −1 SELL / 0 WAIT، why، at (اندیس کندل آخرین تغییر)، lo / hi = باند ساختار
     (از شروع روند تا اکستریم بعد از آن، به قیمت واقعی)."""
@@ -30,7 +30,7 @@ def bias_state(h, l, c, stop_gap=1):
             if i > guard and last is None and C[i] < L[pos]:
                 flip = i
                 break
-            if i > guard and last is not None and L[i] < L[last]:
+            if i > guard and last is not None and (C[i] if close_only else L[i]) < L[last]:
                 b = i
                 break
             if H[i] <= H[cmp] and L[i] >= L[cmp]:
@@ -66,7 +66,7 @@ def bias_state(h, l, c, stop_gap=1):
                 if C[k] < L[pos]:
                     res = ("CHoCH", k)
                     break
-                if H[k] > lev:
+                if H[k] > lev and not close_only:          # «فقط کلوز»: شدو سطح Valid را جابه‌جا نمی‌کند
                     lev, vb, c2, pb2 = H[k], k, k, False
                     continue
             if H[k] <= H[c2] and L[k] >= L[c2]:

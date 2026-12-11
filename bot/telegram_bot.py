@@ -23,6 +23,7 @@ MENU_RANGES = "📦 Range boxes"
 MENU_OTE = "🎯 OTE signals"
 MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
+CLOSE_FILE = "close_subs.json"           # چت‌هایی که «فقط کلوز» را انتخاب کرده‌اند (با دیپلوی پاک می‌شود)
 TF_FILE = "tf.json"                      # تایم ساختار / تریگر هر چت (با دیپلوی پاک می‌شود → M5 / M1)
 DEFAULT_TF = (5, 1)
 SESSIONS_FILE = "sessions.json"          # ساعت سشن‌ها برای هر چت (با دیپلوی پاک می‌شود → پیش‌فرض)
@@ -53,6 +54,7 @@ BIAS_HELP = ("🧭 Gold 1-min gap signals in the direction of the 5-min BOS CHoC
              "Each signal = a picture at the entry with entry, SL, TP 1:1 and the 5-min structure band (from what price "
              "to what price). Nothing while the structure says WAIT, nothing in the Off session.\n"
              "On every M5 BOS or CHoCH: a 5-min picture with the last highs / lows (B = BOS, C = CHoCH).\n"
+             "🕯 /close on — structure by candle CLOSE only (wicks ignored) · /close off — wicks count (default).\n"
              "⏱ /tf — choose the structure and trigger timeframes, e.g. /tf H1 M5 (default M5 M1).\n"
              "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.")
 
@@ -81,6 +83,7 @@ class Telegram:
         self.bias_chats = self._load_alert_chats(BIAS_FILE, "BIAS_CHAT_IDS")
         self.sessions = self._load_sessions()
         self.tfs = self._load_json(TF_FILE)
+        self.close_chats = self._load_alert_chats(CLOSE_FILE, "CLOSE_CHAT_IDS")
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -183,17 +186,30 @@ class Telegram:
         from .bias_alerts import BiasGapWatch
         groups = {}
         for chat in list(self.bias_chats):
-            groups.setdefault(tuple(self.tfs.get(chat, DEFAULT_TF)), []).append(chat)
+            groups.setdefault(tuple(self.tfs.get(chat, DEFAULT_TF)) + (chat in self.close_chats,), []).append(chat)
         for key in list(state):
             if key not in groups:
                 del state[key]                              # کسی این جفت را نمی‌خواهد: از نو شروع شود
         for key, chats in groups.items():
             if key not in state:
-                state[key] = (BiasGapWatch(htf=key[0], ltf=key[1]), {})
+                state[key] = (BiasGapWatch(htf=key[0], ltf=key[1], close_only=key[2]), {})
             try:
                 self.bias_tick(*state[key], chats=chats)
             except Exception as e:
                 print("bias alert error:", key, e)
+
+    def set_close(self, chat_id, text):
+        """/close on = اینداسمنت و سقف/کف Valid فقط با کلوز (شدوی برگشتی اثری ندارد) · /close off = با شدو (پیش‌فرض)."""
+        parts = text.split()[1:]
+        if parts and parts[0].lower() in ("on", "off"):
+            (self.close_chats.add if parts[0].lower() == "on" else self.close_chats.discard)(chat_id)
+            self._save_alert_chats(CLOSE_FILE, self.close_chats)
+        on = chat_id in self.close_chats
+        self.bot.send_message(chat_id, ("🕯 Structure: CLOSE ONLY — the inducement counts only when a candle CLOSES beyond it, "
+                                        "and a wick that comes back does not move the valid high / low." if on else
+                                        "🕯 Structure: WICKS COUNT (default) — a wick can take the inducement and moves the "
+                                        "valid high / low. BOS and CHoCH always need a close.")
+                              + "\n\nChange: /close on · /close off")
 
     def set_tf(self, chat_id, text):
         """/tf M15 M5 = ساختار M15، تریگر M5. /tf = نمایش. /tf reset = M5 / M1."""
@@ -895,6 +911,10 @@ class Telegram:
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["close"])
+        def on_close(m):
+            self.set_close(m.chat.id, m.text or "")
+
         @bot.message_handler(commands=["tf"])
         def on_tf(m):
             self.set_tf(m.chat.id, m.text or "")
@@ -951,6 +971,7 @@ class Telegram:
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
+                                      types.BotCommand("close", "🕯 Structure with wicks or close only"),
                                       types.BotCommand("sessions", "🕒 Session hours (Tehran) on the pictures")] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),

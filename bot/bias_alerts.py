@@ -78,7 +78,8 @@ def tf_name(m):
 
 
 class BiasGapWatch:
-    def __init__(self, sym="XAUUSD", sessions=True, htf=5, ltf=1):
+    def __init__(self, sym="XAUUSD", sessions=True, htf=5, ltf=1, close_only=False):
+        self.close_only = close_only             # کاربر، ۱۱ دسامبر: /close on = اینداسمنت و Valid فقط با کلوز
         self.htf, self.ltf = htf, ltf            # دقیقه: تایم ساختار / تایم تریگر (کاربر، ۱۱ دسامبر: /tf برای هر چت)
         self.H, self.L = tf_name(htf), tf_name(ltf)
         self.sym, self.sessions = sym, sessions
@@ -97,7 +98,7 @@ class BiasGapWatch:
         w = m5[m5.index + pd.Timedelta(minutes=self.htf) <= t]
         if len(w) < 50:
             return None
-        return bias_state(w["High"].values, w["Low"].values, w["Close"].values)
+        return bias_state(w["High"].values, w["Low"].values, w["Close"].values, close_only=self.close_only)
 
     def _swing(self, h, l, k, side, E):
         """نزدیک‌ترین سوینگ پشت ورود؛ k = کندل ورود (همسایه‌ی راست سوینگ باید بسته باشد → از k−2)."""
@@ -264,7 +265,7 @@ class BiasGapWatch:
         """BOS / CHoCH تازه روی M5 (فقط آن‌ها؛ هر بار عکس نمی‌خواهد). خروجی: [(event, state)]."""
         if m5 is None or len(m5) < 50:
             return []
-        st = bias_state(m5["High"].values, m5["Low"].values, m5["Close"].values)
+        st = bias_state(m5["High"].values, m5["Low"].values, m5["Close"].values, close_only=self.close_only)
         if not st:
             return []
         evs = [(k, m5.index[i], lev, d) for k, i, lev, d in st["events"]]

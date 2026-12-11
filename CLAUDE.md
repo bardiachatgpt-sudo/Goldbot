@@ -119,6 +119,11 @@ Replay 28 Oct: 6 M5 events, 70 M1 signals. (4) Close-only BOS/CHoCH tested → n
 `DEFAULT_TF`), `tf.json` (lost on redeploy). `Telegram.bias_ticks` keeps one `BiasGapWatch(htf, ltf)` + cache per
 combo in use; trigger candles via `trigger_candles(sym, tf)` (with the forming bar), structure candles refetched after
 each new structure bar. Texts / titles say the chosen TFs; the structure-event picture is on the structure TF.
+(6) **Close-only structure PER CHAT (11 Dec, user: "let everyone choose"):** `/close on` = the inducement is taken
+only by a candle CLOSE beyond it and a wick does not move the valid high/low; `/close off` = wicks count (default).
+BOS / CHoCH always need a close. `bias_state(..., close_only=True)`, `BiasGapWatch(close_only=…)`, chats grouped by
+(htf, ltf, close_only); `close_subs.json` + env `CLOSE_CHAT_IDS` (lost on redeploy). Backtest: no difference (GOLD_FINDINGS).
+**Deployed 11 Dec (RR box, sessions, M5 B/C picture, /tf, /close).**
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
