@@ -136,7 +136,8 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🔔 Gold gap alerts", "📦 Range boxes", "🎯 OTE signals", "📊 OTE today"])   # هشدار گپ + رنج‌ها + OTE
+                         ["🔔 Gold gap alerts", "📦 Range boxes", "🎯 OTE signals", "📊 OTE today",
+                          "🧭 M5 structure gap signals"])   # هشدار گپ + رنج‌ها + OTE
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
@@ -1121,3 +1122,14 @@ class OteAlertTest(unittest.TestCase):
         self.assertEqual(OteWatch(persist=False).poll(m15, None, now), [])
         ev = OteWatch("BTCUSD", sessions=False, persist=False).poll(m15, None, now)
         self.assertEqual([k for k, _ in ev], ["ready"])
+
+
+class TestBias(unittest.TestCase):
+    def test_uptrend_is_buy_and_band(self):
+        import numpy as np
+        from bot.bias import bias_state
+        x = np.arange(60, dtype=float)
+        lo = 100 + x - (x % 4 == 3) * 1.5        # higher lows with small pullbacks
+        st = bias_state(lo + 2, lo, lo + 1)
+        self.assertEqual(st["bias"], 1)
+        self.assertLessEqual(st["lo"], st["hi"])

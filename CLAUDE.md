@@ -90,7 +90,19 @@ setups (MSS since 00:00 Tehran, not Off), entries (M1 touch of the live level, a
 All signals counted (no one-at-a-time). Gold only. After the text (user 7 Dec: "send the losers' pictures too"): one
 PHOTO per SL trade (`ote_alerts.loser_pictures` → `picture(..., end=exit, marks=[entry, SL hit])`: setup, swing, MSS,
 leg, entry / SL / TP lines, blue dot at the entry candle, red dot "SL hit"), caption "❌ SL #i/n · entry … · SL hit at
-… · TP was …". Winners: text line only. **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
+… · TP was …". Winners: text line only. **🧭 M5 structure gap signals (11 Dec, user: "with the 5-min structure on, every 1-min signal as a picture in the bot;
+SL and TP on the picture; and the 5-min structure band, from what price to what price"):** fifth button
+**🧭 M5 structure gap signals** / `/bias [on|off]`, own subscribers (`bias_subs.json` + env `BIAS_CHAT_IDS`, lost on
+redeploy). `bot/bias.py` `bias_state` = exact port of research/bias_gap.py (checked: 0/300 mismatches on M5, also with
+a 1000-bar window) → BUY / SELL / WAIT + band (trend start → extreme since then). `bot/bias_alerts.BiasGapWatch` = the
+EA v2.10 logic with structure M5 / trigger M1: gap only if the M5 direction (closed M5 by candle 3) = its side; entry
+when price goes 1 pipette beyond the previous M1 candle within 30 candles (forming candle checked every 15 s);
+direction re-checked at the entry; SL = nearest M1 swing beyond the entry ± 1 pipette; TP 1:1; no Off. ONE photo at the
+ENTRY: last 70 M1 candles, gap box, Entry (blue) / SL (red) / TP (green) lines with prices, grey M5 band with
+"M5 structure high/low" (edge too far → arrow text); caption entry / SL / TP / risk / band / time. M5 fetched (1000)
+once per new M5 bar (`Telegram.bias_tick`). Replay on broker data: ~70–80 signals a day (research: no edge after spread).
+**OTE = text only since 11 Dec** (user: "no more pictures for OTE"): signals and 📊 today (no loser pictures).
+**The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
 Before 22 Nov (history): bottom bar 📐 Structure · 🧪 Gap backtest · 🌍 All pairs · 🔔 Gold gap alerts · 🔥 Runner alerts.

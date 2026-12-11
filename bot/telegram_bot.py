@@ -13,7 +13,7 @@ from telebot import types
 from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
-VERSION = "gap alerts · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday · 🎯 OTE M15 signals (gold + bitcoin)"
+VERSION = "gap alerts · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday · 🎯 OTE M15 signals (text) · 🧭 M1 gaps with the M5 BOS CHoCH structure"
 MENU_STRUCTURE = "📐 Structure"
 MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
@@ -22,6 +22,8 @@ MENU_RUNNER = "🔥 Runner alerts"
 MENU_RANGES = "📦 Range boxes"
 MENU_OTE = "🎯 OTE signals"
 MENU_TODAY = "📊 OTE today"
+MENU_BIAS = "🧭 M5 structure gap signals"
+BIAS_FILE = "bias_subs.json"            # چت‌هایی که سیگنال گپ با ساختار M5 را روشن کرده‌اند (env BIAS_CHAT_IDS می‌ماند)
 OTE_FILE = "ote_subs.json"              # چت‌هایی که سیگنال OTE را روشن کرده‌اند (با دیپلوی پاک می‌شود؛ env OTE_CHAT_IDS می‌ماند)
 # هشدارهای لبه‌ی رنج و تغییر ساختار ۵ دقیقه (۲ دسامبر) هنوز تأیید نشده‌اند → پیش‌فرض خاموش
 M5_ZONE_ALERTS = os.environ.get("M5_ZONE_ALERTS", "0") == "1"
@@ -35,7 +37,9 @@ HELP = ("🔔 Gap alerts only.\n"
         "• Saturday and Sunday (Tehran time): Bitcoin 1-min and 5-min gaps too.\n\n"
         "🎯 OTE signals (separate button): gold 15-min OTE setup (Bitcoin on Saturday and Sunday) — get ready (entry / SL / TP), "
         "level moves, entry reached, cancelled.\n"
-        "📊 OTE today: gold setups, entries, TP and SL since 00:00 Tehran.")
+        "📊 OTE today: gold setups, entries, TP and SL since 00:00 Tehran.\n"
+        "🧭 M5 structure gap signals: gold 1-min gap entries only in the direction of the 5-min BOS CHoCH structure — "
+        "picture with entry, SL, TP and the 5-min structure band.")
 
 
 class Telegram:
@@ -48,6 +52,7 @@ class Telegram:
         self.range_off = self._load_alert_chats(RANGE_OFF_FILE, "RANGE_OFF_CHAT_IDS")
         self.runner_chats = self._load_alert_chats(RUNNER_FILE, "RUNNER_CHAT_IDS")
         self.ote_chats = self._load_alert_chats(OTE_FILE, "OTE_CHAT_IDS")
+        self.bias_chats = self._load_alert_chats(BIAS_FILE, "BIAS_CHAT_IDS")
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -60,6 +65,7 @@ class Telegram:
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
         kb.add(types.KeyboardButton(MENU_OTE))             # سیگنال OTE ۱۵ دقیقه، جدا (کاربر، ۶ دسامبر)
         kb.add(types.KeyboardButton(MENU_TODAY))           # آمار OTE طلا از ۰۰:۰۰ تهران (کاربر، ۷ دسامبر)
+        kb.add(types.KeyboardButton(MENU_BIAS))            # گپ ۱ دقیقه با جهت ساختار ۵ دقیقه (کاربر، ۱۱ دسامبر)
         return kb
 
     # ------------------------------------------------------------ هشدار گپ طلا
@@ -105,6 +111,49 @@ class Telegram:
                                        "🔄 when the level moves, ✅ when price reaches the entry, ❌ when cancelled. "
                                        "Gold not in the Off session; Bitcoin only on Saturday and Sunday (Tehran). Tap again to turn off." if on else "🔕 OTE signals are OFF.")
 
+    def toggle_bias(self, chat_id, on=None):
+        on = (chat_id not in self.bias_chats) if on is None else on
+        (self.bias_chats.add if on else self.bias_chats.discard)(chat_id)
+        self._save_alert_chats(BIAS_FILE, self.bias_chats)
+        self.bot.send_message(chat_id, "🧭 M5 structure gap signals are ON (gold): every 1-min gap entry in the direction of "
+                                       "the 5-min BOS CHoCH structure (none while it says WAIT), as a picture with entry, "
+                                       "SL, TP 1:1 and the 5-min structure band. Not in the Off session. Tap again to turn off."
+                              if on else "🔕 M5 structure gap signals are OFF.")
+
+    def bias_tick(self, watch, cache, df=None):
+        """🧭 کندل‌های M5 (۱۰۰۰ تا) فقط بعد از بسته شدن کندل تازه‌ی ۵ دقیقه گرفته می‌شوند؛ M1 هر ۱۵ ثانیه."""
+        import pandas as pd
+        from .data import get_closed_candles
+        from .gap_alerts import live_candles
+        now = pd.Timestamp.now(tz="UTC")
+        m5 = cache.get("m5")
+        due = m5 is None or now >= m5.index[-1] + pd.Timedelta(minutes=10)
+        if due and now - cache.get("tried", now - pd.Timedelta(hours=1)) >= pd.Timedelta(seconds=20):
+            cache["tried"] = now
+            new = get_closed_candles(watch.sym, 1000, 100, interval="5", timeout=15)
+            if new is not None and len(new):
+                cache["m5"] = m5 = new
+        if m5 is None:
+            return
+        if df is None:
+            df = live_candles(watch.sym)
+        for ev in watch.poll(df, m5):
+            cap = watch.caption(ev)
+            print("bias signal", watch.sym, ev["side"], ev["t_entry"], ev["entry"], flush=True)
+            try:
+                png = watch.picture(ev)
+            except Exception as e:
+                print("bias picture error:", e)
+                png = None
+            for chat in list(self.bias_chats):
+                try:
+                    if png:
+                        self.bot.send_photo(chat, png, caption=cap)
+                    else:
+                        self.bot.send_message(chat, cap)
+                except Exception as e:
+                    print("bias send error:", chat, e)
+
     def ote_today(self, chat_id):
         """📊 OTE طلا امروز (از ۰۰:۰۰ تهران): چند ستاپ، چند ورود، چند TP / SL؛ بعد عکس هر معامله‌ی SL خورده."""
         from .data import get_closed_candles
@@ -120,13 +169,7 @@ class Telegram:
             print("ote today error:", e)
             self.bot.send_message(chat_id, "⚠️ Could not get gold candles right now, try again in a minute.")
             return
-        try:                                             # پشت سرش: عکس معامله‌هایی که SL خوردند (کاربر، ۷ دسامبر)
-            from .ote_alerts import loser_pictures, today_trades
-            _, trades = today_trades(m15, m1)
-            for png, cap in loser_pictures(m15, m1, trades):
-                self.bot.send_photo(chat_id, png, caption=cap)
-        except Exception as e:
-            print("ote today pictures error:", e)
+        # عکس معامله‌های SL خورده دیگر فرستاده نمی‌شود (کاربر، ۱۱ دسامبر: «OTE دیگر عکس نفرست»)
 
     def ote_tick(self, watch, cache, m1=None):
         """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""
@@ -149,21 +192,11 @@ class Telegram:
             return
         if m1 is None:
             m1 = live_candles(watch.sym, n_bars=60)
-        from .ote_alerts import picture
         for kind, ev in watch.poll(m15, m1, now):
-            cap = watch.caption(kind, ev, now)
-            png = None
-            if kind != "cancel":                              # عکس با سوئینگ، لِگ و سطح‌ها (کاربر، ۶ دسامبر)
-                try:
-                    png = picture(m15, ev, cap.split("\n")[0], m1)
-                except Exception as e:
-                    print("ote picture error:", e)
+            cap = watch.caption(kind, ev, now)               # فقط متن (کاربر، ۱۱ دسامبر: «OTE دیگر عکس نفرست»)
             for chat in list(self.ote_chats):
                 try:
-                    if png:
-                        self.bot.send_photo(chat, png, caption=cap)
-                    else:
-                        self.bot.send_message(chat, cap)
+                    self.bot.send_message(chat, cap)
                 except Exception as e:
                     print("ote send error:", chat, e)
 
@@ -333,6 +366,8 @@ class Telegram:
         ote, ote_cache = OteWatch(), {}
         ote_btc, ote_btc_cache = OteWatch("BTCUSD", sessions=False), {}     # بیت‌کوین فقط شنبه و یکشنبه (تهران)، ۲۴ ساعته
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
+        from .bias_alerts import BiasGapWatch
+        bias, bias_cache = BiasGapWatch(), {}
         while True:
             try:
                 self.btc_tick(btc1, btc5)
@@ -365,6 +400,13 @@ class Telegram:
                     ote.started = False
             except Exception as e:
                 print("ote alert error:", e)
+            try:
+                if self.bias_chats:
+                    self.bias_tick(bias, bias_cache, df)
+                else:
+                    bias.last_closed, bias.pend = None, None
+            except Exception as e:
+                print("bias alert error:", e)
             try:
                 from .config import is_weekend_tehran
                 if self.ote_chats and is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # فقط شنبه/یکشنبه (کاربر)
@@ -694,6 +736,11 @@ class Telegram:
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["bias"])
+        def on_bias(m):                                          # /bias · /bias on · /bias off
+            parts = m.text.split()
+            self.toggle_bias(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
+
         @bot.message_handler(func=lambda m: True)
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if (m.text or "").strip() == MENU_ALERTS:
@@ -704,6 +751,9 @@ class Telegram:
                 return
             if (m.text or "").strip() == MENU_TODAY:
                 self.ote_today(m.chat.id)
+                return
+            if (m.text or "").strip() == MENU_BIAS:
+                self.toggle_bias(m.chat.id)
                 return
             if (m.text or "").strip() == MENU_OTE:
                 self.toggle_ote(m.chat.id)
@@ -728,7 +778,8 @@ class Telegram:
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),
                                       types.BotCommand("ote", "🎯 OTE signals on/off"),
-                                      types.BotCommand("today", "📊 OTE today: entries, TP, SL")])
+                                      types.BotCommand("today", "📊 OTE today: entries, TP, SL"),
+                                      types.BotCommand("bias", "🧭 M5 structure gap signals on/off")])
         except Exception as e:
             print("set_my_commands error:", e)
         threading.Thread(target=self.alert_loop, daemon=True).start()     # هشدار زنده‌ی گپ طلا
