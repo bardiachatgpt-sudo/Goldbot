@@ -23,6 +23,8 @@ MENU_RANGES = "📦 Range boxes"
 MENU_OTE = "🎯 OTE signals"
 MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
+TF_FILE = "tf.json"                      # تایم ساختار / تریگر هر چت (با دیپلوی پاک می‌شود → M5 / M1)
+DEFAULT_TF = (5, 1)
 SESSIONS_FILE = "sessions.json"          # ساعت سشن‌ها برای هر چت (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_FILE = "bias_subs.json"            # چت‌هایی که سیگنال گپ با ساختار M5 را روشن کرده‌اند (env BIAS_CHAT_IDS می‌ماند)
 OTE_FILE = "ote_subs.json"              # چت‌هایی که سیگنال OTE را روشن کرده‌اند (با دیپلوی پاک می‌شود؛ env OTE_CHAT_IDS می‌ماند)
@@ -51,7 +53,19 @@ BIAS_HELP = ("🧭 Gold 1-min gap signals in the direction of the 5-min BOS CHoC
              "Each signal = a picture at the entry with entry, SL, TP 1:1 and the 5-min structure band (from what price "
              "to what price). Nothing while the structure says WAIT, nothing in the Off session.\n"
              "On every M5 BOS or CHoCH: a 5-min picture with the last highs / lows (B = BOS, C = CHoCH).\n"
+             "⏱ /tf — choose the structure and trigger timeframes, e.g. /tf H1 M5 (default M5 M1).\n"
              "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.")
+
+
+def trigger_candles(sym, tf, n_bars=300):
+    """کندل‌های تایم تریگر همراه کندل در حال تشکیل (ردیف آخر)."""
+    from .config import ALL_SYMBOLS
+    from .data import fetch_candles
+    for tv in ALL_SYMBOLS[sym]:
+        df, err = fetch_candles(tv, str(tf), n_bars, timeout=15)
+        if df is not None and len(df) > 30:
+            return df
+    return None
 
 
 class Telegram:
@@ -66,6 +80,7 @@ class Telegram:
         self.ote_chats = self._load_alert_chats(OTE_FILE, "OTE_CHAT_IDS")
         self.bias_chats = self._load_alert_chats(BIAS_FILE, "BIAS_CHAT_IDS")
         self.sessions = self._load_sessions()
+        self.tfs = self._load_json(TF_FILE)
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -136,36 +151,94 @@ class Telegram:
                                        "SL, TP 1:1 and the 5-min structure band. Not in the Off session. Tap again to turn off."
                               if on else "🔕 M5 structure gap signals are OFF.")
 
-    def bias_tick(self, watch, cache, df=None):
-        """🧭 کندل‌های M5 (۱۰۰۰ تا) فقط بعد از بسته شدن کندل تازه‌ی ۵ دقیقه گرفته می‌شوند؛ M1 هر ۱۵ ثانیه."""
+    def bias_tick(self, watch, cache, df=None, chats=None):
+        """🧭 یک جفت تایم (ساختار / تریگر). کندل‌های ساختار (۱۰۰۰ تا) فقط بعد از بسته شدن کندل تازه گرفته می‌شوند،
+        کندل‌های تریگر (با کندل در حال تشکیل) هر ۱۵ ثانیه. chats = چت‌هایی که این جفت تایم را انتخاب کرده‌اند."""
         import pandas as pd
         from .data import get_closed_candles
-        from .gap_alerts import live_candles
+        chats = list(self.bias_chats) if chats is None else chats
         now = pd.Timestamp.now(tz="UTC")
         m5 = cache.get("m5")
-        due = m5 is None or now >= m5.index[-1] + pd.Timedelta(minutes=10)
+        due = m5 is None or now >= m5.index[-1] + pd.Timedelta(minutes=2 * watch.htf)
         if due and now - cache.get("tried", now - pd.Timedelta(hours=1)) >= pd.Timedelta(seconds=20):
             cache["tried"] = now
-            new = get_closed_candles(watch.sym, 1000, 100, interval="5", timeout=15)
+            new = get_closed_candles(watch.sym, 1000, 100, interval=str(watch.htf), timeout=15)
             if new is not None and len(new):
                 cache["m5"] = m5 = new
         if m5 is None:
             return
-        if df is None:
-            df = live_candles(watch.sym)
+        if df is None or watch.ltf != 1:
+            df = trigger_candles(watch.sym, watch.ltf)
         for ev in watch.poll(df, m5):
-            print("bias signal", watch.sym, ev["side"], ev["t_entry"], ev["entry"], flush=True)
-            self._send_bias(lambda ss: watch.picture(ev, ss), watch.caption(ev), "bias")
-        if cache.get("m5_seen") is not m5:                  # BOS / CHoCH تازه روی M5 → عکس ۵ دقیقه (کاربر، ۱۱ دسامبر)
+            print("bias signal", watch.H, watch.L, ev["side"], ev["t_entry"], ev["entry"], flush=True)
+            self._send_bias(lambda ss: watch.picture(ev, ss), watch.caption(ev), "bias", chats)
+        if cache.get("m5_seen") is not m5:                  # BOS / CHoCH تازه روی تایم ساختار → عکس آن تایم (کاربر، ۱۱ دسامبر)
             cache["m5_seen"] = m5
             for ev, st in watch.m5_events(m5):
-                print("bias m5 event", watch.sym, ev[0], ev[1], flush=True)
-                self._send_bias(lambda ss: watch.m5_picture(m5, st, ev, ss), watch.m5_caption(ev, st), "bias m5")
+                print("bias structure event", watch.H, ev[0], ev[1], flush=True)
+                self._send_bias(lambda ss: watch.m5_picture(m5, st, ev, ss), watch.m5_caption(ev, st), "bias m5", chats)
 
-    def _send_bias(self, render, cap, label):
+    def bias_ticks(self, state):
+        """برای هر جفت تایم که دست‌کم یک چت انتخابش کرده یک BiasGapWatch (کاربر، ۱۱ دسامبر: «روی همین ربات بگذار»)."""
+        from .bias_alerts import BiasGapWatch
+        groups = {}
+        for chat in list(self.bias_chats):
+            groups.setdefault(tuple(self.tfs.get(chat, DEFAULT_TF)), []).append(chat)
+        for key in list(state):
+            if key not in groups:
+                del state[key]                              # کسی این جفت را نمی‌خواهد: از نو شروع شود
+        for key, chats in groups.items():
+            if key not in state:
+                state[key] = (BiasGapWatch(htf=key[0], ltf=key[1]), {})
+            try:
+                self.bias_tick(*state[key], chats=chats)
+            except Exception as e:
+                print("bias alert error:", key, e)
+
+    def set_tf(self, chat_id, text):
+        """/tf M15 M5 = ساختار M15، تریگر M5. /tf = نمایش. /tf reset = M5 / M1."""
+        from .bias_alerts import TFS, tf_name
+        parts = [x.upper() for x in text.split()[1:]]
+        msg = ""
+        if parts and parts[0] == "RESET":
+            self.tfs.pop(chat_id, None)
+            msg = "↩️ Back to the default.\n"
+        elif len(parts) >= 2:
+            a, b = TFS.get(parts[0]), TFS.get(parts[1])
+            if not a or not b:
+                msg = "⚠️ Timeframes: M1 M5 M15 M30 H1 H4. Example: /tf M15 M5\n"
+            elif a <= b:
+                msg = "⚠️ The structure timeframe must be higher than the trigger timeframe. Example: /tf H1 M5\n"
+            else:
+                self.tfs[chat_id] = [a, b]
+                msg = "✅ Saved.\n"
+        elif parts:
+            msg = "⚠️ Write two timeframes: structure then trigger. Example: /tf M15 M5\n"
+        self._save_json(TF_FILE, self.tfs)
+        a, b = self.tfs.get(chat_id, DEFAULT_TF)
+        self.bot.send_message(chat_id, f"{msg}🧭 Structure (BOS CHoCH): {tf_name(a)} · Trigger (gaps): {tf_name(b)}\n\n"
+                                       "Change: /tf H1 M5 (first = structure, second = trigger) · /tf reset (M5 M1)\n"
+                                       "Timeframes: M1 M5 M15 M30 H1 H4. Backtested: M5>M1, M15>M5, H1>M5, H1>M15 (only H1>M15 was positive, small).")
+
+    def _save_json(self, path, d):
+        try:
+            with open(path, "w") as f:
+                json.dump({str(k): v for k, v in d.items()}, f)
+        except Exception as e:
+            print(path, "file error:", e)
+
+    @staticmethod
+    def _load_json(path):
+        try:
+            with open(path) as f:
+                return {int(k): v for k, v in json.load(f).items()}
+        except Exception:
+            return {}
+
+    def _send_bias(self, render, cap, label, chats=None):
         """یک عکس برای هر تنظیم سشن متفاوت (هر چت ساعت سشن خودش را دارد)."""
         pics = {}
-        for chat in list(self.bias_chats):
+        for chat in list(self.bias_chats) if chats is None else chats:
             ss = self.sessions.get(chat)
             key = json.dumps(ss, sort_keys=True)
             if key not in pics:
@@ -439,13 +512,11 @@ class Telegram:
         btc1, btc5 = GapAlerter("BTCUSD", sessions=False), M5GapAlerter("BTCUSD", sessions=False)
         from .bias_alerts import BiasGapWatch
         bias, bias_cache = BiasGapWatch(), {}
+        bias_state_ = {}                                    # (ساختار، تریگر) → (BiasGapWatch, cache)
         while True:
             if ONLY_BIAS:                                  # فقط 🧭 (کاربر، ۱۱ دسامبر)
                 try:
-                    if self.bias_chats:
-                        self.bias_tick(bias, bias_cache)
-                    else:
-                        bias.last_closed, bias.pend = None, None
+                    self.bias_ticks(bias_state_)
                 except Exception as e:
                     print("bias alert error:", e)
                 time.sleep(ALERT_POLL)
@@ -482,10 +553,7 @@ class Telegram:
             except Exception as e:
                 print("ote alert error:", e)
             try:
-                if self.bias_chats:
-                    self.bias_tick(bias, bias_cache, df)
-                else:
-                    bias.last_closed, bias.pend = None, None
+                self.bias_ticks(bias_state_)
             except Exception as e:
                 print("bias alert error:", e)
             try:
@@ -827,6 +895,10 @@ class Telegram:
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["tf"])
+        def on_tf(m):
+            self.set_tf(m.chat.id, m.text or "")
+
         @bot.message_handler(commands=["sessions"])
         def on_sessions(m):
             self.set_sessions(m.chat.id, m.text or "")
@@ -878,6 +950,7 @@ class Telegram:
         try:                                     # منوی دستورها در تلگرام
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
+                                      types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
                                       types.BotCommand("sessions", "🕒 Session hours (Tehran) on the pictures")] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),

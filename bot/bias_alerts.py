@@ -70,8 +70,17 @@ MAX_WAIT = 30                    # کندل‌های بعد از کندل ۳ ب�
 PICTURE_BARS = 70
 
 
+TFS = {"M1": 1, "M5": 5, "M15": 15, "M30": 30, "H1": 60, "H4": 240}
+
+
+def tf_name(m):
+    return next((k for k, v in TFS.items() if v == m), f"{m}m")
+
+
 class BiasGapWatch:
-    def __init__(self, sym="XAUUSD", sessions=True):
+    def __init__(self, sym="XAUUSD", sessions=True, htf=5, ltf=1):
+        self.htf, self.ltf = htf, ltf            # دقیقه: تایم ساختار / تایم تریگر (کاربر، ۱۱ دسامبر: /tf برای هر چت)
+        self.H, self.L = tf_name(htf), tf_name(ltf)
         self.sym, self.sessions = sym, sessions
         self.pp = pip(sym)
         self.last_closed = None
@@ -85,7 +94,7 @@ class BiasGapWatch:
         """جهت ساختار M5 با کندل‌هایی که تا زمان t بسته شده بودند."""
         if m5 is None or not len(m5):
             return None
-        w = m5[m5.index + pd.Timedelta(minutes=5) <= t]
+        w = m5[m5.index + pd.Timedelta(minutes=self.htf) <= t]
         if len(w) < 50:
             return None
         return bias_state(w["High"].values, w["Low"].values, w["Close"].values)
@@ -123,7 +132,7 @@ class BiasGapWatch:
                 p["chain"] = t[i]
                 continue
             self.last = {"side": side, "chain": t[i]}
-            st = self.state_at(m5, t[i] + pd.Timedelta(minutes=1))
+            st = self.state_at(m5, t[i] + pd.Timedelta(minutes=self.ltf))
             if not st or st["bias"] != side:             # WAIT یا خلاف جهت: نادیده (جای گپ منتظر را هم نمی‌گیرد، مثل اکسپرت)
                 continue
             self.pend = {"side": side, "t1": t[i - 2], "t3": t[i], "gap_hi": zone[0], "gap_lo": zone[1]}
@@ -166,12 +175,12 @@ class BiasGapWatch:
     def caption(self, g):
         s, st = g["side"], g["st"]
         when = g["t_entry"].tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
-        return (f"🧭 {'🟢 BUY' if s > 0 else '🔴 SELL'} · {self.sym} M1 gap · M5 BOS CHoCH: {bias_name(st['bias'])} "
+        return (f"🧭 {'🟢 BUY' if s > 0 else '🔴 SELL'} · {self.sym} {self.L} gap · {self.H} BOS CHoCH: {bias_name(st['bias'])} "
                 f"({st['why']})\n"
                 f"✅ Entry {self._fmt(g['entry'])}\n"
                 f"🛑 SL {self._fmt(g['sl'])}\n"
                 f"🎯 TP {self._fmt(g['tp'])} (1:1 · risk ${g['risk']:.2f})\n"
-                f"📦 M5 structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}\n"
+                f"📦 {self.H} structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}\n"
                 f"🕒 {when} Tehran · {g['session']} · gap {self._fmt(g['gap_lo'])}–{self._fmt(g['gap_hi'])}")
 
     def picture(self, g, sessions=None):
@@ -202,11 +211,11 @@ class BiasGapWatch:
         for v, shown, name in ((bhi, show_hi, "high"), (blo, show_lo, "low")):
             if shown:
                 ax.hlines(v, -1, n + 11, color="#6B7280", lw=1.4, ls="--", zorder=2)
-                ax.text(0, v, f"M5 structure {name} {self._fmt(v)}", fontsize=9.5, color="#374151", fontweight="bold",
+                ax.text(0, v, f"{self.H} structure {name} {self._fmt(v)}", fontsize=9.5, color="#374151", fontweight="bold",
                         va="bottom" if name == "high" else "top", zorder=9)
             else:
                 ax.text(0, y1 - pad * 0.3 if name == "high" else y0 + pad * 0.3,
-                        f"{'▲' if name == 'high' else '▼'} M5 structure {name} {self._fmt(v)}", fontsize=9.5,
+                        f"{'▲' if name == 'high' else '▼'} {self.H} structure {name} {self._fmt(v)}", fontsize=9.5,
                         color="#374151", fontweight="bold", va="top" if name == "high" else "bottom", zorder=9)
         for i in range(n):
             up = c[i] >= o[i]
@@ -241,7 +250,7 @@ class BiasGapWatch:
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
-        ax.set_title(f"{self.sym} M1 · {'BUY' if s > 0 else 'SELL'} · M5 BOS CHoCH {bias_name(st['bias'])} · "
+        ax.set_title(f"{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · {self.H} BOS CHoCH {bias_name(st['bias'])} · "
                      f"{g['t_entry'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran", loc="left", fontweight="bold")
         plt.tight_layout()
         buf = io.BytesIO()
@@ -263,16 +272,16 @@ class BiasGapWatch:
         self._m5_last = evs[-1][1] if evs else m5.index[-1]
         if last is None:
             return []
-        return [(e, st) for e in evs if e[1] > last and e[1] >= m5.index[-1] - pd.Timedelta(minutes=10)]
+        return [(e, st) for e in evs if e[1] > last and e[1] >= m5.index[-1] - pd.Timedelta(minutes=2 * self.htf)]
 
     def m5_caption(self, ev, st):
         kind, t, lev, d = ev
-        when = (t + pd.Timedelta(minutes=5)).tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
+        when = (t + pd.Timedelta(minutes=self.htf)).tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
         what = "BOS — trend goes on" if kind == "BOS" else "CHoCH — trend changed"
-        return (f"{'🔷' if kind == 'BOS' else '🔶'} M5 {what} · {self.sym}\n"
+        return (f"{'🔷' if kind == 'BOS' else '🔶'} {self.H} {what} · {self.sym}\n"
                 f"{'⬆️ up' if d > 0 else '⬇️ down'} · close beyond {self._fmt(lev)} · {when} Tehran\n"
                 f"🧭 Direction now: {bias_name(st['bias'])}\n"
-                f"📦 M5 structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}")
+                f"📦 {self.H} structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}")
 
     def m5_picture(self, m5, st, ev=None, sessions=None, bars=120):
         """کندل‌های ۵ دقیقه، ۲–۳ جفت سقف/کف آخر ساختار (H / L)، B و C روی کندل BOS / CHoCH، باند، سشن‌ها."""
@@ -333,9 +342,9 @@ class BiasGapWatch:
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
-        title = f"{self.sym} M5 · BOS CHoCH · direction {bias_name(st['bias'])}"
+        title = f"{self.sym} {self.H} · BOS CHoCH · direction {bias_name(st['bias'])}"
         if ev:
-            title += f" · {ev[0]} {(ev[1] + pd.Timedelta(minutes=5)).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran"
+            title += f" · {ev[0]} {(ev[1] + pd.Timedelta(minutes=self.htf)).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran"
         ax.set_title(title, loc="left", fontweight="bold")
         plt.tight_layout()
         buf = io.BytesIO()

@@ -114,8 +114,11 @@ TradingView's position tool). (2) Session lines on the pictures, hours in TEHRAN
 candles, band, the last 3 structure pairs (red H / green L dots with prices = trend start + valid point of each cycle,
 `bias_state` now returns `pairs` and `events`), a line at the broken level with a circled "B" (BOS) / "C" (CHoCH).
 Replay 28 Oct: 6 M5 events, 70 M1 signals. (4) Close-only BOS/CHoCH tested → no better (GOLD_FINDINGS), not coded.
-(5) OPEN: the friend wants a SEPARATE bot where structure TF and trigger TF are chosen — needs a new BotFather token;
-could run in the same Render service (one free service only).
+(5) Structure TF + trigger TF PER CHAT on the same bot (user: "no new bot, put it on this one"): `/tf H1 M5`
+(first = structure, second = trigger; M1 M5 M15 M30 H1 H4; structure must be higher), `/tf reset` = M5 M1 (default
+`DEFAULT_TF`), `tf.json` (lost on redeploy). `Telegram.bias_ticks` keeps one `BiasGapWatch(htf, ltf)` + cache per
+combo in use; trigger candles via `trigger_candles(sym, tf)` (with the forming bar), structure candles refetched after
+each new structure bar. Texts / titles say the chosen TFs; the structure-event picture is on the structure TF.
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 
