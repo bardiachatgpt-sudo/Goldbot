@@ -140,6 +140,9 @@ SL); open > 12 h → dropped. Picture = the same `picture()` with `hit_t`: windo
 hit candle, RR box from the entry candle to the hit candle, green dot + "TP touched ✓", title "TP touched · …";
 caption `tp_caption` (+1R $, entry → TP, SL was, minutes after the entry). Only TP is announced (not SL). Replay 28 Oct:
 70 signals, 36 TP pictures.
+RR box (user 12 Dec: "the box must start from the entry point onward"): box and Entry/SL/TP lines start AT the entry
+candle (x = entry, no line back to the swing any more); entry picture → box reaches 7 candles into the future; TP
+picture → box ends at the TP candle; price labels right of the box.
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 

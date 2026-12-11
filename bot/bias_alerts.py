@@ -274,11 +274,11 @@ class BiasGapWatch:
         fig.patch.set_facecolor(BG)
         ax.set_facecolor(BG)
         y0, y1 = lo - pad, hi + pad * 2.5
-        ax.add_patch(patches.Rectangle((-1, max(blo, y0)), n + 12, min(bhi, y1) - max(blo, y0), facecolor="#C7DBF2",
+        ax.add_patch(patches.Rectangle((-1, max(blo, y0)), n + 20, min(bhi, y1) - max(blo, y0), facecolor="#C7DBF2",
                                        alpha=0.6, edgecolor="none", zorder=1))
         for v, shown, name in ((bhi, show_hi, "high"), (blo, show_lo, "low")):
             if shown:
-                ax.hlines(v, -1, n + 11, color="#6B7280", lw=1.4, ls="--", zorder=2)
+                ax.hlines(v, -1, n + 19, color="#6B7280", lw=1.4, ls="--", zorder=2)
                 ax.text(0, v, f"{self.H} structure {name} {self._fmt(v)}", fontsize=9.5, color="#374151", fontweight="bold",
                         va="bottom" if name == "high" else "top", zorder=9)
             else:
@@ -302,26 +302,27 @@ class BiasGapWatch:
         ke = int(w.index.get_indexer([g["t_entry"]])[0]) if hit is not None else n - 1
         ke = n - 1 if ke < 0 else ke
         # جعبه‌ی ریسک / ریوارد مثل ابزار Long/Short تریدینگ‌ویو (کاربر، ۱۱ دسامبر): سبز تا TP، قرمز تا SL
-        ax.add_patch(patches.Rectangle((ke - 0.5, min(g["entry"], g["tp"])), n + 1 - ke, abs(g["tp"] - g["entry"]),
+        # از خودِ نقطه‌ی ورود به جلو (کاربر، ۱۲ دسامبر)؛ عکس ورود: رو به آینده، عکس TP: تا کندلی که TP را زد
+        xr = n - 0.5 if hit is not None else n + 7
+        ax.add_patch(patches.Rectangle((ke, min(g["entry"], g["tp"])), xr - ke, abs(g["tp"] - g["entry"]),
                                        facecolor="#22C55E", alpha=0.28, edgecolor="#16A34A", lw=1, zorder=4))
-        ax.add_patch(patches.Rectangle((ke - 0.5, min(g["entry"], g["sl"])), n + 1 - ke, abs(g["sl"] - g["entry"]),
+        ax.add_patch(patches.Rectangle((ke, min(g["entry"], g["sl"])), xr - ke, abs(g["sl"] - g["entry"]),
                                        facecolor="#EF4444", alpha=0.28, edgecolor="#DC2626", lw=1, zorder=4))
         draw_sessions(ax, w.index, sessions, y1)
-        for v, col, txt, x0 in ((g["sl"], "#DC2626", "SL", a), (g["entry"], "#2563EB", "Entry", ke - 0.5),
-                                (g["tp"], "#16A34A", "TP", ke - 0.5)):
-            ax.hlines(v, x0, n + 0.5, color=col, lw=2, zorder=7)
-            ax.text(n + 1.6, v, f"{txt} {self._fmt(v)}", color=col, fontsize=10.5, fontweight="bold", ha="left",
+        for v, col, txt in ((g["sl"], "#DC2626", "SL"), (g["entry"], "#2563EB", "Entry"), (g["tp"], "#16A34A", "TP")):
+            ax.hlines(v, ke, xr, color=col, lw=2, zorder=7)
+            ax.text(xr + 0.6, v, f"{txt} {self._fmt(v)}", color=col, fontsize=10.5, fontweight="bold", ha="left",
                     va="center", zorder=8, bbox=dict(facecolor=BG, edgecolor="none", pad=1.5))
         ax.plot(ke, g["entry"], "^" if s > 0 else "v", ms=8, color="#2563EB", zorder=9)
         if hit is not None:                              # TP خورد (کاربر، ۱۲ دسامبر)
             ax.plot(n - 1, g["tp"], "o", ms=11, color="#16A34A", markeredgecolor="white", zorder=10)
-            ax.text(n - 1, g["tp"], "  TP touched ✓", color="#15803D", fontsize=12, fontweight="bold",
-                    ha="right" if ke < n - 6 else "left", va="bottom" if s > 0 else "top", zorder=10,
+            ax.text(n - 1 - max(1.5, n * 0.015), g["tp"], "TP touched ✓", color="#15803D", fontsize=12, fontweight="bold",
+                    ha="right", va="bottom" if s > 0 else "top", zorder=10,
                     bbox=dict(facecolor=BG, edgecolor="#16A34A", pad=2.5))
         step = max(1, n // 9)
         ax.set_xticks(range(0, n, step))
         ax.set_xticklabels([d.strftime("%H:%M") for d in w.index.tz_convert(TEHRAN)[::step]], fontsize=9)
-        ax.set_xlim(-1, n + 11)
+        ax.set_xlim(-1, max(n + 11, xr + 10, n * 1.13))
         ax.set_ylim(y0, y1)
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
@@ -368,7 +369,7 @@ class BiasGapWatch:
             else:
                 x0 = -1
             if y0 <= v <= y1:
-                ax.hlines(v, x0, n + 11, color="#111827", lw=1.6, zorder=3)
+                ax.hlines(v, x0, n + 19, color="#111827", lw=1.6, zorder=3)
             label(v, name, "#111827", max(x0, 0))
         it = st.get("idm_t")
         if it:
@@ -386,7 +387,7 @@ class BiasGapWatch:
                 xt = hit[0] if hit else bt[-1]
                 ax.axvspan(bt[0] - 0.5, bt[-1] + 0.5, color=col, alpha=0.10, zorder=1)
             if y0 <= v <= y1:
-                ax.hlines(v, -1 if xi is None else xi, n + 11 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
+                ax.hlines(v, -1 if xi is None else xi, n + 19 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
                 if xi is not None:
                     ax.plot(xi, v, "o", ms=8, color=col, zorder=9)
                 if xt is not None:
