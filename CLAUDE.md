@@ -124,6 +124,14 @@ only by a candle CLOSE beyond it and a wick does not move the valid high/low; `/
 BOS / CHoCH always need a close. `bias_state(..., close_only=True)`, `BiasGapWatch(close_only=…)`, chats grouped by
 (htf, ltf, close_only); `close_subs.json` + env `CLOSE_CHAT_IDS` (lost on redeploy). Backtest: no difference (GOLD_FINDINGS).
 **Deployed 11 Dec (RR box, sessions, M5 B/C picture, /tf, /close).**
+(7) **Valid + inducement on the M1 signal picture (12 Dec, user: "in M5 downtrend I have a valid low — the M1 picture
+must show where it is; and the inducement (high) that was taken, telling me we entered the correction"):** `bias_state`
+returns `valid` (idx, price, side) = last valid high/low (wick-moved) and `idm` (idx, price, taking idx, side) = last
+inducement taken; `state_at` adds `valid_t` / `idm_t` (structure-candle times). `picture` → `_draw_struct_points`: black
+line "M5 valid low/high <price>" + grey highlight of that M5 candle's M1 candles; pink dot + dashed line "M5 inducement
+<price> taken → correction" to the M1 candle that took it (orange arrow) + pink highlight of the taking M5 candle.
+Outside the 70 candles → only the price line + label (user); far outside the y-range → ▲/▼ text. Caption lines ⚫ / 🩷.
+Always the LAST valid / taken inducement (user did not answer "always or only in WAIT"; signals only fire outside WAIT).
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 

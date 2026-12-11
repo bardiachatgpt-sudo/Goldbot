@@ -98,7 +98,15 @@ class BiasGapWatch:
         w = m5[m5.index + pd.Timedelta(minutes=self.htf) <= t]
         if len(w) < 50:
             return None
-        return bias_state(w["High"].values, w["Low"].values, w["Close"].values, close_only=self.close_only)
+        st = bias_state(w["High"].values, w["Low"].values, w["Close"].values, close_only=self.close_only)
+        if st:                                           # اندیس‌ها → زمان کندل ساختار (برای کشیدن روی تایم پایین)
+            if st.get("valid"):
+                i, v, sd = st["valid"]
+                st["valid_t"] = (w.index[i], v, sd)
+            if st.get("idm"):
+                i, v, k, sd = st["idm"]
+                st["idm_t"] = (w.index[i], v, w.index[k], sd)
+        return st
 
     def _swing(self, h, l, k, side, E):
         """نزدیک‌ترین سوینگ پشت ورود؛ k = کندل ورود (همسایه‌ی راست سوینگ باید بسته باشد → از k−2)."""
@@ -182,7 +190,20 @@ class BiasGapWatch:
                 f"🛑 SL {self._fmt(g['sl'])}\n"
                 f"🎯 TP {self._fmt(g['tp'])} (1:1 · risk ${g['risk']:.2f})\n"
                 f"📦 {self.H} structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}\n"
+                + self._points_caption(st) +
                 f"🕒 {when} Tehran · {g['session']} · gap {self._fmt(g['gap_lo'])}–{self._fmt(g['gap_hi'])}")
+
+    def _points_caption(self, st):
+        out = ""
+        if st.get("valid_t"):
+            t0, v, sd = st["valid_t"]
+            out += (f"⚫ {self.H} valid {'high' if sd > 0 else 'low'} {self._fmt(v)} "
+                    f"({t0.tz_convert(TEHRAN):%H:%M} candle)\n")
+        if st.get("idm_t"):
+            t0, v, tk, sd = st["idm_t"]
+            out += (f"🩷 {self.H} inducement {self._fmt(v)} ({t0.tz_convert(TEHRAN):%H:%M}) taken at "
+                    f"{tk.tz_convert(TEHRAN):%H:%M} → correction\n")
+        return out
 
     def picture(self, g, sessions=None):
         import matplotlib
@@ -202,6 +223,11 @@ class BiasGapWatch:
             lo = min(lo, blo)
         if show_hi:
             hi = max(hi, bhi)
+        # کف/سقف Valid و اینداسمنتِ ردشده‌ی ساختار (کاربر، ۱۲ دسامبر): اگر قیمتش نزدیک است عکس آن را هم نشان بدهد
+        marks = [m for m in (st.get("valid_t"), st.get("idm_t")) if m]
+        for m in marks:
+            if lo - 1.5 * span <= m[1] <= hi + 1.5 * span:
+                lo, hi = min(lo, m[1]), max(hi, m[1])
         pad = (hi - lo) * 0.06 or 1.0
         fig, ax = plt.subplots(figsize=(12, 7), dpi=100)
         fig.patch.set_facecolor(BG)
@@ -229,6 +255,7 @@ class BiasGapWatch:
         if g1 >= 0 and g3 >= 0:
             ax.add_patch(patches.Rectangle((g1 - 0.5, g["gap_lo"]), g3 - g1 + 1, g["gap_hi"] - g["gap_lo"],
                                            facecolor=gc, alpha=0.45, edgecolor=gc, zorder=6))
+        self._draw_struct_points(ax, w, st, h, l, n, y0, y1, pad)
         a = max(w.index.searchsorted(g["sl_t"]) - 0.4, -0.5)
         ke = n - 1
         # جعبه‌ی ریسک / ریوارد مثل ابزار Long/Short تریدینگ‌ویو (کاربر، ۱۱ دسامبر): سبز تا TP، قرمز تا SL
@@ -261,6 +288,61 @@ class BiasGapWatch:
 
 
     # ------------------------------------------------------------ عکس ۵ دقیقه در BOS / CHoCH (کاربر، ۱۱ دسامبر)
+    def _bucket(self, w, t0):
+        """اندیس کندل‌های تایم پایین که داخل کندل ساختارِ شروع‌شده در t0 هستند (خالی اگر بیرون از عکس)."""
+        idx = w.index
+        return np.where((idx >= t0) & (idx < t0 + pd.Timedelta(minutes=self.htf)))[0]
+
+    def _draw_struct_points(self, ax, w, st, h, l, n, y0, y1, pad):
+        """کف/سقف Valid (خط مشکی + هایلایت همان کندل ساختار) و اینداسمنتِ ردشده (نقطه‌ی صورتی + خط‌چین تا کندل گیرنده).
+        اگر بیرون از کندل‌های عکس باشد فقط خط قیمت با برچسب (کاربر)."""
+        def label(v, txt, col, x=0.0):
+            if min(abs(v - st["lo"]), abs(v - st["hi"])) < (y1 - y0) * 0.03:
+                x = max(x, n * 0.4)                      # روی برچسب لبه‌ی باند نیفتد
+            if y0 <= v <= y1:
+                ax.text(x, v, txt, fontsize=9.5, color=col, fontweight="bold", va="bottom", zorder=9,
+                        bbox=dict(facecolor=BG, edgecolor="none", pad=1))
+            else:
+                up = v > y1
+                ax.text(n * 0.35, y1 - pad * 0.3 if up else y0 + pad * 0.3, f"{'▲' if up else '▼'} {txt}", fontsize=9.5,
+                        color=col, fontweight="bold", va="top" if up else "bottom", zorder=9)
+
+        vt = st.get("valid_t")
+        if vt:
+            t0, v, sd = vt
+            name = f"{self.H} valid {'high' if sd > 0 else 'low'} {self._fmt(v)}"
+            b = self._bucket(w, t0)
+            if len(b):
+                ax.axvspan(b[0] - 0.5, b[-1] + 0.5, color="#111827", alpha=0.08, zorder=1)
+                x0 = b[0] - 0.5
+            else:
+                x0 = -1
+            if y0 <= v <= y1:
+                ax.hlines(v, x0, n + 11, color="#111827", lw=1.6, zorder=3)
+            label(v, name, "#111827", max(x0, 0))
+        it = st.get("idm_t")
+        if it:
+            t0, v, tk, sd = it
+            col = "#E0607E"
+            name = f"{self.H} inducement {self._fmt(v)} taken → correction"
+            b = self._bucket(w, t0)
+            bt = self._bucket(w, tk)
+            xi = None
+            if len(b):
+                xi = b[int(np.argmin(np.abs((l if sd > 0 else h)[b] - v)))]
+            xt = None
+            if len(bt):                                   # کندل تایم پایین که سطح را گرفت
+                hit = [j for j in bt if (l[j] < v if sd > 0 else h[j] > v)]
+                xt = hit[0] if hit else bt[-1]
+                ax.axvspan(bt[0] - 0.5, bt[-1] + 0.5, color=col, alpha=0.10, zorder=1)
+            if y0 <= v <= y1:
+                ax.hlines(v, -1 if xi is None else xi, n + 11 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
+                if xi is not None:
+                    ax.plot(xi, v, "o", ms=8, color=col, zorder=9)
+                if xt is not None:
+                    ax.plot(xt, v, "v" if sd < 0 else "^", ms=9, color="#F97316", zorder=9)
+            label(v, name, col, 0 if xi is None else xi + 0.6)
+
     def m5_events(self, m5):
         """BOS / CHoCH تازه روی M5 (فقط آن‌ها؛ هر بار عکس نمی‌خواهد). خروجی: [(event, state)]."""
         if m5 is None or len(m5) < 50:
