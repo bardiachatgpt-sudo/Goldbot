@@ -23,6 +23,7 @@ MENU_RANGES = "📦 Range boxes"
 MENU_OTE = "🎯 OTE signals"
 MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
+SESSIONS_FILE = "sessions.json"          # ساعت سشن‌ها برای هر چت (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_FILE = "bias_subs.json"            # چت‌هایی که سیگنال گپ با ساختار M5 را روشن کرده‌اند (env BIAS_CHAT_IDS می‌ماند)
 OTE_FILE = "ote_subs.json"              # چت‌هایی که سیگنال OTE را روشن کرده‌اند (با دیپلوی پاک می‌شود؛ env OTE_CHAT_IDS می‌ماند)
 # هشدارهای لبه‌ی رنج و تغییر ساختار ۵ دقیقه (۲ دسامبر) هنوز تأیید نشده‌اند → پیش‌فرض خاموش
@@ -48,7 +49,9 @@ HELP = ("🔔 Gap alerts only.\n"
 BIAS_HELP = ("🧭 Gold 1-min gap signals in the direction of the 5-min BOS CHoCH structure.\n"
              "Tap 🧭 M5 structure gap signals to turn them on or off.\n"
              "Each signal = a picture at the entry with entry, SL, TP 1:1 and the 5-min structure band (from what price "
-             "to what price). Nothing while the structure says WAIT, nothing in the Off session.")
+             "to what price). Nothing while the structure says WAIT, nothing in the Off session.\n"
+             "On every M5 BOS or CHoCH: a 5-min picture with the last highs / lows (B = BOS, C = CHoCH).\n"
+             "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.")
 
 
 class Telegram:
@@ -62,6 +65,7 @@ class Telegram:
         self.runner_chats = self._load_alert_chats(RUNNER_FILE, "RUNNER_CHAT_IDS")
         self.ote_chats = self._load_alert_chats(OTE_FILE, "OTE_CHAT_IDS")
         self.bias_chats = self._load_alert_chats(BIAS_FILE, "BIAS_CHAT_IDS")
+        self.sessions = self._load_sessions()
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -150,21 +154,76 @@ class Telegram:
         if df is None:
             df = live_candles(watch.sym)
         for ev in watch.poll(df, m5):
-            cap = watch.caption(ev)
             print("bias signal", watch.sym, ev["side"], ev["t_entry"], ev["entry"], flush=True)
-            try:
-                png = watch.picture(ev)
-            except Exception as e:
-                print("bias picture error:", e)
-                png = None
-            for chat in list(self.bias_chats):
+            self._send_bias(lambda ss: watch.picture(ev, ss), watch.caption(ev), "bias")
+        if cache.get("m5_seen") is not m5:                  # BOS / CHoCH تازه روی M5 → عکس ۵ دقیقه (کاربر، ۱۱ دسامبر)
+            cache["m5_seen"] = m5
+            for ev, st in watch.m5_events(m5):
+                print("bias m5 event", watch.sym, ev[0], ev[1], flush=True)
+                self._send_bias(lambda ss: watch.m5_picture(m5, st, ev, ss), watch.m5_caption(ev, st), "bias m5")
+
+    def _send_bias(self, render, cap, label):
+        """یک عکس برای هر تنظیم سشن متفاوت (هر چت ساعت سشن خودش را دارد)."""
+        pics = {}
+        for chat in list(self.bias_chats):
+            ss = self.sessions.get(chat)
+            key = json.dumps(ss, sort_keys=True)
+            if key not in pics:
                 try:
-                    if png:
-                        self.bot.send_photo(chat, png, caption=cap)
-                    else:
-                        self.bot.send_message(chat, cap)
+                    pics[key] = render(ss)
                 except Exception as e:
-                    print("bias send error:", chat, e)
+                    print(f"{label} picture error:", e)
+                    pics[key] = None
+            try:
+                if pics[key]:
+                    self.bot.send_photo(chat, pics[key], caption=cap)
+                else:
+                    self.bot.send_message(chat, cap)
+            except Exception as e:
+                print(f"{label} send error:", chat, e)
+
+    def set_sessions(self, chat_id, text):
+        """/sessions london 11:30-20:30 · /sessions newyork 16:30-01:30 · /sessions stocks 18:00-00:30 ·
+        /sessions reset — ساعت تهران (کاربر، ۱۱ دسامبر)."""
+        from .bias_alerts import DEFAULT_SESSIONS, parse_hours
+        names = {"london": "London", "newyork": "New York", "ny": "New York", "stocks": "US stocks",
+                 "stock": "US stocks", "nyse": "US stocks"}
+        parts = text.split()[1:]
+        cur = dict(self.sessions.get(chat_id) or DEFAULT_SESSIONS)
+        msg = ""
+        if parts and parts[0].lower() == "reset":
+            self.sessions.pop(chat_id, None)
+            cur = dict(DEFAULT_SESSIONS)
+            msg = "↩️ Back to the default hours.\n"
+        elif len(parts) >= 2:
+            name = names.get(parts[0].lower().replace("-", "").replace("_", ""))
+            hm = parse_hours("".join(parts[1:]))
+            if not name or not hm:
+                msg = "⚠️ Write it like: /sessions london 11:30-20:30 (names: london, newyork, stocks)\n"
+            else:
+                cur[name] = "".join(parts[1:])
+                self.sessions[chat_id] = cur
+                msg = f"✅ {name} set to {cur[name]} Tehran.\n"
+        self._save_sessions()
+        lines = "\n".join(f"• {k}: {v}" for k, v in cur.items())
+        self.bot.send_message(chat_id, f"{msg}🕒 Session hours (Tehran time) on the pictures:\n{lines}\n\n"
+                                       "Change: /sessions london 11:30-20:30 · /sessions newyork 16:30-01:30 · "
+                                       "/sessions stocks 18:00-00:30 · /sessions reset")
+
+    def _save_sessions(self):
+        try:
+            with open(SESSIONS_FILE, "w") as f:
+                json.dump({str(k): v for k, v in self.sessions.items()}, f)
+        except Exception as e:
+            print("sessions file error:", e)
+
+    @staticmethod
+    def _load_sessions():
+        try:
+            with open(SESSIONS_FILE) as f:
+                return {int(k): v for k, v in json.load(f).items()}
+        except Exception:
+            return {}
 
     def ote_today(self, chat_id):
         """📊 OTE طلا امروز (از ۰۰:۰۰ تهران): چند ستاپ، چند ورود، چند TP / SL؛ بعد عکس هر معامله‌ی SL خورده."""
@@ -768,6 +827,10 @@ class Telegram:
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["sessions"])
+        def on_sessions(m):
+            self.set_sessions(m.chat.id, m.text or "")
+
         @bot.message_handler(commands=["bias"])
         def on_bias(m):                                          # /bias · /bias on · /bias off
             parts = m.text.split()
@@ -814,7 +877,8 @@ class Telegram:
             print("remove_webhook error:", e)
         try:                                     # منوی دستورها در تلگرام
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
-                                      types.BotCommand("bias", "🧭 M5 structure gap signals on/off")] if ONLY_BIAS else
+                                      types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
+                                      types.BotCommand("sessions", "🕒 Session hours (Tehran) on the pictures")] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),
                                       types.BotCommand("ote", "🎯 OTE signals on/off"),

@@ -19,6 +19,52 @@ from .bias import bias_name, bias_state
 from .config import TEHRAN, session_of
 from .gap import _r, find_gap, pip
 
+# سشن‌ها به ساعت تهران (کاربر، ۱۱ دسامبر: «ساعت را دستی وارد کنم، به ساعت ایران»). پیش‌فرض = زمستان (تهران UTC+3:30).
+DEFAULT_SESSIONS = {"London": "11:30-20:30", "New York": "16:30-01:30", "US stocks": "18:00-00:30"}
+SESSION_COLORS = {"London": "#2563EB", "New York": "#EA580C", "US stocks": "#7C3AED"}
+
+
+def parse_hours(txt):
+    """'11:30-20:30' → ((11, 30), (20, 30)) یا None."""
+    try:
+        a, b = txt.replace(" ", "").split("-")
+        f = lambda x: tuple(int(v) for v in x.split(":"))
+        (h1, m1), (h2, m2) = f(a), f(b)
+        if 0 <= h1 < 24 and 0 <= h2 < 24 and 0 <= m1 < 60 and 0 <= m2 < 60:
+            return (h1, m1), (h2, m2)
+    except Exception:
+        pass
+    return None
+
+
+def session_marks(index, sessions):
+    """زمان باز و بسته شدن هر سشن که داخل بازه‌ی index است: [(x, نام، "open"/"close")]."""
+    if index is None or not len(index):
+        return []
+    t0, t1 = index[0], index[-1]
+    step = (index[1] - index[0]) if len(index) > 1 else pd.Timedelta(minutes=1)
+    out = []
+    days = pd.date_range((t0 - pd.Timedelta(days=1)).tz_convert(TEHRAN).normalize(),
+                         (t1 + pd.Timedelta(days=1)).tz_convert(TEHRAN).normalize(), freq="D")
+    for name, hours in (sessions or DEFAULT_SESSIONS).items():
+        hm = parse_hours(hours)
+        if not hm:
+            continue
+        for d in days:
+            for (hh, mm), what in zip(hm, ("open", "close")):
+                ts = (d + pd.Timedelta(hours=hh, minutes=mm)).tz_convert("UTC")
+                if t0 <= ts <= t1 + step:
+                    out.append((index.searchsorted(ts) - 0.5, name, what))
+    return out
+
+
+def draw_sessions(ax, index, sessions, ytop):
+    for x, name, what in session_marks(index, sessions):
+        col = SESSION_COLORS.get(name, "#6B7280")
+        ax.axvline(x, color=col, lw=1.3, ls=":" if what == "close" else "-", alpha=0.8, zorder=3)
+        ax.text(x + 0.3, ytop, f"{name} {what}", color=col, fontsize=8.5, fontweight="bold", va="top", ha="left",
+                rotation=90, zorder=9)
+
 BG = "#E8F2FD"                   # آبی کم‌رنگ (کاربر، ۱۱ دسامبر: «جذاب‌تر»)
 MAX_WAIT = 30                    # کندل‌های بعد از کندل ۳ برای ورود
 PICTURE_BARS = 70
@@ -128,7 +174,7 @@ class BiasGapWatch:
                 f"📦 M5 structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}\n"
                 f"🕒 {when} Tehran · {g['session']} · gap {self._fmt(g['gap_lo'])}–{self._fmt(g['gap_hi'])}")
 
-    def picture(self, g):
+    def picture(self, g, sessions=None):
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.patches as patches
@@ -175,6 +221,12 @@ class BiasGapWatch:
                                            facecolor=gc, alpha=0.45, edgecolor=gc, zorder=6))
         a = max(w.index.searchsorted(g["sl_t"]) - 0.4, -0.5)
         ke = n - 1
+        # جعبه‌ی ریسک / ریوارد مثل ابزار Long/Short تریدینگ‌ویو (کاربر، ۱۱ دسامبر): سبز تا TP، قرمز تا SL
+        ax.add_patch(patches.Rectangle((ke - 0.5, min(g["entry"], g["tp"])), n + 1 - ke, abs(g["tp"] - g["entry"]),
+                                       facecolor="#22C55E", alpha=0.28, edgecolor="#16A34A", lw=1, zorder=4))
+        ax.add_patch(patches.Rectangle((ke - 0.5, min(g["entry"], g["sl"])), n + 1 - ke, abs(g["sl"] - g["entry"]),
+                                       facecolor="#EF4444", alpha=0.28, edgecolor="#DC2626", lw=1, zorder=4))
+        draw_sessions(ax, w.index, sessions, y1)
         for v, col, txt, x0 in ((g["sl"], "#DC2626", "SL", a), (g["entry"], "#2563EB", "Entry", ke - 0.5),
                                 (g["tp"], "#16A34A", "TP", ke - 0.5)):
             ax.hlines(v, x0, n + 0.5, color=col, lw=2, zorder=7)
@@ -191,6 +243,100 @@ class BiasGapWatch:
             sp.set_color("#A9CDF3")
         ax.set_title(f"{self.sym} M1 · {'BUY' if s > 0 else 'SELL'} · M5 BOS CHoCH {bias_name(st['bias'])} · "
                      f"{g['t_entry'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran", loc="left", fontweight="bold")
+        plt.tight_layout()
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", facecolor=BG)
+        plt.close(fig)
+        return buf.getvalue()
+
+
+    # ------------------------------------------------------------ عکس ۵ دقیقه در BOS / CHoCH (کاربر، ۱۱ دسامبر)
+    def m5_events(self, m5):
+        """BOS / CHoCH تازه روی M5 (فقط آن‌ها؛ هر بار عکس نمی‌خواهد). خروجی: [(event, state)]."""
+        if m5 is None or len(m5) < 50:
+            return []
+        st = bias_state(m5["High"].values, m5["Low"].values, m5["Close"].values)
+        if not st:
+            return []
+        evs = [(k, m5.index[i], lev, d) for k, i, lev, d in st["events"]]
+        last = getattr(self, "_m5_last", None)
+        self._m5_last = evs[-1][1] if evs else m5.index[-1]
+        if last is None:
+            return []
+        return [(e, st) for e in evs if e[1] > last and e[1] >= m5.index[-1] - pd.Timedelta(minutes=10)]
+
+    def m5_caption(self, ev, st):
+        kind, t, lev, d = ev
+        when = (t + pd.Timedelta(minutes=5)).tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
+        what = "BOS — trend goes on" if kind == "BOS" else "CHoCH — trend changed"
+        return (f"{'🔷' if kind == 'BOS' else '🔶'} M5 {what} · {self.sym}\n"
+                f"{'⬆️ up' if d > 0 else '⬇️ down'} · close beyond {self._fmt(lev)} · {when} Tehran\n"
+                f"🧭 Direction now: {bias_name(st['bias'])}\n"
+                f"📦 M5 structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}")
+
+    def m5_picture(self, m5, st, ev=None, sessions=None, bars=120):
+        """کندل‌های ۵ دقیقه، ۲–۳ جفت سقف/کف آخر ساختار (H / L)، B و C روی کندل BOS / CHoCH، باند، سشن‌ها."""
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.patches as patches
+        import matplotlib.pyplot as plt
+        n0 = len(m5)
+        off = max(0, n0 - bars)
+        w = m5.iloc[off:]
+        o, h, l, c = (w[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
+        n = len(w)
+        lo, hi = min(l.min(), st["lo"]), max(h.max(), st["hi"])
+        pad = (hi - lo) * 0.06 or 1.0
+        fig, ax = plt.subplots(figsize=(13, 7), dpi=100)
+        fig.patch.set_facecolor(BG)
+        ax.set_facecolor(BG)
+        y0, y1 = lo - pad, hi + pad * 3
+        ax.add_patch(patches.Rectangle((-1, st["lo"]), n + 8, st["hi"] - st["lo"], facecolor="#C7DBF2", alpha=0.5,
+                                       edgecolor="none", zorder=1))
+        for v, name in ((st["hi"], "high"), (st["lo"], "low")):
+            ax.hlines(v, -1, n + 7, color="#6B7280", lw=1.2, ls="--", zorder=2)
+            ax.text(n + 0.5, v, f"{self._fmt(v)}", fontsize=9, color="#374151", fontweight="bold",
+                    va="bottom" if name == "high" else "top", zorder=9)
+        for i in range(n):
+            up = c[i] >= o[i]
+            ax.vlines(i, l[i], h[i], color="black", lw=1, zorder=5)
+            ax.add_patch(patches.Rectangle((i - 0.33, min(o[i], c[i])), 0.66, max(abs(c[i] - o[i]), 1e-6),
+                                           facecolor="white" if up else "black", edgecolor="black", lw=0.9, zorder=5))
+        H5, L5 = m5["High"].values, m5["Low"].values
+        for sd, a, b in st["pairs"][-3:]:                  # ۲–۳ جفت سقف و کف آخر
+            for idx in (a, b):
+                x = idx - off
+                if x < 0:
+                    continue
+                is_high = (idx == a and sd < 0) or (idx == b and sd > 0)
+                y = H5[idx] if is_high else L5[idx]
+                ax.plot(x, y, "o", ms=8, color="#DC2626" if is_high else "#16A34A", zorder=8)
+                ax.text(x, y + (pad * 0.35 if is_high else -pad * 0.35), f"{'H' if is_high else 'L'} {self._fmt(y)}",
+                        ha="center", va="bottom" if is_high else "top", fontsize=8.5, fontweight="bold",
+                        color="#DC2626" if is_high else "#16A34A", zorder=9)
+        for kind, i, lev, d in st["events"]:                # B و C روی کندل شکست، با خط سطح شکسته‌شده
+            x = i - off
+            if x < 0:
+                continue
+            col = "#1D4ED8" if kind == "BOS" else "#C026D3"
+            src = max(0, x - 12)
+            ax.hlines(lev, src, x, color=col, lw=1.6, zorder=6)
+            ax.text(x + 1.3, lev, "B" if kind == "BOS" else "C", ha="left", va="center",
+                    fontsize=13, fontweight="bold", color=col, zorder=10,
+                    bbox=dict(facecolor="white", edgecolor=col, boxstyle="circle,pad=0.2"))
+        draw_sessions(ax, w.index, sessions, y1)
+        step = max(1, n // 10)
+        ax.set_xticks(range(0, n, step))
+        ax.set_xticklabels([d.strftime("%H:%M") for d in w.index.tz_convert(TEHRAN)[::step]], fontsize=9)
+        ax.set_xlim(-1, n + 7)
+        ax.set_ylim(y0, y1)
+        ax.grid(color="#D6E3F2")
+        for sp in ax.spines.values():
+            sp.set_color("#A9CDF3")
+        title = f"{self.sym} M5 · BOS CHoCH · direction {bias_name(st['bias'])}"
+        if ev:
+            title += f" · {ev[0]} {(ev[1] + pd.Timedelta(minutes=5)).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran"
+        ax.set_title(title, loc="left", fontweight="bold")
         plt.tight_layout()
         buf = io.BytesIO()
         fig.savefig(buf, format="png", facecolor=BG)

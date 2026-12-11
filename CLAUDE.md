@@ -105,7 +105,17 @@ once per new M5 bar (`Telegram.bias_tick`). Replay on broker data: ~70–80 sign
 **11 Dec later — THE BOT IS ONLY 🧭 NOW** (user: "I don't want OTE any more, only this; light-blue background is nicer"):
 `ONLY_BIAS` (env, default 1): bottom bar = only 🧭, /start shows `BIAS_HELP`, /alerts /ote /today answer with the 🧭 help,
 the loop runs only `bias_tick` (🔔 gap alerts, 📦, 🎯 OTE, 📊, BTC all off — code kept; env ONLY_BIAS=0 brings them
-back). 🧭 picture background light blue #E8F2FD, M5 band #C7DBF2.
+back). 🧭 picture background light blue #E8F2FD, M5 band #C7DBF2. **Deployed 11 Dec.**
+**11 Dec (user's friend's notes, forwarded):** (1) RISK/REWARD box on the M1 signal (green entry→TP, red entry→SL, like
+TradingView's position tool). (2) Session lines on the pictures, hours in TEHRAN time set by hand per chat:
+`/sessions london 11:30-20:30` · `newyork 16:30-01:30` · `stocks 18:00-00:30` · `reset` (defaults = winter;
+`sessions.json`, lost on redeploy; `bias_alerts.DEFAULT_SESSIONS`, `draw_sessions`: solid line = open, dotted = close).
+(3) On every NEW M5 BOS / CHoCH (only those) a 5-min PICTURE (`m5_events`, `m5_picture`, `m5_caption`): last 120 M5
+candles, band, the last 3 structure pairs (red H / green L dots with prices = trend start + valid point of each cycle,
+`bias_state` now returns `pairs` and `events`), a line at the broken level with a circled "B" (BOS) / "C" (CHoCH).
+Replay 28 Oct: 6 M5 events, 70 M1 signals. (4) Close-only BOS/CHoCH tested → no better (GOLD_FINDINGS), not coded.
+(5) OPEN: the friend wants a SEPARATE bot where structure TF and trigger TF are chosen — needs a new BotFather token;
+could run in the same Render service (one free service only).
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 

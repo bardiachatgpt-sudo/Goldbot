@@ -193,3 +193,8 @@ Same bias engine as `bias_gap.py`, gaps + entry + swing stop on the trigger TF (
 | H1 > M5  | 3,194 (69/wk) / 50% / −17R, 4/11, stop $9.5 | 3,143 / +17R | 2,861 / −45R | 3,185 / −120R |
 | M15 > M5 | 3,418 (74/wk) / 50% / −48R, 3/11 | 3,074 / +60R | 2,744 / −62R | 3,402 / −89R |
 → H1 > M5 (the user's example) = no edge; AGAINST even slightly better. H1 > M15 WITH looks positive but t ≈ 1.4 (noise level).
+
+### BOS CHoCH "close only" vs wick (11 Dec, `research/bias_gap3.py`, CLOSE=1; user's friend: "BOS/CHoCH and the
+inducement only on an M5 CLOSE, a wick that comes back does not count")
+M5 structure + every M1 gap, 1R after spread: wick rule WITH 17,903 / 47% / −1,490R; close-only WITH 19,770 / 47% /
+−1,697R (0/11 months either way; WAIT share 30% → 23%). → no difference in win rate; both negative.
