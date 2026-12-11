@@ -19,7 +19,7 @@ def bias_state(h, l, c, stop_gap=1, close_only=False):
     side, pos, guard = 1, int(np.argmin(l[:20])), 0
     bias, why, at = 1, "start", pos
     events, pairs = [], []
-    valid = idm = None           # آخرین Valid (اندیس، قیمت، سمت) و آخرین اینداسمنتِ ردشده (اندیس، قیمت، کندل گیرنده، سمت)       # BOS/CHoCH: (نوع، کندل، سطح شکسته، جهت حرکت) · جفت‌ها: (side, اندیس شروع، اندیس Valid)
+    valid = idm = cur = None     # cur = اینداسمنت فاز فعلی (آخری، هنوز رد نشده): (اندیس، قیمت، جهت حرکت فاز)           # آخرین Valid (اندیس، قیمت، سمت) و آخرین اینداسمنتِ ردشده (اندیس، قیمت، کندل گیرنده، سمت)       # BOS/CHoCH: (نوع، کندل، سطح شکسته، جهت حرکت) · جفت‌ها: (side, اندیس شروع، اندیس Valid)
 
     def co(d):
         return (h, l, c) if d > 0 else (-l, -h, -c)
@@ -54,6 +54,8 @@ def bias_state(h, l, c, stop_gap=1, close_only=False):
             bias, why, at = side, "CHoCH", flip
             continue
         if b is None:
+            if last is not None:                           # فاز صعودی → کف اینداسمنتی، نزولی → سقف (کاربر، ۱۲ دسامبر)
+                cur = (last, float(l[last] if side > 0 else h[last]), side)
             break
         bias, why, at = 0, "inducement taken", b
         idm = (last, float(l[last] if side > 0 else h[last]), b, side)
@@ -110,7 +112,7 @@ def bias_state(h, l, c, stop_gap=1, close_only=False):
     ext = pos + int(np.argmax(h[pos:])) if side > 0 else pos + int(np.argmin(l[pos:]))
     pairs.append((side, pos, ext))                          # جفت جاری (شروع روند → اکستریم تا الان)
     return {"bias": bias, "why": why, "at": at, "side": side, "pos": pos, "lo": lo, "hi": hi,
-            "events": events, "pairs": pairs, "valid": valid, "idm": idm}
+            "events": events, "pairs": pairs, "valid": valid, "idm": idm, "cur_idm": cur}
 
 
 def bias_name(b):

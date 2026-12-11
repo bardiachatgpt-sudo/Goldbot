@@ -107,6 +107,9 @@ class BiasGapWatch:
             if st.get("idm"):
                 i, v, k, sd = st["idm"]
                 st["idm_t"] = (w.index[i], v, w.index[k], sd)
+            if st.get("cur_idm"):
+                i, v, sd = st["cur_idm"]
+                st["cur_t"] = (w.index[i], v, sd)
         return st
 
     def _swing(self, h, l, k, side, E):
@@ -244,6 +247,10 @@ class BiasGapWatch:
             t0, v, tk, sd = st["idm_t"]
             out += (f"🩷 {self.H} inducement {self._fmt(v)} ({t0.tz_convert(TEHRAN):%H:%M}) taken at "
                     f"{tk.tz_convert(TEHRAN):%H:%M} → correction\n")
+        if st.get("cur_t"):
+            t0, v, sd = st["cur_t"]
+            out += (f"🟣 {self.H} moving {'UP → inducement LOW' if sd > 0 else 'DOWN → inducement HIGH'} "
+                    f"{self._fmt(v)} ({t0.tz_convert(TEHRAN):%H:%M})\n")
         return out
 
     def picture(self, g, sessions=None):
@@ -265,7 +272,7 @@ class BiasGapWatch:
         if show_hi:
             hi = max(hi, bhi)
         # کف/سقف Valid و اینداسمنتِ ردشده‌ی ساختار (کاربر، ۱۲ دسامبر): اگر قیمتش نزدیک است عکس آن را هم نشان بدهد
-        marks = [m for m in (st.get("valid_t"), st.get("idm_t")) if m]
+        marks = [m for m in (st.get("valid_t"), st.get("idm_t"), st.get("cur_t")) if m]
         for m in marks:
             if lo - 1.5 * span <= m[1] <= hi + 1.5 * span:
                 lo, hi = min(lo, m[1]), max(hi, m[1])
@@ -386,6 +393,24 @@ class BiasGapWatch:
                 hit = [j for j in bt if (l[j] < v if sd > 0 else h[j] > v)]
                 xt = hit[0] if hit else bt[-1]
                 ax.axvspan(bt[0] - 0.5, bt[-1] + 0.5, color=col, alpha=0.10, zorder=1)
+            if y0 <= v <= y1:
+                ax.hlines(v, -1 if xi is None else xi, n + 19 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
+                if xi is not None:
+                    ax.plot(xi, v, "o", ms=8, color=col, zorder=9)
+                if xt is not None:
+                    ax.plot(xt, v, "v" if sd < 0 else "^", ms=9, color="#F97316", zorder=9)
+            label(v, name, col, 0 if xi is None else xi + 0.6)
+        ct = st.get("cur_t")
+        if ct:                                           # اینداسمنت فاز فعلی: صعودی = کف، نزولی = سقف (فقط آخری)
+            t0, v, sd = ct
+            col = "#7C3AED"
+            b = self._bucket(w, t0)
+            xi = b[int(np.argmin(np.abs((l if sd > 0 else h)[b] - v)))] if len(b) else None
+            after = np.where(w.index >= t0 + pd.Timedelta(minutes=self.htf))[0]
+            took = [j for j in after if (l[j] < v if sd > 0 else h[j] > v)]
+            xt = took[0] if took else None
+            name = (f"{self.H} inducement {'LOW' if sd > 0 else 'HIGH'} {self._fmt(v)} "
+                    f"({'up' if sd > 0 else 'down'} move) · {'TAKEN' if xt is not None else 'not taken'}")
             if y0 <= v <= y1:
                 ax.hlines(v, -1 if xi is None else xi, n + 19 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
                 if xi is not None:
