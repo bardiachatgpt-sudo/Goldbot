@@ -143,7 +143,7 @@ caption `tp_caption` (+1R $, entry → TP, SL was, minutes after the entry). Onl
 RR box (user 12 Dec: "the box must start from the entry point onward"): box and Entry/SL/TP lines start AT the entry
 candle (x = entry, no line back to the swing any more); entry picture → box reaches 7 candles into the future; TP
 picture → box ends at the TP candle; price labels right of the box.
-(9) **Current-phase inducement on the M1 signal picture (12 Dec, user: "bearish trend/correction → I look for inducement
+(9) **[Deployed 12 Dec with (7), (8), RR box from the entry] Current-phase inducement on the M1 signal picture (12 Dec, user: "bearish trend/correction → I look for inducement
 HIGHS, bullish → inducement LOWS; draw only the last one"):** `bias_state` returns `cur_idm` (idx, price, side) = the last
 confirmed, not-yet-taken pullback end of the phase running now (up move → low, down move → high); `state_at` → `cur_t`.
 Picture: purple #7C3AED dot + dashed line "M5 inducement LOW/HIGH <price> (up/down move) · TAKEN/not taken" (to the
