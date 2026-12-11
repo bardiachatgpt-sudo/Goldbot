@@ -102,6 +102,10 @@ ENTRY: last 70 M1 candles, gap box, Entry (blue) / SL (red) / TP (green) lines w
 "M5 structure high/low" (edge too far → arrow text); caption entry / SL / TP / risk / band / time. M5 fetched (1000)
 once per new M5 bar (`Telegram.bias_tick`). Replay on broker data: ~70–80 signals a day (research: no edge after spread).
 **OTE = text only since 11 Dec** (user: "no more pictures for OTE"): signals and 📊 today (no loser pictures).
+**11 Dec later — THE BOT IS ONLY 🧭 NOW** (user: "I don't want OTE any more, only this; light-blue background is nicer"):
+`ONLY_BIAS` (env, default 1): bottom bar = only 🧭, /start shows `BIAS_HELP`, /alerts /ote /today answer with the 🧭 help,
+the loop runs only `bias_tick` (🔔 gap alerts, 📦, 🎯 OTE, 📊, BTC all off — code kept; env ONLY_BIAS=0 brings them
+back). 🧭 picture background light blue #E8F2FD, M5 band #C7DBF2.
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 

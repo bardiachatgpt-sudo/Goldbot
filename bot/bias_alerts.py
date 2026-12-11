@@ -19,7 +19,7 @@ from .bias import bias_name, bias_state
 from .config import TEHRAN, session_of
 from .gap import _r, find_gap, pip
 
-BG = "white"
+BG = "#E8F2FD"                   # آبی کم‌رنگ (کاربر، ۱۱ دسامبر: «جذاب‌تر»)
 MAX_WAIT = 30                    # کندل‌های بعد از کندل ۳ برای ورود
 PICTURE_BARS = 70
 
@@ -151,7 +151,7 @@ class BiasGapWatch:
         fig.patch.set_facecolor(BG)
         ax.set_facecolor(BG)
         y0, y1 = lo - pad, hi + pad * 2.5
-        ax.add_patch(patches.Rectangle((-1, max(blo, y0)), n + 12, min(bhi, y1) - max(blo, y0), facecolor="#E5E7EB",
+        ax.add_patch(patches.Rectangle((-1, max(blo, y0)), n + 12, min(bhi, y1) - max(blo, y0), facecolor="#C7DBF2",
                                        alpha=0.6, edgecolor="none", zorder=1))
         for v, shown, name in ((bhi, show_hi, "high"), (blo, show_lo, "low")):
             if shown:
@@ -179,14 +179,16 @@ class BiasGapWatch:
                                 (g["tp"], "#16A34A", "TP", ke - 0.5)):
             ax.hlines(v, x0, n + 0.5, color=col, lw=2, zorder=7)
             ax.text(n + 1.6, v, f"{txt} {self._fmt(v)}", color=col, fontsize=10.5, fontweight="bold", ha="left",
-                    va="center", zorder=8)
+                    va="center", zorder=8, bbox=dict(facecolor=BG, edgecolor="none", pad=1.5))
         ax.plot(ke, g["entry"], "^" if s > 0 else "v", ms=8, color="#2563EB", zorder=9)
         step = max(1, n // 9)
         ax.set_xticks(range(0, n, step))
         ax.set_xticklabels([d.strftime("%H:%M") for d in w.index.tz_convert(TEHRAN)[::step]], fontsize=9)
         ax.set_xlim(-1, n + 11)
         ax.set_ylim(y0, y1)
-        ax.grid(color="#EEF0F3")
+        ax.grid(color="#D6E3F2")
+        for sp in ax.spines.values():
+            sp.set_color("#A9CDF3")
         ax.set_title(f"{self.sym} M1 · {'BUY' if s > 0 else 'SELL'} · M5 BOS CHoCH {bias_name(st['bias'])} · "
                      f"{g['t_entry'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran", loc="left", fontweight="bold")
         plt.tight_layout()

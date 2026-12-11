@@ -13,7 +13,7 @@ from telebot import types
 from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
-VERSION = "gap alerts · gold 1-min and 5-min gaps · bitcoin on Saturday and Sunday · 🎯 OTE M15 signals (text) · 🧭 M1 gaps with the M5 BOS CHoCH structure"
+VERSION = "🧭 gold 1-min gap signals with the 5-min BOS CHoCH structure (only this)"
 MENU_STRUCTURE = "📐 Structure"
 MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
@@ -27,6 +27,9 @@ BIAS_FILE = "bias_subs.json"            # چت‌هایی که سیگنال گپ
 OTE_FILE = "ote_subs.json"              # چت‌هایی که سیگنال OTE را روشن کرده‌اند (با دیپلوی پاک می‌شود؛ env OTE_CHAT_IDS می‌ماند)
 # هشدارهای لبه‌ی رنج و تغییر ساختار ۵ دقیقه (۲ دسامبر) هنوز تأیید نشده‌اند → پیش‌فرض خاموش
 M5_ZONE_ALERTS = os.environ.get("M5_ZONE_ALERTS", "0") == "1"
+# کاربر، ۱۱ دسامبر: «OTE را دیگر نمی‌خواهم، فقط همین (🧭) باشد» → هشدار گپ 🔔، رنج 📦، OTE 🎯 و 📊 خاموش‌اند
+# (کدشان مانده؛ env ONLY_BIAS=0 همه را برمی‌گرداند).
+ONLY_BIAS = os.environ.get("ONLY_BIAS", "1") == "1"
 RANGE_OFF_FILE = "range_off.json"       # چت‌هایی که رنج‌ها را در هشدار خاموش کرده‌اند (پیش‌فرض روشن؛ با دیپلوی پاک می‌شود)
 RUNNER_FILE = "runner_subs.json"        # چت‌هایی که هشدار رانر را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
 ALERT_FILE = "alert_subs.json"          # چت‌هایی که هشدار گپ طلا را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
@@ -40,6 +43,12 @@ HELP = ("🔔 Gap alerts only.\n"
         "📊 OTE today: gold setups, entries, TP and SL since 00:00 Tehran.\n"
         "🧭 M5 structure gap signals: gold 1-min gap entries only in the direction of the 5-min BOS CHoCH structure — "
         "picture with entry, SL, TP and the 5-min structure band.")
+
+
+BIAS_HELP = ("🧭 Gold 1-min gap signals in the direction of the 5-min BOS CHoCH structure.\n"
+             "Tap 🧭 M5 structure gap signals to turn them on or off.\n"
+             "Each signal = a picture at the entry with entry, SL, TP 1:1 and the 5-min structure band (from what price "
+             "to what price). Nothing while the structure says WAIT, nothing in the Off session.")
 
 
 class Telegram:
@@ -61,6 +70,9 @@ class Telegram:
     def menu(self):
         """دکمه‌ی ثابت پایین چت."""
         kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
+        if ONLY_BIAS:
+            kb.add(types.KeyboardButton(MENU_BIAS))
+            return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
         kb.add(types.KeyboardButton(MENU_OTE))             # سیگنال OTE ۱۵ دقیقه، جدا (کاربر، ۶ دسامبر)
@@ -369,6 +381,16 @@ class Telegram:
         from .bias_alerts import BiasGapWatch
         bias, bias_cache = BiasGapWatch(), {}
         while True:
+            if ONLY_BIAS:                                  # فقط 🧭 (کاربر، ۱۱ دسامبر)
+                try:
+                    if self.bias_chats:
+                        self.bias_tick(bias, bias_cache)
+                    else:
+                        bias.last_closed, bias.pend = None, None
+                except Exception as e:
+                    print("bias alert error:", e)
+                time.sleep(ALERT_POLL)
+                continue
             try:
                 self.btc_tick(btc1, btc5)
             except Exception as e:
@@ -720,19 +742,29 @@ class Telegram:
 
         @bot.message_handler(commands=["start", "help"])
         def on_start(m):
-            bot.send_message(m.chat.id, f"{HELP}\n\n🆕 Version: {VERSION}", reply_markup=self.menu())
+            bot.send_message(m.chat.id, f"{BIAS_HELP if ONLY_BIAS else HELP}\n\n🆕 Version: {VERSION}",
+                             reply_markup=self.menu())
 
         @bot.message_handler(commands=["alerts"])
         def on_alerts(m):                                        # /alerts · /alerts on · /alerts off
+            if ONLY_BIAS:
+                bot.send_message(m.chat.id, BIAS_HELP, reply_markup=self.menu())
+                return
             parts = m.text.split()
             self.toggle_alerts(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
         @bot.message_handler(commands=["today"])
         def on_today(m):                                         # /today = همان دکمه‌ی 📊
+            if ONLY_BIAS:
+                bot.send_message(m.chat.id, BIAS_HELP, reply_markup=self.menu())
+                return
             self.ote_today(m.chat.id)
 
         @bot.message_handler(commands=["ote"])
         def on_ote(m):                                           # /ote · /ote on · /ote off
+            if ONLY_BIAS:
+                bot.send_message(m.chat.id, BIAS_HELP, reply_markup=self.menu())
+                return
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
@@ -743,6 +775,12 @@ class Telegram:
 
         @bot.message_handler(func=lambda m: True)
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
+            if ONLY_BIAS:
+                if (m.text or "").strip() == MENU_BIAS:
+                    self.toggle_bias(m.chat.id)
+                else:
+                    bot.send_message(m.chat.id, BIAS_HELP, reply_markup=self.menu())
+                return
             if (m.text or "").strip() == MENU_ALERTS:
                 self.toggle_alerts(m.chat.id)
                 return
@@ -776,6 +814,8 @@ class Telegram:
             print("remove_webhook error:", e)
         try:                                     # منوی دستورها در تلگرام
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
+                                      types.BotCommand("bias", "🧭 M5 structure gap signals on/off")] if ONLY_BIAS else
+                                     [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),
                                       types.BotCommand("ote", "🎯 OTE signals on/off"),
                                       types.BotCommand("today", "📊 OTE today: entries, TP, SL"),

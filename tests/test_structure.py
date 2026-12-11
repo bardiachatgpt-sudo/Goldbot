@@ -136,8 +136,7 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🔔 Gold gap alerts", "📦 Range boxes", "🎯 OTE signals", "📊 OTE today",
-                          "🧭 M5 structure gap signals"])   # هشدار گپ + رنج‌ها + OTE
+                         ["🧭 M5 structure gap signals"])   # فقط 🧭 (کاربر، ۱۱ دسامبر)
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
