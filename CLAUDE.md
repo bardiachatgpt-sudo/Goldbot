@@ -132,6 +132,14 @@ line "M5 valid low/high <price>" + grey highlight of that M5 candle's M1 candles
 <price> taken → correction" to the M1 candle that took it (orange arrow) + pink highlight of the taking M5 candle.
 Outside the 70 candles → only the price line + label (user); far outside the y-range → ▲/▼ text. Caption lines ⚫ / 🩷.
 Always the LAST valid / taken inducement (user did not answer "always or only in WAIT"; signals only fire outside WAIT).
+User 12 Dec: drop the "inducement taken" message idea ("forget these").
+(8) **TP touched picture (12 Dec, user: "when TP is hit, a picture with the TradingView risk/reward on the chart"):**
+`BiasGapWatch.open` keeps every entered signal; `exits(df)` (called in `bias_tick` before `poll`, every 15 s incl. the
+forming candle) checks candles AFTER the entry candle: SL hit → dropped silently, TP hit → event (a candle hitting both =
+SL); open > 12 h → dropped. Picture = the same `picture()` with `hit_t`: window from 10 candles before the entry to the
+hit candle, RR box from the entry candle to the hit candle, green dot + "TP touched ✓", title "TP touched · …";
+caption `tp_caption` (+1R $, entry → TP, SL was, minutes after the entry). Only TP is announced (not SL). Replay 28 Oct:
+70 signals, 36 TP pictures.
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 

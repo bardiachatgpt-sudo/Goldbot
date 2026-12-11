@@ -87,6 +87,7 @@ class BiasGapWatch:
         self.last_closed = None
         self.last = None             # آخرین گپ (زنجیره)
         self.pend = None             # گپ منتظر ورود
+        self.open = []               # سیگنال‌های واردشده، منتظر TP یا SL (کاربر، ۱۲ دسامبر: «تیپی خورد → عکس»)
 
     def _fmt(self, x):
         return f"{x:.2f}"
@@ -178,7 +179,47 @@ class BiasGapWatch:
         risk = abs(E - sl)
         tp = _r(E + risk if s > 0 else E - risk)
         w = df.iloc[max(0, k + 1 - PICTURE_BARS):k + 1]
-        return dict(p, entry=E, sl=sl, tp=tp, risk=risk, sl_t=t[j], t_entry=t[k], session=sess, st=st, window=w)
+        g = dict(p, entry=E, sl=sl, tp=tp, risk=risk, sl_t=t[j], t_entry=t[k], session=sess, st=st, window=w)
+        self.open.append(g)
+        return g
+
+    def exits(self, df):
+        """معامله‌های باز: اولین کندل بعد از کندل ورود که به TP یا SL رسید. فقط TP خبر داده می‌شود (عکس «TP touched»)؛
+        کندلی که هر دو را زد = SL. کندل در حال تشکیل هم چک می‌شود، پس TP همان لحظه اعلام می‌شود."""
+        if df is None or not len(df) or not self.open:
+            return []
+        h, l = df["High"].values.astype(float), df["Low"].values.astype(float)
+        t = df.index
+        out, keep = [], []
+        for g in self.open:
+            s = g["side"]
+            done = None
+            for j in np.where(t > g["t_entry"])[0]:
+                sl_hit = l[j] <= g["sl"] if s > 0 else h[j] >= g["sl"]
+                tp_hit = h[j] >= g["tp"] if s > 0 else l[j] <= g["tp"]
+                if sl_hit or tp_hit:
+                    done = ("SL" if sl_hit else "TP", j)
+                    break
+            if done is None:
+                if t[-1] - g["t_entry"] < pd.Timedelta(hours=12):
+                    keep.append(g)
+                continue
+            kind, j = done
+            if kind == "TP":
+                ie = int(np.searchsorted(t, g["t_entry"]))
+                a = max(0, min(ie - 10, j + 1 - PICTURE_BARS))
+                out.append(dict(g, hit_t=t[j], window=df.iloc[a:j + 1]))
+        self.open = keep
+        return out
+
+    def tp_caption(self, g):
+        s = g["side"]
+        when = g["hit_t"].tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
+        mins = int((g["hit_t"] - g["t_entry"]).total_seconds() // 60)
+        return (f"✅ TP touched · {'🟢 BUY' if s > 0 else '🔴 SELL'} · {self.sym} {self.L} · +1R (${g['risk']:.2f})\n"
+                f"Entry {self._fmt(g['entry'])} → TP {self._fmt(g['tp'])} · SL was {self._fmt(g['sl'])}\n"
+                f"🕒 {when} Tehran · {mins} min after the entry "
+                f"({g['t_entry'].tz_convert(TEHRAN):%H:%M})")
 
     # ------------------------------------------------------------ پیام و عکس
     def caption(self, g):
@@ -257,7 +298,9 @@ class BiasGapWatch:
                                            facecolor=gc, alpha=0.45, edgecolor=gc, zorder=6))
         self._draw_struct_points(ax, w, st, h, l, n, y0, y1, pad)
         a = max(w.index.searchsorted(g["sl_t"]) - 0.4, -0.5)
-        ke = n - 1
+        hit = g.get("hit_t")
+        ke = int(w.index.get_indexer([g["t_entry"]])[0]) if hit is not None else n - 1
+        ke = n - 1 if ke < 0 else ke
         # جعبه‌ی ریسک / ریوارد مثل ابزار Long/Short تریدینگ‌ویو (کاربر، ۱۱ دسامبر): سبز تا TP، قرمز تا SL
         ax.add_patch(patches.Rectangle((ke - 0.5, min(g["entry"], g["tp"])), n + 1 - ke, abs(g["tp"] - g["entry"]),
                                        facecolor="#22C55E", alpha=0.28, edgecolor="#16A34A", lw=1, zorder=4))
@@ -270,6 +313,11 @@ class BiasGapWatch:
             ax.text(n + 1.6, v, f"{txt} {self._fmt(v)}", color=col, fontsize=10.5, fontweight="bold", ha="left",
                     va="center", zorder=8, bbox=dict(facecolor=BG, edgecolor="none", pad=1.5))
         ax.plot(ke, g["entry"], "^" if s > 0 else "v", ms=8, color="#2563EB", zorder=9)
+        if hit is not None:                              # TP خورد (کاربر، ۱۲ دسامبر)
+            ax.plot(n - 1, g["tp"], "o", ms=11, color="#16A34A", markeredgecolor="white", zorder=10)
+            ax.text(n - 1, g["tp"], "  TP touched ✓", color="#15803D", fontsize=12, fontweight="bold",
+                    ha="right" if ke < n - 6 else "left", va="bottom" if s > 0 else "top", zorder=10,
+                    bbox=dict(facecolor=BG, edgecolor="#16A34A", pad=2.5))
         step = max(1, n // 9)
         ax.set_xticks(range(0, n, step))
         ax.set_xticklabels([d.strftime("%H:%M") for d in w.index.tz_convert(TEHRAN)[::step]], fontsize=9)
@@ -278,8 +326,10 @@ class BiasGapWatch:
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
-        ax.set_title(f"{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · {self.H} BOS CHoCH {bias_name(st['bias'])} · "
-                     f"{g['t_entry'].tz_convert(TEHRAN):%a %d %b %H:%M} Tehran", loc="left", fontweight="bold")
+        head = "TP touched · " if hit is not None else ""
+        ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · {self.H} BOS CHoCH {bias_name(st['bias'])} · "
+                     f"{(hit if hit is not None else g['t_entry']).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
+                     loc="left", fontweight="bold")
         plt.tight_layout()
         buf = io.BytesIO()
         fig.savefig(buf, format="png", facecolor=BG)

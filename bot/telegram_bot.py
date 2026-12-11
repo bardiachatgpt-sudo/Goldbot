@@ -172,6 +172,9 @@ class Telegram:
             return
         if df is None or watch.ltf != 1:
             df = trigger_candles(watch.sym, watch.ltf)
+        for ev in watch.exits(df):                           # TP خورد → عکس با جعبه‌ی ریسک/ریوارد (کاربر، ۱۲ دسامبر)
+            print("bias TP", watch.H, watch.L, ev["side"], ev["t_entry"], ev["hit_t"], flush=True)
+            self._send_bias(lambda ss, ev=ev: watch.picture(ev, ss), watch.tp_caption(ev), "bias tp", chats)
         for ev in watch.poll(df, m5):
             print("bias signal", watch.H, watch.L, ev["side"], ev["t_entry"], ev["entry"], flush=True)
             self._send_bias(lambda ss: watch.picture(ev, ss), watch.caption(ev), "bias", chats)
