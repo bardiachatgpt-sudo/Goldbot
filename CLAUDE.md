@@ -148,6 +148,10 @@ HIGHS, bullish → inducement LOWS; draw only the last one"):** `bias_state` ret
 confirmed, not-yet-taken pullback end of the phase running now (up move → low, down move → high); `state_at` → `cur_t`.
 Picture: purple #7C3AED dot + dashed line "M5 inducement LOW/HIGH <price> (up/down move) · TAKEN/not taken" (to the
 M1 candle whose wick took it, orange arrow, else to the right edge). Caption "🟣 M5 moving UP → inducement LOW …".
+(10) **₿ Bitcoin on 🧭 on weekends (12 Dec, user: "Saturday and Sunday like today, Bitcoin too; deploy"):** `bias_ticks`
+adds BTCUSD groups only when `is_weekend_tehran` (Sat + Sun Tehran), same 🧭 subscribers and per-chat /tf /close,
+`BiasGapWatch("BTCUSD", sessions=False)` (24 h, no Off filter, session shows "Weekend"); key = (sym, htf, ltf, close).
+Not backtested on Bitcoin. **Deployed 12 Dec.**
 **The M5 edge / structure-change alerts of 2 Dec were never approved → switched OFF by
 default (env `M5_ZONE_ALERTS=1` turns them on)** so this deploy did not add them.
 

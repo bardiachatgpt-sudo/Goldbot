@@ -56,7 +56,8 @@ BIAS_HELP = ("🧭 Gold 1-min gap signals in the direction of the 5-min BOS CHoC
              "On every M5 BOS or CHoCH: a 5-min picture with the last highs / lows (B = BOS, C = CHoCH).\n"
              "🕯 /close on — structure by candle CLOSE only (wicks ignored) · /close off — wicks count (default).\n"
              "⏱ /tf — choose the structure and trigger timeframes, e.g. /tf H1 M5 (default M5 M1).\n"
-             "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.")
+             "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.\n"
+             "₿ Saturday and Sunday (Tehran): Bitcoin signals too, 24 hours.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -187,15 +188,21 @@ class Telegram:
     def bias_ticks(self, state):
         """برای هر جفت تایم که دست‌کم یک چت انتخابش کرده یک BiasGapWatch (کاربر، ۱۱ دسامبر: «روی همین ربات بگذار»)."""
         from .bias_alerts import BiasGapWatch
+        import pandas as pd
+        from .config import is_weekend_tehran
+        syms = ["XAUUSD"]
+        if is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # بیت‌کوین فقط شنبه و یکشنبه تهران، ۲۴ ساعته (کاربر، ۱۲ دسامبر)
+            syms.append("BTCUSD")
         groups = {}
-        for chat in list(self.bias_chats):
-            groups.setdefault(tuple(self.tfs.get(chat, DEFAULT_TF)) + (chat in self.close_chats,), []).append(chat)
+        for sym in syms:
+            for chat in list(self.bias_chats):
+                groups.setdefault((sym,) + tuple(self.tfs.get(chat, DEFAULT_TF)) + (chat in self.close_chats,), []).append(chat)
         for key in list(state):
             if key not in groups:
                 del state[key]                              # کسی این جفت را نمی‌خواهد: از نو شروع شود
         for key, chats in groups.items():
             if key not in state:
-                state[key] = (BiasGapWatch(htf=key[0], ltf=key[1], close_only=key[2]), {})
+                state[key] = (BiasGapWatch(key[0], sessions=key[0] != "BTCUSD", htf=key[1], ltf=key[2], close_only=key[3]), {})
             try:
                 self.bias_tick(*state[key], chats=chats)
             except Exception as e:
