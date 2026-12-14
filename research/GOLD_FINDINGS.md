@@ -210,3 +210,5 @@ Bot rules exactly (step(), live=False), gold Jan–Nov, no spread, outcome = fir
   M15 > M5 3,629 (~80/month) / median stop $9 / 1:1 50.0% −2R, 1:2 +28R (5/11 months +, Aug +64 Sep +60 carry it);
   spread ≈ $0.3 per trade ≈ −145R → negative. M15 > M1 18,617 / stop $3.7 / 47.6% / 1:1 −897R (1/11 months +),
   1:2 −663R, spread ≈ −1,900R more. → M15 > M5 is "zero before spread", M15 > M1 clearly loses.
+  Only the first 2 h of each session: M15 > M5 1,069 (~100/month) / 1:1 50.3% +6R, 1:2 −10R, spread ≈ −36R (4/11
+  months +); Tokyo 2 h 371 / 1:2 +22R (6/11, spread −12R → ≈ +10R, noise). M15 > M1 5,208 / 47.1% / 1:1 −305R (0/11).
