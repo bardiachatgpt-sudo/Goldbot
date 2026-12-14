@@ -8,8 +8,8 @@
   (کاربر، ۱۴ دسامبر؛ بدون داده‌ی ۱ دقیقه: کلوز همان کندل ۵ دقیقه).
 - در WAIT: بسته شدن زیر B → BOS، دوباره SELL · بسته شدن بالای HH → CHoCH، BUY ·
   کف بالاتر از B (سوینگ) و بعد بسته شدن بالای سقف C → BOS صعودی، BUY.
-- در WAIT تا آن موقع: آخرین سوینگ کف بالاتر (بالای B) → «به خرید فکر می‌کنیم» (BUY)،
-  آخرین سوینگ سقف پایین‌تر (زیر سقف C) → «به فروش فکر می‌کنیم» (SELL)؛ قبل از هر دو → WAIT.
+- کاربر ۱۴ دسامبر: اگر کندل ۵ دقیقه‌ی بعد از C فیک نشد → هر گپ ۱ دقیقه BUY (خلاف روند نزولی) تا یکی از
+  اتفاق‌های بالا (BOS پایین / BOS بالا / CHoCH)؛ در همان ۵ دقیقه‌ی بعد از C → WAIT.
 همه‌چیز در «مختصات روند صعودی» حساب می‌شود؛ برای نزولی قیمت‌ها منفی و سقف/کف جابه‌جا می‌شوند.
 """
 import numpy as np
@@ -70,6 +70,8 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 mode, wb, why, at = "trend", 0, "fake breakout", i
                 i += 1
                 continue
+            if i == ic + 1:                      # کندل بعد از C بدون فیک بسته شد → هر گپ خلاف روند (کاربر ۱۴ دسامبر)
+                wb, why, at = -side, "no fake breakout", i
             if C[i] > H[b]:                      # BOS در جهت روند (B همان قبل از این کندل)
                 events.append(("BOS", i, float(h[b] if side > 0 else l[b]), side))
                 A = ic + int(np.argmin(L[ic:i + 1]))
@@ -88,10 +90,8 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 why, at = "BOS", i
                 i += 1
                 continue
-            if sw_hi and j > ic and H[j] < H[b]:  # سقف پایین‌تر از B (در مختصات صعودی) → فکر خلاف روند
-                frozen, wb, why, at = True, -side, "lower high" if side > 0 else "higher low", i
-            elif sw_lo and j > ic and L[j] > L[ic:j].min():   # کف بالاتر از C → فکر در جهت روند
-                wb, why, at = side, "higher low" if side > 0 else "lower high", i
+            if sw_hi and j > ic and H[j] < H[b]:  # سوینگ خلاف روند بعد از C → سطح C ثابت می‌شود (BOS خلاف روند)
+                frozen = True
             if not frozen:
                 clev = min(clev, L[i])
         if H[i] > H[b]:
