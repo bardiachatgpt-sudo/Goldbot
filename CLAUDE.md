@@ -669,6 +669,25 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   pullback ends, pale correction candles + "correction" text. NO yellow dots, hollow circles, arrows, strips or "?".
   `research/msplain.py <days>` = the continuous engine drawn in that same style.
 
+## USER'S STRUCTURE ENGINE (14 Dec, user: "I want you to know this as MY structure engine") — M5 candles, NOT coded
+Taught with sketches (downtrend case; uptrend = mirror, not yet confirmed by the user). User: "don't do anything until I
+say" → only remember it.
+- Downtrend: HH (trend start) → lower highs … **A = the last lower high**, **B = the lower low (LL)** after it.
+- **C** = an M5 candle that CLOSES above A's HIGH (upper wick of A). A wick above A is not enough.
+- Then four scenarios (all need an M5 CLOSE, a wick never counts):
+  | scenario | what happens | result |
+  | 1 | a HIGHER LOW above B forms, then a close above **C's high** | **BOS up (buy)** |
+  | 2 | a close above **HH** (start of the downtrend) | **CHoCH** (trend turns up) |
+  | 3 | a close below **B** | **BOS down (sell)**, downtrend goes on |
+  | 4 | price stays between B and C | **WAIT** → wait for a higher low (think buy) or a lower high (think sell) |
+- **Fake-breakout exception:** C closed above A's high, and the VERY NEXT M5 candle after C (= the next 5 M1 candles,
+  the detail can be seen on M1) CLOSES below **A's LOW** (lower wick of A) → C was a fake breakout → keep thinking SELL
+  from there (no WAIT). If the next M5 candle does not do that → WAIT as in scenario 4.
+- Differences to the bot's `bias_state` (to discuss before any code): the bot goes WAIT when the inducement is taken by
+  a WICK (user's engine: C must CLOSE above A); the bot flips to BUY on a confirmed higher low alone (user: BUY only
+  after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
+  is new.
+
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
 back while highest high − lowest low ≤ 3 × ATR14; ≥ 15 candles; height ≥ 1 ATR; price visited the top 20% and the
