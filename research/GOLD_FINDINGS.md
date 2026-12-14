@@ -212,3 +212,7 @@ Bot rules exactly (step(), live=False), gold Jan–Nov, no spread, outcome = fir
   1:2 −663R, spread ≈ −1,900R more. → M15 > M5 is "zero before spread", M15 > M1 clearly loses.
   Only the first 2 h of each session: M15 > M5 1,069 (~100/month) / 1:1 50.3% +6R, 1:2 −10R, spread ≈ −36R (4/11
   months +); Tokyo 2 h 371 / 1:2 +22R (6/11, spread −12R → ≈ +10R, noise). M15 > M1 5,208 / 47.1% / 1:1 −305R (0/11).
+- Two-sided engine (no fake = trend flips, the new move's swing watched the same way; commit 77db4ad), Jan–Nov, no
+  spread (≈ $0.3 per trade shown apart): M5 > M1 21,400 / stop $3.7 / 47.8% / 1:1 −958R, 1:2 −728R (0–1/11 months +);
+  first 2 h of sessions 5,992 / 1:1 −339R; Tehran 15:30–17:30 1,986 / 1:1 −139R. M15 > M5 3,981 / stop $8.8 / 50.0% /
+  1:1 +3R, 1:2 −38R (5–6/11), spread ≈ −163R. → no better than the one-sided version; M1 trigger loses, M5 trigger ≈ 0.
