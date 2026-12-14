@@ -705,7 +705,7 @@ say" → only remember it.
   command list (session lines are not drawn any more). **Deployed 14 Dec.**
   **⚙️ Per-chat settings (14 Dec, user: "settings with defaults each user can change and test: pair, signal hours in
   Tehran per pair (e.g. gold 15:30–17:30, Dow 18:00–19:00), statement at 1:1 / 1:2 / any decimal like 1:1.47; caption
-  only GOLD SELL/BUY + Tehran time, no SL/TP; TP touched picture at the chosen RR"; NOT deployed yet):** `Telegram.prefs`
+  only GOLD SELL/BUY + Tehran time, no SL/TP; TP touched picture at the chosen RR"):** `Telegram.prefs`
   (`prefs.json`, lost on redeploy) = {syms, hours {sym: ['15:30-17:30', …]}, rr}; default `DEFAULT_PREFS` = gold + Dow,
   no hours (= every session except Off), RR 1. Button **⚙️ Settings** / `/settings` (inline: Gold ✅/❌, Dow ✅/❌, RR
   1/1.5/2/3, Reset; `/settings reset`), `/hours gold 15:30-17:30 [more]` / `/hours gold all`, `/rr 1.47`. Explicit hours
@@ -716,6 +716,12 @@ say" → only remember it.
   `GOLD SELL ✅ TP touched 1:1.47` / time; picture title starts "RR 1:x ·" / "TP touched 1:x ·". 📊 Statement uses the
   chat's RR (or `/statement 1.47`, inline 1:1 / 1.5 / 2 / 3 buttons), only the chat's syms and hours; R = TP × rr − SL.
   Simulated 28 Oct on broker data: chat gold 15:30–17:30 @1.47 → 8 signals, 6 TP pictures.
+  **Same day, user: "risk:reward PER PAIR inside the settings, like the hours; then deploy directly":** prefs `rr` =
+  {sym: number} (old single number still read; missing = 1), `Telegram.rr_of(chat, sym)`. ⚙️ Settings keyboard: Gold
+  ✅/❌ · Dow ✅/❌ / 🕒 Gold hours · 🕒 Dow hours / 🎯 Gold risk:reward · 🎯 Dow risk:reward / Reset. The 🕒 / 🎯 buttons
+  ask the user to TYPE the value (`Telegram.awaiting`, `take_typed`; Persian digits and "۱٫۴۷" accepted; "all" = every
+  session). Commands still work: `/hours gold 15:30-17:30`, `/rr gold 1.47`, `/rr 2` (both). Statement uses each pair's
+  RR (`/statement 1.47` = both). TP-touched only (no SL picture, as since 12 Dec). **Deployed 14 Dec.**
   **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
   (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
   candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry

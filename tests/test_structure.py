@@ -1182,3 +1182,28 @@ class PrefsTest(unittest.TestCase):
         self.assertFalse(tg.wants(1, "XAUUSD", t, "London+NY"))
         self.assertFalse(tg.wants(1, "US30", t, "London+NY"))
         self.assertTrue(tg.wants(1, "XAUUSD", pd.Timestamp("2026-12-14 14:45", tz="UTC"), "Off"))
+
+
+class PrefsRRTest(unittest.TestCase):
+    """ریسک به ریوارد جدا برای هر نماد و جواب تایپ‌شده بعد از دکمه (۱۴ دسامبر)."""
+
+    def test_rr_per_symbol(self):
+        from bot.telegram_bot import Telegram
+
+        class FB:
+            def send_message(self, *a, **k):
+                pass
+        tg = Telegram(None)
+        tg.bot, tg.prefs = FB(), {}
+        tg._save_json = lambda *a: None
+        self.assertEqual(tg.rr_of(5, "XAUUSD"), 1.0)
+        tg.awaiting[5] = ("rr", "XAUUSD")
+        self.assertTrue(tg.take_typed(5, "۱٫۴۷"))
+        self.assertEqual(tg.rr_of(5, "XAUUSD"), 1.47)
+        self.assertEqual(tg.rr_of(5, "US30"), 1.0)
+        tg.awaiting[5] = ("hours", "US30")
+        tg.take_typed(5, "18:00-19:00")
+        self.assertEqual(tg.pref(5)["hours"]["US30"], ["18:00-19:00"])
+        self.assertNotIn(5, tg.awaiting)
+        tg.prefs[6] = {"rr": 2.0}                          # نسخه‌ی قبلی: یک عدد
+        self.assertEqual(tg.rr_of(6, "US30"), 2.0)
