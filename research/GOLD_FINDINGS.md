@@ -206,3 +206,7 @@ Bot rules exactly (step(), live=False), gold Jan–Nov, no spread, outcome = fir
 - Only the first 2 hours after each session open (Tokyo 09–11 Tokyo, London 08–10 London, NY 08–10 NY): 5,347 / 48.0% /
   1:1 −219R, 1:1.5 −143R, 1:2 −88R (rest of the day 1:1 −567R). Tokyo 2 h 1,797 / 1:2 +40R (5/11 months +, +0.02R per
   trade, spread ≈ 0.1R per trade eats it), London 2 h 1:2 +3R, NY 2 h −131R (worst). → no edge in the opening hours either.
+- Structure M15 (engine) + trigger M5 / M1 (`research/engine_tf.py <htf> <ltf> <month>`, outcome on M1, no Off):
+  M15 > M5 3,629 (~80/month) / median stop $9 / 1:1 50.0% −2R, 1:2 +28R (5/11 months +, Aug +64 Sep +60 carry it);
+  spread ≈ $0.3 per trade ≈ −145R → negative. M15 > M1 18,617 / stop $3.7 / 47.6% / 1:1 −897R (1/11 months +),
+  1:2 −663R, spread ≈ −1,900R more. → M15 > M5 is "zero before spread", M15 > M1 clearly loses.
