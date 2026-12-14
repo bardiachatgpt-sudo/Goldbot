@@ -728,6 +728,11 @@ say" → only remember it.
   a 1-min close below A's low (uptrend: above A's high) → fake, back to the trend; no fake → bias = against the trend
   (BUY in a downtrend) until BOS (close beyond B) / BOS against / CHoCH; during those 5 min → WAIT. The old WAIT swing
   bias (higher low → BUY / lower high → SELL) removed; a counter swing still freezes level C. Both DEPLOYED 14 Dec. 28 Oct sim: 79 signals (43 sell / 36 buy), was 77.
+  **No fake = the trend FLIPS (14 Dec later, user: "in this move you must wait every moment for its return too, the swing
+  low"):** after the no-fake candle the side flips at once: new trend start = the old extreme (B), B = extreme since,
+  A = last swing (new coords) before that extreme, and the SAME rule runs mirrored (close beyond the new A → 5-min fake
+  check → flip back). The level-C / frozen / BOS-in-WAIT code removed (WAIT lasts only the 5 min after C). Broker
+  20–28 Oct: bias changes ~11 a day; 28 Oct sim 80 signals. Committed, NOT deployed yet.
   **Fake breakout on M1 (14 Dec, user: "within the next 5 minutes, if a 1-min candle CLOSES below the low (lower
   wick) of A → think sell"; deployed):** `engine_state(h, l, c, cmax, cmin, partial)`: the fake check for the structure
   candle right after C uses the highest / lowest M1 CLOSE inside that candle (not only its own close); `partial` = M1

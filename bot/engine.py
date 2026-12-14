@@ -8,8 +8,9 @@
   (کاربر، ۱۴ دسامبر؛ بدون داده‌ی ۱ دقیقه: کلوز همان کندل ۵ دقیقه).
 - در WAIT: بسته شدن زیر B → BOS، دوباره SELL · بسته شدن بالای HH → CHoCH، BUY ·
   کف بالاتر از B (سوینگ) و بعد بسته شدن بالای سقف C → BOS صعودی، BUY.
-- کاربر ۱۴ دسامبر: اگر کندل ۵ دقیقه‌ی بعد از C فیک نشد → هر گپ ۱ دقیقه BUY (خلاف روند نزولی) تا یکی از
-  اتفاق‌های بالا (BOS پایین / BOS بالا / CHoCH)؛ در همان ۵ دقیقه‌ی بعد از C → WAIT.
+- کاربر ۱۴ دسامبر: اگر کندل ۵ دقیقه‌ی بعد از C فیک نشد → روند برمی‌گردد (BUY)، شروعش = پایین‌ترین کف، و از همان لحظه
+  همین قانون آینه‌ای روی swing low های حرکت صعودی اجرا می‌شود (بسته شدن زیرش و فیک نشدن → SELL)؛
+  در همان ۵ دقیقه‌ی بعد از C → WAIT.
 همه‌چیز در «مختصات روند صعودی» حساب می‌شود؛ برای نزولی قیمت‌ها منفی و سقف/کف جابه‌جا می‌شوند.
 """
 import numpy as np
@@ -70,30 +71,21 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 mode, wb, why, at = "trend", 0, "fake breakout", i
                 i += 1
                 continue
-            if i == ic + 1:                      # کندل بعد از C بدون فیک بسته شد → هر گپ خلاف روند (کاربر ۱۴ دسامبر)
-                wb, why, at = -side, "no fake breakout", i
-            if C[i] > H[b]:                      # BOS در جهت روند (B همان قبل از این کندل)
-                events.append(("BOS", i, float(h[b] if side > 0 else l[b]), side))
-                A = ic + int(np.argmin(L[ic:i + 1]))
-                mode, wb, why, at = "trend", 0, "BOS", i
-                b = i
-                i += 1
-                continue
-            if frozen and C[i] < clev:           # BOS خلاف روند: بعد از سقف پایین‌تر، بسته شدن پشت C
-                ns = s + int(np.argmax(H[s:i + 1]))
-                events.append(("BOS", i, float(clev if side > 0 else -clev), -side))
-                side = -side
-                H, L, C = co(side)
-                CF = cf(side)
-                s, mode, A, wb, lastsw = ns, "trend", None, 0, None
-                b = s + int(np.argmax(H[s:i + 1]))
-                why, at = "BOS", i
-                i += 1
-                continue
-            if sw_hi and j > ic and H[j] < H[b]:  # سوینگ خلاف روند بعد از C → سطح C ثابت می‌شود (BOS خلاف روند)
-                frozen = True
-            if not frozen:
-                clev = min(clev, L[i])
+            # کاربر ۱۴ دسامبر: کندل بعد از C بدون فیک بسته شد → روند برگشت. شروع روند تازه = اکستریم قبلی (B)،
+            # و از همین لحظه سوینگ برگشتی روند تازه (مثلاً swing low در حرکت صعودی) دوباره همین قانون را دارد.
+            events.append(("BOS", i, float(l[A] if side > 0 else h[A]), -side))
+            ns = b
+            side = -side
+            H, L, C = co(side)
+            CF = cf(side)
+            s, mode, wb = ns, "trend", 0
+            b = s + int(np.argmax(H[s:i + 1]))
+            sws = [k for k in range(s + 1, i) if L[k] < L[k - 1] and L[k] < L[k + 1]]
+            A = max([k for k in sws if k < b], default=None)
+            lastsw = sws[-1] if sws else None
+            why, at = "no fake breakout", i
+            i += 1
+            continue
         if H[i] > H[b]:
             b = i                                # B = اکستریم روند (شدو هم جابه‌جایش می‌کند)
             if mode == "trend" and lastsw is not None and (A is None or lastsw > A):
