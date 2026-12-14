@@ -3,7 +3,8 @@
 روند نزولی (صعودی = آینه، کاربر: «روند صعودی هم برعکس همینه»):
 - HH = شروع روند، A = آخرین سقف پایین‌تر (سوینگ ۳ کندلی)، B = پایین‌ترین کف از شروع روند (LL).
 - C = کندلی که بالای سقف A «بسته» شود (شدو کافی نیست) → WAIT.
-- کندل بعدی بعد از C زیر کف A بسته شود → شکست فیک، همچنان SELL.
+- ظرف کندل ۵ دقیقه‌ی بعد از C، یک کندل ۱ دقیقه زیر کف (شدو پایینی) A بسته شود → شکست فیک، همچنان SELL
+  (کاربر، ۱۴ دسامبر؛ بدون داده‌ی ۱ دقیقه: کلوز همان کندل ۵ دقیقه).
 - در WAIT: بسته شدن زیر B → BOS، دوباره SELL · بسته شدن بالای HH → CHoCH، BUY ·
   کف بالاتر از B (سوینگ) و بعد بسته شدن بالای سقف C → BOS صعودی، BUY.
 - در WAIT تا آن موقع: آخرین سوینگ کف بالاتر (بالای B) → «به خرید فکر می‌کنیم» (BUY)،
@@ -13,9 +14,13 @@
 import numpy as np
 
 
-def engine_state(h, l, c):
+def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
+    """cmax / cmin = بیشترین / کمترین کلوز ۱ دقیقه داخل هر کندل ساختار (برای شکست فیک)؛ partial = (بیشترین، کمترین)
+    کلوز ۱ دقیقه‌ی کندل ساختارِ در حال تشکیل (فقط برای فیک بلافاصله بعد از C)."""
     h, l, c = (np.asarray(x, float) for x in (h, l, c))
     n = len(c)
+    cmax = c if cmax is None else np.where(np.isnan(cmax), c, np.asarray(cmax, float))
+    cmin = c if cmin is None else np.where(np.isnan(cmin), c, np.asarray(cmin, float))
     if n < 30:
         return None
     side = 1
@@ -28,7 +33,11 @@ def engine_state(h, l, c):
     def co(d):
         return (h, l, c) if d > 0 else (-l, -h, -c)
 
+    def cf(d):                                   # کلوزهای ۱ دقیقه به سمت «برگشت» در مختصات روند
+        return cmax if d > 0 else -cmin
+
     H, L, C = co(side)
+    CF = cf(side)
     i = s + 1
     while i < n:
         if C[i] < L[s]:                          # CHoCH: بسته شدن پشت شروع روند
@@ -36,6 +45,7 @@ def engine_state(h, l, c):
             events.append(("CHoCH", i, float(l[s] if side > 0 else h[s]), -side))
             side = -side
             H, L, C = co(side)
+            CF = cf(side)
             s, b, mode, A, wb = ns, i, "trend", None, 0
             b = s + int(np.argmax(H[s:i + 1]))
             why, at = "CHoCH", i
@@ -53,7 +63,7 @@ def engine_state(h, l, c):
             if sw_lo and j > s:
                 A = j
         else:
-            if i == ic + 1 and C[i] > H[A]:      # شکست فیک: کندل بعد از C آن طرف A بسته شد
+            if i == ic + 1 and CF[i] > H[A]:     # شکست فیک: ظرف کندل بعد از C یک کلوز ۱ دقیقه آن طرف A
                 A = ic + int(np.argmin(L[ic:i + 1]))
                 mode, wb, why, at = "trend", 0, "fake breakout", i
                 i += 1
@@ -70,6 +80,7 @@ def engine_state(h, l, c):
                 events.append(("BOS", i, float(clev if side > 0 else -clev), -side))
                 side = -side
                 H, L, C = co(side)
+                CF = cf(side)
                 s, mode, A, wb = ns, "trend", None, 0
                 b = s + int(np.argmax(H[s:i + 1]))
                 why, at = "BOS", i
@@ -84,6 +95,10 @@ def engine_state(h, l, c):
         if H[i] > H[b]:
             b = i                                # B = اکستریم روند (شدو هم جابه‌جایش می‌کند)
         i += 1
+    if mode == "wait" and ic == n - 1 and partial is not None:   # کندل بعد از C هنوز باز است: ۱ دقیقه‌ها تا الان
+        pc = partial[0] if side > 0 else -partial[1]
+        if pc is not None and np.isfinite(pc) and pc > H[A]:
+            mode, wb, why, at = "trend", 0, "fake breakout (M1)", n - 1
     real = lambda x, lo: float((l if lo else h)[x]) if side > 0 else float((h if lo else l)[x])
     st = {"side": side, "mode": mode, "why": why, "at": at, "events": events,
           "start": (s, real(s, True)), "B": (b, real(b, False)),

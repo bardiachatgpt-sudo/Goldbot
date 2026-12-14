@@ -182,6 +182,7 @@ class Telegram:
             return
         if df is None or watch.ltf != 1:
             df = trigger_candles(watch.sym, watch.ltf)
+        watch.m1 = self.m1_history(watch.sym, df if watch.ltf == 1 else None)
         for ev in watch.exits(df):                           # TP (با ریسک به ریوارد هر چت) خورد → عکس
             print("bias TP", watch.sym, watch.H, watch.L, ev["side"], ev["t_entry"], ev["hit_t"], ev["rr"], flush=True)
             to = [c for c, r in ev.get("to", {}).items() if r == ev["rr"]]
@@ -201,6 +202,23 @@ class Telegram:
             for ev, st in watch.m5_events(m5):
                 print("bias structure event", watch.H, ev[0], ev[1], flush=True)
                 self._send_bias(lambda ss: watch.m5_picture(m5, st, ev, ss), watch.m5_caption(ev, st), "bias m5", chats)
+
+    def m1_history(self, sym, df=None):
+        """کندل‌های بسته‌ی ۱ دقیقه (تا ۶۰۰۰) برای قانون شکست فیک: بار اول ۵۰۰۰ تا، بعد هر بار با آخرین‌ها ادغام."""
+        import pandas as pd
+        from .data import get_closed_candles
+        hist = getattr(self, "_m1h", {})
+        self._m1h = hist
+        old = hist.get(sym)
+        if old is None:
+            old = get_closed_candles(sym, 5000, 100, interval="1", timeout=20)
+        if df is None:
+            df = trigger_candles(sym, 1)
+        if df is not None and len(df) > 1:
+            new = df.iloc[:-1]                                  # بدون کندل در حال تشکیل
+            old = new if old is None else pd.concat([old[old.index < new.index[0]], new]).tail(6000)
+        hist[sym] = old
+        return old
 
     def bias_ticks(self, state):
         """برای هر جفت تایم که دست‌کم یک چت انتخابش کرده یک BiasGapWatch (کاربر، ۱۱ دسامبر: «روی همین ربات بگذار»)."""

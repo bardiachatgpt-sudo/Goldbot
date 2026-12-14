@@ -114,6 +114,7 @@ class BiasGapWatch:
         self.last_closed = None
         self.last = None             # آخرین گپ (زنجیره)
         self.pend = None             # گپ منتظر ورود
+        self.m1 = None               # تاریخچه‌ی کندل‌های بسته‌ی ۱ دقیقه (برای شکست فیک ظرف ۵ دقیقه، کاربر ۱۴ دسامبر)
         self.open = []               # سیگنال‌های واردشده، منتظر TP یا SL (کاربر، ۱۲ دسامبر: «تیپی خورد → عکس»)
 
     def _fmt(self, x):
@@ -126,7 +127,23 @@ class BiasGapWatch:
         w = m5[m5.index + pd.Timedelta(minutes=self.htf) <= t].tail(1000)
         if len(w) < 50:
             return None
-        st = engine_state(w["High"].values, w["Low"].values, w["Close"].values)
+        cmax = cmin = partial = None
+        m1 = self.m1
+        if m1 is not None and len(m1):
+            mm = m1[(m1.index + pd.Timedelta(minutes=1) <= t) & (m1.index >= w.index[0])]
+            if len(mm):
+                k = w.index.searchsorted(mm.index, side="right") - 1
+                cl = mm["Close"].values.astype(float)
+                ins = mm.index < w.index[k] + pd.Timedelta(minutes=self.htf)
+                cmax, cmin = np.full(len(w), np.nan), np.full(len(w), np.nan)
+                if ins.any():
+                    gs = pd.Series(cl[ins]).groupby(k[ins])
+                    mx, mn = gs.max(), gs.min()
+                    cmax[mx.index.values], cmin[mn.index.values] = mx.values, mn.values
+                part = mm.index >= w.index[-1] + pd.Timedelta(minutes=self.htf)   # کندل ساختار در حال تشکیل
+                if part.any():
+                    partial = (float(cl[part].max()), float(cl[part].min()))
+        st = engine_state(w["High"].values, w["Low"].values, w["Close"].values, cmax, cmin, partial)
         if st:                                           # اندیس‌ها → زمان کندل ساختار (برای کشیدن روی تایم پایین)
             for k in ("start", "B", "A", "C"):
                 if st.get(k) and st[k][0] is not None:
@@ -460,6 +477,8 @@ def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True, rr=1.0):
     """همان قوانین سیگنال زنده، روی کندل‌های بسته‌شده از اول تا آخر: هر ورود و نتیجه‌اش
     (اولین کندل بعد از کندل ورود که به TP یا SL رسید؛ کندلی که هر دو را زد = SL؛ هنوز هیچ = باز)."""
     w = BiasGapWatch(sym, sessions=sessions, htf=htf, ltf=ltf)
+    if ltf == 1:
+        w.m1 = trig
     o, h, l, c = (trig[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
     t = trig.index
     out = []

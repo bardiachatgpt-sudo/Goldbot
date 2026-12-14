@@ -722,6 +722,12 @@ say" → only remember it.
   ask the user to TYPE the value (`Telegram.awaiting`, `take_typed`; Persian digits and "۱٫۴۷" accepted; "all" = every
   session). Commands still work: `/hours gold 15:30-17:30`, `/rr gold 1.47`, `/rr 2` (both). Statement uses each pair's
   RR (`/statement 1.47` = both). TP-touched only (no SL picture, as since 12 Dec). **Deployed 14 Dec.**
+  **Fake breakout on M1 (14 Dec, user: "within the next 5 minutes, if a 1-min candle CLOSES below the low (lower
+  wick) of A → think sell"; deployed):** `engine_state(h, l, c, cmax, cmin, partial)`: the fake check for the structure
+  candle right after C uses the highest / lowest M1 CLOSE inside that candle (not only its own close); `partial` = M1
+  closes of the still-forming structure candle → the fake shows at once ("fake breakout (M1)"). `BiasGapWatch.m1` = closed
+  M1 history (`Telegram.m1_history`: 5000 fetched once per symbol, then merged with each 15 s fetch, max 6000); the
+  statement replay uses the trigger M1 candles. Without M1 data → old M5-close rule. Broker 20–28 Oct: fake states 22 → 25.
   **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
   (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
   candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry
