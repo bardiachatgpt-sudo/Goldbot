@@ -669,7 +669,7 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   pullback ends, pale correction candles + "correction" text. NO yellow dots, hollow circles, arrows, strips or "?".
   `research/msplain.py <days>` = the continuous engine drawn in that same style.
 
-## USER'S STRUCTURE ENGINE (14 Dec, user: "I want you to know this as MY structure engine") — M5 candles, CODED in `bot/engine.py` (14 Dec, NOT deployed yet)
+## USER'S STRUCTURE ENGINE (14 Dec, user: "I want you to know this as MY structure engine") — M5 candles, CODED in `bot/engine.py` (deployed 14 Dec)
 Taught with sketches (downtrend case; uptrend = mirror, not yet confirmed by the user). User: "don't do anything until I
 say" → only remember it.
 - Downtrend: HH (trend start) → lower highs … **A = the last lower high**, **B = the lower low (LL)** after it.
@@ -727,8 +727,7 @@ say" → only remember it.
   **No fake → every gap against the trend (14 Dec, user):** after C, the next structure candle (its M1 closes) decides:
   a 1-min close below A's low (uptrend: above A's high) → fake, back to the trend; no fake → bias = against the trend
   (BUY in a downtrend) until BOS (close beyond B) / BOS against / CHoCH; during those 5 min → WAIT. The old WAIT swing
-  bias (higher low → BUY / lower high → SELL) removed; a counter swing still freezes level C. Both committed, NOT
-  deployed yet. 28 Oct sim: 79 signals (43 sell / 36 buy), was 77.
+  bias (higher low → BUY / lower high → SELL) removed; a counter swing still freezes level C. Both DEPLOYED 14 Dec. 28 Oct sim: 79 signals (43 sell / 36 buy), was 77.
   **Fake breakout on M1 (14 Dec, user: "within the next 5 minutes, if a 1-min candle CLOSES below the low (lower
   wick) of A → think sell"; deployed):** `engine_state(h, l, c, cmax, cmin, partial)`: the fake check for the structure
   candle right after C uses the highest / lowest M1 CLOSE inside that candle (not only its own close); `partial` = M1
