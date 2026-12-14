@@ -198,3 +198,11 @@ Same bias engine as `bias_gap.py`, gaps + entry + swing stop on the trigger TF (
 inducement only on an M5 CLOSE, a wick that comes back does not count")
 M5 structure + every M1 gap, 1R after spread: wick rule WITH 17,903 / 47% / −1,490R; close-only WITH 19,770 / 47% /
 −1,697R (0/11 months either way; WAIT share 30% → 23%). → no difference in win rate; both negative.
+
+## User's M5 engine (bot/engine.py) + M1 gaps, 14 Dec — `research/cmp_eng.py`, `research/open2h.py` (need replay2.py from the scratchpad)
+Bot rules exactly (step(), live=False), gold Jan–Nov, no spread, outcome = first touch after the entry candle.
+- Old `bias_state` vs new engine (Aug–Oct): new ≈ 20% more signals, same win rate (47.5% vs 47.8%), 1:1 −263R vs −190R → no improvement.
+- All 11 months, new engine, no Off: 18,844 signals, 47.9%, 1:1 −786R, 1:2 −519R.
+- Only the first 2 hours after each session open (Tokyo 09–11 Tokyo, London 08–10 London, NY 08–10 NY): 5,347 / 48.0% /
+  1:1 −219R, 1:1.5 −143R, 1:2 −88R (rest of the day 1:1 −567R). Tokyo 2 h 1,797 / 1:2 +40R (5/11 months +, +0.02R per
+  trade, spread ≈ 0.1R per trade eats it), London 2 h 1:2 +3R, NY 2 h −131R (worst). → no edge in the opening hours either.
