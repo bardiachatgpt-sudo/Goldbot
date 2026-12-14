@@ -35,6 +35,8 @@ M5_ZONE_ALERTS = os.environ.get("M5_ZONE_ALERTS", "0") == "1"
 # کاربر، ۱۱ دسامبر: «OTE را دیگر نمی‌خواهم، فقط همین (🧭) باشد» → هشدار گپ 🔔، رنج 📦، OTE 🎯 و 📊 خاموش‌اند
 # (کدشان مانده؛ env ONLY_BIAS=0 همه را برمی‌گرداند).
 ONLY_BIAS = os.environ.get("ONLY_BIAS", "1") == "1"
+M5_EVENT_PICS = False                   # عکس BOS / CHoCH ساختار — کاربر، ۱۴ دسامبر: «خاموش کن»
+WEEKEND_BTC = False                     # کاربر، ۱۴ دسامبر: «فقط طلا و داوجونز»
 RANGE_OFF_FILE = "range_off.json"       # چت‌هایی که رنج‌ها را در هشدار خاموش کرده‌اند (پیش‌فرض روشن؛ با دیپلوی پاک می‌شود)
 RUNNER_FILE = "runner_subs.json"        # چت‌هایی که هشدار رانر را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
 ALERT_FILE = "alert_subs.json"          # چت‌هایی که هشدار گپ طلا را روشن کرده‌اند (با دیپلوی تازه پاک می‌شود)
@@ -57,8 +59,7 @@ BIAS_HELP = ("🧭 Gold and Dow Jones (US30) 1-min gap signals in the direction 
              "Nothing while the structure says WAIT, nothing in the Off session. TP touched → another picture.\n"
              "📊 Statement — TP and SL since 00:00 Tehran today and since Monday 00:00 Tehran.\n"
              "⏱ /tf — choose the structure and trigger timeframes, e.g. /tf H1 M5 (default M5 M1).\n"
-             "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.\n"
-             "₿ Saturday and Sunday (Tehran): Bitcoin signals too, 24 hours.")
+             "⏱ Gold and Dow Jones only.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -181,7 +182,7 @@ class Telegram:
         for ev in watch.poll(df, m5):
             print("bias signal", watch.H, watch.L, ev["side"], ev["t_entry"], ev["entry"], flush=True)
             self._send_bias(lambda ss: watch.picture(ev, ss), watch.caption(ev), "bias", chats)
-        if cache.get("m5_seen") is not m5:                  # BOS / CHoCH تازه روی تایم ساختار → عکس آن تایم (کاربر، ۱۱ دسامبر)
+        if M5_EVENT_PICS and cache.get("m5_seen") is not m5:   # کاربر، ۱۴ دسامبر: خاموش                  # BOS / CHoCH تازه روی تایم ساختار → عکس آن تایم (کاربر، ۱۱ دسامبر)
             cache["m5_seen"] = m5
             for ev, st in watch.m5_events(m5):
                 print("bias structure event", watch.H, ev[0], ev[1], flush=True)
@@ -193,7 +194,7 @@ class Telegram:
         import pandas as pd
         from .config import is_weekend_tehran
         syms = ["XAUUSD", "US30"]                          # داوجونز هم (کاربر، ۱۴ دسامبر)
-        if is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # بیت‌کوین فقط شنبه و یکشنبه تهران، ۲۴ ساعته (کاربر، ۱۲ دسامبر)
+        if WEEKEND_BTC and is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # بیت‌کوین فقط شنبه و یکشنبه تهران، ۲۴ ساعته (کاربر، ۱۲ دسامبر)
             syms.append("BTCUSD")
         groups = {}
         for sym in syms:
@@ -231,7 +232,7 @@ class Telegram:
                 self.bot.send_message(chat_id, "⏳ Statement…")
             except Exception:
                 pass
-            syms = ["XAUUSD", "US30"] + (["BTCUSD"] if is_weekend_tehran(now) else [])
+            syms = ["XAUUSD", "US30"] + (["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
             parts = []
             for sym in syms:
                 try:
@@ -1018,8 +1019,8 @@ class Telegram:
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
-                                      types.BotCommand("statement", "📊 TP / SL today and this week"),
-                                      types.BotCommand("sessions", "🕒 Session hours (Tehran) on the pictures")] if ONLY_BIAS else
+                                      types.BotCommand("statement", "📊 TP / SL today and this week")
+                                      ] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),
                                       types.BotCommand("ote", "🎯 OTE signals on/off"),
