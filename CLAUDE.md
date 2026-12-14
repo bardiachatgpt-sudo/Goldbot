@@ -698,6 +698,9 @@ say" → only remember it.
   `XAUUSD BUY ✅ TP` / `TP: y` / `(time)`. M1 picture: RR box as before, band, black line "M5 A (last higher low / lower
   high)" and in WAIT a purple dashed "M5 C … close beyond = BOS" line (valid / idm / cur marks removed). Structure-event
   picture: start / B / A dots + "BOS"/"CHoCH" tags (no B/C circles any more — those letters belong to the engine).
+  **Later 14 Dec (user: "no A B C lines; nothing on the chart except SL and TP"):** the M1 signal / TP picture = only
+  candles + the RR box with Entry / SL / TP lines (no band, A/C lines, sessions, gap box; title "XAUUSD M1 · BUY · time").
+  The separate M5 BOS/CHoCH pictures are unchanged.
   **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
   (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
   candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry

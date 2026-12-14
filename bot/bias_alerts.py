@@ -240,50 +240,17 @@ class BiasGapWatch:
         lo = min(l.min(), g["sl"], g["tp"])
         hi = max(h.max(), g["sl"], g["tp"])
         span = hi - lo or 1.0
-        # باند M5: لبه‌ای که خیلی دور است (بیش از ۱٫۵ برابر ارتفاع عکس) فقط با فلش و قیمت نوشته می‌شود
-        blo, bhi = st["lo"], st["hi"]
-        show_lo, show_hi = blo >= lo - 1.5 * span, bhi <= hi + 1.5 * span
-        if show_lo:
-            lo = min(lo, blo)
-        if show_hi:
-            hi = max(hi, bhi)
-        # کف/سقف Valid و اینداسمنتِ ردشده‌ی ساختار (کاربر، ۱۲ دسامبر): اگر قیمتش نزدیک است عکس آن را هم نشان بدهد
-        lv = []
-        if st.get("A"):
-            lv.append(st["A"][1] if st["side"] > 0 else st["A"][2])
-        if st.get("C"):
-            lv.append(st["C"][1])
-        for v in lv:
-            if lo - 1.5 * span <= v <= hi + 1.5 * span:
-                lo, hi = min(lo, v), max(hi, v)
+        # کاربر، ۱۴ دسامبر: «هیچی جز اس‌ال و تی‌پی روی نمودار نباشد» → بدون باند، A/B/C، سشن و جعبه‌ی گپ
         pad = (hi - lo) * 0.06 or 1.0
         fig, ax = plt.subplots(figsize=(12, 7), dpi=100)
         fig.patch.set_facecolor(BG)
         ax.set_facecolor(BG)
         y0, y1 = lo - pad, hi + pad * 2.5
-        ax.add_patch(patches.Rectangle((-1, max(blo, y0)), n + 20, min(bhi, y1) - max(blo, y0), facecolor="#C7DBF2",
-                                       alpha=0.6, edgecolor="none", zorder=1))
-        for v, shown, name in ((bhi, show_hi, "high"), (blo, show_lo, "low")):
-            if shown:
-                ax.hlines(v, -1, n + 19, color="#6B7280", lw=1.4, ls="--", zorder=2)
-                ax.text(0, v, f"{self.H} structure {name} {self._fmt(v)}", fontsize=9.5, color="#374151", fontweight="bold",
-                        va="bottom" if name == "high" else "top", zorder=9)
-            else:
-                ax.text(0, y1 - pad * 0.3 if name == "high" else y0 + pad * 0.3,
-                        f"{'▲' if name == 'high' else '▼'} {self.H} structure {name} {self._fmt(v)}", fontsize=9.5,
-                        color="#374151", fontweight="bold", va="top" if name == "high" else "bottom", zorder=9)
         for i in range(n):
             up = c[i] >= o[i]
             ax.vlines(i, l[i], h[i], color="black", lw=1, zorder=5)
             ax.add_patch(patches.Rectangle((i - 0.33, min(o[i], c[i])), 0.66, max(abs(c[i] - o[i]), 1e-6),
                                            facecolor="white" if up else "black", edgecolor="black", lw=0.9, zorder=5))
-        g1 = w.index.get_indexer([g["t1"]])[0]
-        g3 = w.index.get_indexer([g["t3"]])[0]
-        gc = "#14B8A6" if s > 0 else "#F97316"
-        if g1 >= 0 and g3 >= 0:
-            ax.add_patch(patches.Rectangle((g1 - 0.5, g["gap_lo"]), g3 - g1 + 1, g["gap_hi"] - g["gap_lo"],
-                                           facecolor=gc, alpha=0.45, edgecolor=gc, zorder=6))
-        self._draw_struct_points(ax, w, st, h, l, n, y0, y1, pad)
         a = max(w.index.searchsorted(g["sl_t"]) - 0.4, -0.5)
         hit = g.get("hit_t")
         ke = int(w.index.get_indexer([g["t_entry"]])[0]) if hit is not None else n - 1
@@ -295,7 +262,6 @@ class BiasGapWatch:
                                        facecolor="#22C55E", alpha=0.28, edgecolor="#16A34A", lw=1, zorder=4))
         ax.add_patch(patches.Rectangle((ke, min(g["entry"], g["sl"])), xr - ke, abs(g["sl"] - g["entry"]),
                                        facecolor="#EF4444", alpha=0.28, edgecolor="#DC2626", lw=1, zorder=4))
-        draw_sessions(ax, w.index, sessions, y1)
         for v, col, txt in ((g["sl"], "#DC2626", "SL"), (g["entry"], "#2563EB", "Entry"), (g["tp"], "#16A34A", "TP")):
             ax.hlines(v, ke, xr, color=col, lw=2, zorder=7)
             ax.text(xr + 0.6, v, f"{txt} {self._fmt(v)}", color=col, fontsize=10.5, fontweight="bold", ha="left",
@@ -315,7 +281,7 @@ class BiasGapWatch:
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
         head = "TP touched · " if hit is not None else ""
-        ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · {self.H} structure {bias_name(st['bias'])} · "
+        ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · "
                      f"{(hit if hit is not None else g['t_entry']).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
                      loc="left", fontweight="bold")
         plt.tight_layout()
