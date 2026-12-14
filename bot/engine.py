@@ -1,7 +1,8 @@
 """موتور ساختار کاربر (۱۴ دسامبر، «این را به عنوان موتور ساختار من بشناس»)، روی کندل‌های بسته‌شده‌ی M5.
 
 روند نزولی (صعودی = آینه، کاربر: «روند صعودی هم برعکس همینه»):
-- HH = شروع روند، A = آخرین سقف پایین‌تر (سوینگ ۳ کندلی)، B = پایین‌ترین کف از شروع روند (LL).
+- HH = شروع روند، A = آخرین سوینگ سقف (۳ کندلی) که «بعدش» کف پایین‌تر (LL) آمده (کاربر ۱۴ دسامبر؛ سقفی که
+  بعد از آخرین LL ساخته شده تا LL تازه نیامده A نیست)، B = پایین‌ترین کف از شروع روند (LL).
 - C = کندلی که بالای سقف A «بسته» شود (شدو کافی نیست) → WAIT.
 - ظرف کندل ۵ دقیقه‌ی بعد از C، یک کندل ۱ دقیقه زیر کف (شدو پایینی) A بسته شود → شکست فیک، همچنان SELL
   (کاربر، ۱۴ دسامبر؛ بدون داده‌ی ۱ دقیقه: کلوز همان کندل ۵ دقیقه).
@@ -26,6 +27,7 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
     side = 1
     s = int(np.argmin(l[:20]))                  # شروع روند (کف در مختصات صعودی)
     mode, A, ic, clev, frozen, wb = "trend", None, None, None, False, 0
+    lastsw = None                               # آخرین سوینگ در جهت اصلاح؛ وقتی اکستریم تازه آمد A می‌شود
     b = s + int(np.argmax(h[s:21]))
     why, at = "start", s
     events = []
@@ -46,7 +48,7 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
             side = -side
             H, L, C = co(side)
             CF = cf(side)
-            s, b, mode, A, wb = ns, i, "trend", None, 0
+            s, b, mode, A, wb, lastsw = ns, i, "trend", None, 0, None
             b = s + int(np.argmax(H[s:i + 1]))
             why, at = "CHoCH", i
             i += 1
@@ -61,7 +63,7 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 i += 1
                 continue
             if sw_lo and j > s:
-                A = j
+                lastsw = j
         else:
             if i == ic + 1 and CF[i] > H[A]:     # شکست فیک: ظرف کندل بعد از C یک کلوز ۱ دقیقه آن طرف A
                 A = ic + int(np.argmin(L[ic:i + 1]))
@@ -81,7 +83,7 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 side = -side
                 H, L, C = co(side)
                 CF = cf(side)
-                s, mode, A, wb = ns, "trend", None, 0
+                s, mode, A, wb, lastsw = ns, "trend", None, 0, None
                 b = s + int(np.argmax(H[s:i + 1]))
                 why, at = "BOS", i
                 i += 1
@@ -94,6 +96,8 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 clev = min(clev, L[i])
         if H[i] > H[b]:
             b = i                                # B = اکستریم روند (شدو هم جابه‌جایش می‌کند)
+            if mode == "trend" and lastsw is not None and (A is None or lastsw > A):
+                A = lastsw                       # سوینگی که بعدش اکستریم تازه آمد
         i += 1
     if mode == "wait" and ic == n - 1 and partial is not None:   # کندل بعد از C هنوز باز است: ۱ دقیقه‌ها تا الان
         pc = partial[0] if side > 0 else -partial[1]
