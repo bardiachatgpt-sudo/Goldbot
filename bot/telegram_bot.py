@@ -24,6 +24,12 @@ MENU_OTE = "🎯 OTE signals"
 MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
 MENU_STATEMENT = "📊 Statement"
+MENU_SETTINGS = "⚙️ Settings"
+PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
+DEFAULT_PREFS = {"syms": ["XAUUSD", "US30"], "hours": {}, "rr": 1.0}
+SYM_ALIASES = {"gold": "XAUUSD", "xauusd": "XAUUSD", "xau": "XAUUSD", "طلا": "XAUUSD", "گلد": "XAUUSD",
+               "dow": "US30", "us30": "US30", "dj": "US30", "dowjones": "US30", "داو": "US30", "داوجونز": "US30"}
+SYM_LABEL = {"XAUUSD": "🥇 Gold", "US30": "📊 Dow Jones"}
 CLOSE_FILE = "close_subs.json"           # چت‌هایی که «فقط کلوز» را انتخاب کرده‌اند (با دیپلوی پاک می‌شود)
 TF_FILE = "tf.json"                      # تایم ساختار / تریگر هر چت (با دیپلوی پاک می‌شود → M5 / M1)
 DEFAULT_TF = (5, 1)
@@ -52,14 +58,12 @@ HELP = ("🔔 Gap alerts only.\n"
         "picture with entry, SL, TP and the 5-min structure band.")
 
 
-BIAS_HELP = ("🧭 Gold and Dow Jones (US30) 1-min gap signals in the direction of the 5-min structure (your engine: "
-             "A, B, C, BOS, CHoCH, WAIT — closes only).\n"
+BIAS_HELP = ("🧭 Gold and Dow Jones 1-min gap signals in the direction of the 5-min structure.\n"
              "Tap 🧭 M5 structure gap signals to turn them on or off.\n"
-             "Each signal = a picture with entry, SL and TP 1:1 (TradingView-style box) and a short caption. "
-             "Nothing while the structure says WAIT, nothing in the Off session. TP touched → another picture.\n"
-             "📊 Statement — TP and SL since 00:00 Tehran today and since Monday 00:00 Tehran.\n"
-             "⏱ /tf — choose the structure and trigger timeframes, e.g. /tf H1 M5 (default M5 M1).\n"
-             "⏱ Gold and Dow Jones only.")
+             "Each signal = a picture with entry, SL and TP (your risk : reward) and a short caption (GOLD SELL + time). "
+             "When TP is touched → another picture.\n"
+             "⚙️ Settings — choose Gold / Dow, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
+             "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -87,6 +91,7 @@ class Telegram:
         self.sessions = self._load_sessions()
         self.tfs = self._load_json(TF_FILE)
         self.close_chats = self._load_alert_chats(CLOSE_FILE, "CLOSE_CHAT_IDS")
+        self.prefs = self._load_json(PREFS_FILE)
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -97,7 +102,7 @@ class Telegram:
         kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
         if ONLY_BIAS:
             kb.add(types.KeyboardButton(MENU_BIAS))
-            kb.add(types.KeyboardButton(MENU_STATEMENT))   # TP / SL امروز و این هفته (کاربر، ۱۴ دسامبر)
+            kb.row(types.KeyboardButton(MENU_STATEMENT), types.KeyboardButton(MENU_SETTINGS))
             return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
@@ -176,12 +181,20 @@ class Telegram:
             return
         if df is None or watch.ltf != 1:
             df = trigger_candles(watch.sym, watch.ltf)
-        for ev in watch.exits(df):                           # TP خورد → عکس با جعبه‌ی ریسک/ریوارد (کاربر، ۱۲ دسامبر)
-            print("bias TP", watch.H, watch.L, ev["side"], ev["t_entry"], ev["hit_t"], flush=True)
-            self._send_bias(lambda ss, ev=ev: watch.picture(ev, ss), watch.tp_caption(ev), "bias tp", chats)
+        for ev in watch.exits(df):                           # TP (با ریسک به ریوارد هر چت) خورد → عکس
+            print("bias TP", watch.sym, watch.H, watch.L, ev["side"], ev["t_entry"], ev["hit_t"], ev["rr"], flush=True)
+            to = [c for c, r in ev.get("to", {}).items() if r == ev["rr"]]
+            self._send_pic(lambda ev=ev: watch.picture(ev), watch.tp_caption(ev), "bias tp", to)
+        from .bias_alerts import with_rr
         for ev in watch.poll(df, m5):
-            print("bias signal", watch.H, watch.L, ev["side"], ev["t_entry"], ev["entry"], flush=True)
-            self._send_bias(lambda ss: watch.picture(ev, ss), watch.caption(ev), "bias", chats)
+            to = {c: self.pref(c)["rr"] for c in chats if self.wants(c, watch.sym, ev["t_entry"], ev["session"])}
+            print("bias signal", watch.sym, watch.H, watch.L, ev["side"], ev["t_entry"], ev["entry"], len(to), flush=True)
+            ev["to"] = to
+            ev["rrs"] = set(to.values())
+            for rr in ev["rrs"]:
+                g = with_rr(ev, rr)
+                self._send_pic(lambda g=g: watch.picture(g), watch.caption(g), "bias",
+                               [c for c, r in to.items() if r == rr])
         if M5_EVENT_PICS and cache.get("m5_seen") is not m5:   # کاربر، ۱۴ دسامبر: خاموش                  # BOS / CHoCH تازه روی تایم ساختار → عکس آن تایم (کاربر، ۱۱ دسامبر)
             cache["m5_seen"] = m5
             for ev, st in watch.m5_events(m5):
@@ -199,6 +212,8 @@ class Telegram:
         groups = {}
         for sym in syms:
             for chat in list(self.bias_chats):
+                if sym not in self.pref(chat)["syms"] and sym != "BTCUSD":
+                    continue
                 groups.setdefault((sym,) + tuple(self.tfs.get(chat, DEFAULT_TF)), []).append(chat)
         for key in list(state):
             if key not in groups:
@@ -216,7 +231,148 @@ class Telegram:
         self.bot.send_message(chat_id, "🕯 The structure engine now always works with candle CLOSES (a wick never "
                                        "breaks a level). /close has no setting any more.")
 
-    def statement(self, chat_id):
+    # ------------------------------------------------------------ ⚙️ تنظیمات هر چت (کاربر، ۱۴ دسامبر)
+    def pref(self, chat):
+        p = dict(DEFAULT_PREFS)
+        p.update(self.prefs.get(chat) or {})
+        return p
+
+    def wants(self, chat, sym, t, session):
+        """این چت این سیگنال را می‌خواهد؟ نماد انتخاب شده + داخل ساعت‌هایش (اگر ساعت نداده: هر ساعتی جز سشن Off)."""
+        from .bias_alerts import in_windows
+        p = self.pref(chat)
+        if sym not in p["syms"] and sym != "BTCUSD":
+            return False
+        hrs = p["hours"].get(sym)
+        return in_windows(t, hrs) if hrs else session != "Off"
+
+    def _set_pref(self, chat, **kw):
+        p = self.pref(chat)
+        p.update(kw)
+        self.prefs[chat] = p
+        self._save_json(PREFS_FILE, self.prefs)
+
+    def _send_pic(self, render, cap, label, chats):
+        if not chats:
+            return
+        try:
+            pic = render()
+        except Exception as e:
+            print(f"{label} picture error:", e)
+            pic = None
+        for chat in chats:
+            try:
+                if pic:
+                    self.bot.send_photo(chat, pic, caption=cap)
+                else:
+                    self.bot.send_message(chat, cap)
+            except Exception as e:
+                print(f"{label} send error:", chat, e)
+
+    def settings_text(self, chat):
+        from .bias_alerts import rr_txt, tf_name
+        p = self.pref(chat)
+        lines = []
+        for sym in ("XAUUSD", "US30"):
+            on = sym in p["syms"]
+            hrs = p["hours"].get(sym)
+            lines.append(f"{SYM_LABEL[sym]}: {'ON' if on else 'OFF'}" +
+                         (f" · hours {', '.join(hrs)} Tehran" if on and hrs else (" · all sessions (no Off)" if on else "")))
+        a, b = self.tfs.get(chat, DEFAULT_TF)
+        return ("⚙️ Your settings\n" + "\n".join(lines) +
+                f"\n🎯 Risk : reward = {rr_txt(p['rr'])} (TP picture and statement use it)"
+                f"\n⏱ Structure {tf_name(a)} · gaps {tf_name(b)}\n\n"
+                "Change:\n"
+                "• Hours (Tehran): /hours gold 15:30-17:30 · /hours dow 18:00-19:00\n"
+                "  more than one: /hours gold 10:30-12:30 15:30-17:30 · back to all: /hours gold all\n"
+                "• Risk : reward: /rr 1.47 (any number, e.g. 1, 2, 1.5)\n"
+                "• Timeframes: /tf M15 M1\n"
+                "• Everything back to default: /settings reset\n"
+                "Buttons below: turn Gold / Dow on or off, quick RR.")
+
+    def settings_kb(self, chat):
+        p = self.pref(chat)
+        kb = types.InlineKeyboardMarkup()
+        kb.row(*[types.InlineKeyboardButton(f"{SYM_LABEL[s]} {'✅' if s in p['syms'] else '❌'}", callback_data=f"set:sym:{s}")
+                 for s in ("XAUUSD", "US30")])
+        kb.row(*[types.InlineKeyboardButton(f"{'• ' if p['rr'] == r else ''}1:{r:g}", callback_data=f"set:rr:{r:g}")
+                 for r in (1.0, 1.5, 2.0, 3.0)])
+        kb.row(types.InlineKeyboardButton("↩️ Reset all", callback_data="set:reset"))
+        return kb
+
+    def show_settings(self, chat, text=""):
+        parts = text.split()[1:]
+        if parts and parts[0].lower() == "reset":
+            self.prefs.pop(chat, None)
+            self.tfs.pop(chat, None)
+            self._save_json(PREFS_FILE, self.prefs)
+            self._save_json(TF_FILE, self.tfs)
+        self.bot.send_message(chat, self.settings_text(chat), reply_markup=self.settings_kb(chat))
+
+    def set_rr(self, chat, text):
+        from .bias_alerts import rr_txt
+        parts = text.replace("1:", "").replace("/", " ").split()[1:]
+        try:
+            rr = round(float(parts[0].replace(",", ".").replace("٫", ".")), 2)
+            assert 0.1 <= rr <= 20
+            self._set_pref(chat, rr=rr)
+            msg = f"✅ Risk : reward = {rr_txt(rr)}"
+        except Exception:
+            msg = f"⚠️ Write it like: /rr 1.47 · now {rr_txt(self.pref(chat)['rr'])}"
+        self.bot.send_message(chat, msg)
+
+    def set_hours(self, chat, text):
+        from .bias_alerts import parse_hours
+        parts = text.split()[1:]
+        sym = SYM_ALIASES.get(parts[0].lower()) if parts else None
+        if not sym:
+            self.bot.send_message(chat, "⚠️ Write it like: /hours gold 15:30-17:30 · /hours dow 18:00-19:00 · /hours gold all")
+            return
+        hours = dict(self.pref(chat)["hours"])
+        rest = [x.replace(".", ":") for x in parts[1:]]
+        if not rest or rest[0].lower() in ("all", "reset", "off"):
+            hours.pop(sym, None)
+        else:
+            bad = [x for x in rest if not parse_hours(x)]
+            if bad:
+                self.bot.send_message(chat, f"⚠️ Not a time range: {' '.join(bad)} · example 15:30-17:30")
+                return
+            hours[sym] = rest
+        syms = list(self.pref(chat)["syms"])
+        if sym not in syms:
+            syms.append(sym)
+        self._set_pref(chat, hours=hours, syms=syms)
+        self.bot.send_message(chat, self.settings_text(chat), reply_markup=self.settings_kb(chat))
+
+    def on_settings_button(self, c):
+        chat = c.message.chat.id
+        _, kind, *val = c.data.split(":")
+        p = self.pref(chat)
+        if kind == "sym":
+            syms = list(p["syms"])
+            if val[0] in syms:
+                if len(syms) == 1:
+                    self.bot.answer_callback_query(c.id, "At least one must stay on.")
+                    return
+                syms.remove(val[0])
+            else:
+                syms.append(val[0])
+            self._set_pref(chat, syms=syms)
+        elif kind == "rr":
+            self._set_pref(chat, rr=float(val[0]))
+        elif kind == "reset":
+            self.prefs.pop(chat, None)
+            self.tfs.pop(chat, None)
+            self._save_json(PREFS_FILE, self.prefs)
+            self._save_json(TF_FILE, self.tfs)
+        self.bot.answer_callback_query(c.id, "Saved ✅")
+        try:
+            self.bot.edit_message_text(self.settings_text(chat), chat, c.message.message_id,
+                                       reply_markup=self.settings_kb(chat))
+        except Exception:
+            pass
+
+    def statement(self, chat_id, rr=None):
         """📊 TP / SL از ۰۰:۰۰ تهران امروز و از ۰۰:۰۰ دوشنبه — از نو با همان قوانین روی کندل‌ها حساب می‌شود."""
         def run():
             import pandas as pd
@@ -232,7 +388,10 @@ class Telegram:
                 self.bot.send_message(chat_id, "⏳ Statement…")
             except Exception:
                 pass
-            syms = ["XAUUSD", "US30"] + (["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
+            p = self.pref(chat_id)
+            rr_ = p["rr"] if rr is None else rr
+            syms = [x for x in ("XAUUSD", "US30") if x in p["syms"]] + (
+                ["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
             parts = []
             for sym in syms:
                 try:
@@ -241,15 +400,20 @@ class Telegram:
                     if trig is None or struct is None:
                         parts.append(f"📊 {sym}: no data now, try again.")
                         continue
-                    tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD")
+                    tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD", rr=rr_)
+                    tr = [x for x in tr if self.wants(chat_id, sym, x["t"], x["session"])]   # فقط ساعت‌های این چت
                     first = max(trig.index[0], struct.index[min(50, len(struct) - 1)] + pd.Timedelta(minutes=htf))
-                    parts.append(statement_text(sym, tr, first, now))
+                    parts.append(statement_text(sym, tr, first, now, rr_, p["hours"].get(sym)))
                 except Exception as e:
                     print("statement error:", sym, e)
                     parts.append(f"📊 {sym}: error, try again.")
-            from .bias_alerts import tf_name
+            from .bias_alerts import rr_txt, tf_name
+            kb = types.InlineKeyboardMarkup()
+            kb.row(*[types.InlineKeyboardButton(f"1:{r:g}", callback_data=f"st:{r:g}") for r in (1.0, 1.5, 2.0, 3.0)])
             self.bot.send_message(chat_id, "\n\n".join(parts) + f"\n\n🧭 {tf_name(htf)} structure · {tf_name(ltf)} gaps · "
-                                  "1 SL = −1R, 1 TP = +1R (no spread). Recomputed from the candles with the same rules.")
+                                  f"SL = −1R, TP = +{rr_ if rr_ != int(rr_) else int(rr_)}R (no spread). "
+                                  "Recomputed from the candles with the same rules.\n"
+                                  "Another risk : reward: tap below or write /statement 1.47", reply_markup=kb)
         threading.Thread(target=run, daemon=True).start()
 
     def set_tf(self, chat_id, text):
@@ -938,8 +1102,26 @@ class Telegram:
             self.toggle_alerts(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
         @bot.message_handler(commands=["statement"])
-        def on_statement(m):
-            self.statement(m.chat.id)
+        def on_statement(m):                                     # /statement · /statement 1.47
+            parts = (m.text or "").replace("1:", "").split()[1:]
+            try:
+                rr = round(float(parts[0].replace(",", ".")), 2) if parts else None
+                rr = rr if rr is None or 0.1 <= rr <= 20 else None
+            except Exception:
+                rr = None
+            self.statement(m.chat.id, rr)
+
+        @bot.message_handler(commands=["settings"])
+        def on_settings(m):
+            self.show_settings(m.chat.id, m.text or "")
+
+        @bot.message_handler(commands=["rr"])
+        def on_rr(m):
+            self.set_rr(m.chat.id, m.text or "")
+
+        @bot.message_handler(commands=["hours"])
+        def on_hours(m):
+            self.set_hours(m.chat.id, m.text or "")
 
         @bot.message_handler(commands=["today"])
         def on_today(m):                                         # /today = همان دکمه‌ی 📊
@@ -979,6 +1161,9 @@ class Telegram:
                 if (m.text or "").strip() == MENU_STATEMENT:
                     self.statement(m.chat.id)
                     return
+                if (m.text or "").strip() == MENU_SETTINGS:
+                    self.show_settings(m.chat.id)
+                    return
                 if (m.text or "").strip() == MENU_BIAS:
                     self.toggle_bias(m.chat.id)
                 else:
@@ -1003,6 +1188,13 @@ class Telegram:
 
         @bot.callback_query_handler(func=lambda c: bool(c.data))
         def on_button(c):                                        # دکمه‌های پیام‌های قدیمی: دیگر کاری نمی‌کنند
+            if c.data.startswith("set:"):
+                self.on_settings_button(c)
+                return
+            if c.data.startswith("st:"):
+                bot.answer_callback_query(c.id, "⏳")
+                self.statement(c.message.chat.id, float(c.data[3:]))
+                return
             bot.answer_callback_query(c.id, "This feature was removed. Only gap alerts now.")
 
     def run(self):
@@ -1019,7 +1211,10 @@ class Telegram:
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
-                                      types.BotCommand("statement", "📊 TP / SL today and this week")
+                                      types.BotCommand("statement", "📊 TP / SL today and this week"),
+                                      types.BotCommand("settings", "⚙️ Pairs, hours, risk : reward"),
+                                      types.BotCommand("hours", "🕒 Signal hours (Tehran), e.g. gold 15:30-17:30"),
+                                      types.BotCommand("rr", "🎯 Risk : reward, e.g. 1.47")
                                       ] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),

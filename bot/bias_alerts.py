@@ -70,6 +70,33 @@ MAX_WAIT = 30                    # کندل‌های بعد از کندل ۳ ب�
 PICTURE_BARS = 70
 
 
+NAMES = {"XAUUSD": "GOLD", "US30": "DOW JONES", "BTCUSD": "BITCOIN"}   # کپشن (کاربر، ۱۴ دسامبر: «گلد سل یا بای»)
+
+
+def with_rr(g, rr):
+    """همان سیگنال با TP = rr × ریسک (کاربر، ۱۴ دسامبر: ریسک به ریوارد هر چت، اعشاری هم)."""
+    s = g["side"]
+    return dict(g, rr=rr, tp=_r(g["entry"] + rr * g["risk"] if s > 0 else g["entry"] - rr * g["risk"]))
+
+
+def rr_txt(rr):
+    return f"1:{rr:g}"
+
+
+def in_windows(t, windows):
+    """t داخل یکی از بازه‌های ساعت تهران؟ windows = ['15:30-17:30', …] (از نیمه‌شب هم می‌تواند رد شود)."""
+    loc = t.tz_convert(TEHRAN)
+    m = loc.hour * 60 + loc.minute
+    for w in windows:
+        hm = parse_hours(w)
+        if not hm:
+            continue
+        a, b = hm[0][0] * 60 + hm[0][1], hm[1][0] * 60 + hm[1][1]
+        if (a <= m < b) if a < b else (m >= a or m < b):
+            return True
+    return False
+
+
 TFS = {"M1": 1, "M5": 5, "M15": 15, "M30": 30, "H1": 60, "H4": 240}
 
 
@@ -169,9 +196,7 @@ class BiasGapWatch:
         if not hit:
             return None
         self.pend = None
-        sess = session_of(t[k]) if self.sessions else "Weekend"
-        if sess == "Off":
-            return None
+        sess = session_of(t[k]) if self.sessions else "Weekend"   # Off را چت‌ها تصمیم می‌گیرند (ساعت دستی → Off هم مجاز)
         st = self.state_at(m5, pd.Timestamp.now(tz="UTC") if live and k == len(t) - 1 else t[k])
         if not st or st["bias"] != s:
             return None
@@ -181,14 +206,15 @@ class BiasGapWatch:
         risk = abs(E - sl)
         tp = _r(E + risk if s > 0 else E - risk)
         w = df.iloc[max(0, k + 1 - PICTURE_BARS):k + 1] if live else None
-        g = dict(p, entry=E, sl=sl, tp=tp, risk=risk, sl_t=t[j], t_entry=t[k], session=sess, st=st, window=w)
+        g = dict(p, entry=E, sl=sl, tp=tp, risk=risk, sl_t=t[j], t_entry=t[k], session=sess, st=st, window=w,
+                 rrs=set(), done=set())
         if live:
             self.open.append(g)
         return g
 
     def exits(self, df):
-        """معامله‌های باز: اولین کندل بعد از کندل ورود که به TP یا SL رسید. فقط TP خبر داده می‌شود (عکس «TP touched»)؛
-        کندلی که هر دو را زد = SL. کندل در حال تشکیل هم چک می‌شود، پس TP همان لحظه اعلام می‌شود."""
+        """معامله‌های باز، برای هر ریسک به ریوارد که چت‌ها گرفته‌اند (g["rrs"]): اولین کندل بعد از کندل ورود که به TP یا
+        SL رسید. فقط TP خبر داده می‌شود (عکس «TP touched»)؛ کندلی که هر دو را زد = SL. کندل در حال تشکیل هم چک می‌شود."""
         if df is None or not len(df) or not self.open:
             return []
         h, l = df["High"].values.astype(float), df["Low"].values.astype(float)
@@ -196,37 +222,33 @@ class BiasGapWatch:
         out, keep = [], []
         for g in self.open:
             s = g["side"]
-            done = None
-            for j in np.where(t > g["t_entry"])[0]:
-                sl_hit = l[j] <= g["sl"] if s > 0 else h[j] >= g["sl"]
-                tp_hit = h[j] >= g["tp"] if s > 0 else l[j] <= g["tp"]
-                if sl_hit or tp_hit:
-                    done = ("SL" if sl_hit else "TP", j)
-                    break
-            if done is None:
-                if t[-1] - g["t_entry"] < pd.Timedelta(hours=12):
-                    keep.append(g)
-                continue
-            kind, j = done
-            if kind == "TP":
-                ie = int(np.searchsorted(t, g["t_entry"]))
-                a = max(0, min(ie - 10, j + 1 - PICTURE_BARS))
-                out.append(dict(g, hit_t=t[j], window=df.iloc[a:j + 1]))
+            after = np.where(t > g["t_entry"])[0]
+            for rr in sorted(g["rrs"] - g["done"]):
+                tp = with_rr(g, rr)["tp"]
+                for j in after:
+                    sl_hit = l[j] <= g["sl"] if s > 0 else h[j] >= g["sl"]
+                    tp_hit = h[j] >= tp if s > 0 else l[j] <= tp
+                    if sl_hit or tp_hit:
+                        g["done"].add(rr)
+                        if not sl_hit:
+                            ie = int(np.searchsorted(t, g["t_entry"]))
+                            a = max(0, min(ie - 10, j + 1 - PICTURE_BARS))
+                            out.append(dict(with_rr(g, rr), hit_t=t[j], window=df.iloc[a:j + 1]))
+                        break
+            if g["rrs"] - g["done"] and t[-1] - g["t_entry"] < pd.Timedelta(hours=12):
+                keep.append(g)
         self.open = keep
         return out
 
     def tp_caption(self, g):
-        """کاربر، ۱۴ دسامبر: کپشن کوتاه."""
-        return (f"{self.sym} {'BUY' if g['side'] > 0 else 'SELL'} ✅ TP\n"
-                f"TP: {self._fmt(g['tp'])}\n"
+        """کاربر، ۱۴ دسامبر: فقط نماد، جهت، ساعت تهران (بدون قیمت)."""
+        return (f"{NAMES.get(self.sym, self.sym)} {'BUY' if g['side'] > 0 else 'SELL'} ✅ TP touched {rr_txt(g.get('rr', 1))}\n"
                 f"({g['hit_t'].tz_convert(TEHRAN):%H:%M} Tehran)")
 
     # ------------------------------------------------------------ پیام و عکس
     def caption(self, g):
-        """کاربر، ۱۴ دسامبر: «اینقدر کپشن نمی‌خواهم» → نماد + جهت، SL، TP، ساعت تهران."""
-        return (f"{self.sym} {'BUY' if g['side'] > 0 else 'SELL'}\n"
-                f"SL: {self._fmt(g['sl'])}\n"
-                f"TP: {self._fmt(g['tp'])}\n"
+        """کاربر، ۱۴ دسامبر: «کپشن فقط بنویسه گلد سل یا بای و تایم به وقت تهران»."""
+        return (f"{NAMES.get(self.sym, self.sym)} {'BUY' if g['side'] > 0 else 'SELL'}\n"
                 f"({g['t_entry'].tz_convert(TEHRAN):%H:%M} Tehran)")
 
     def picture(self, g, sessions=None):
@@ -280,7 +302,8 @@ class BiasGapWatch:
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
-        head = "TP touched · " if hit is not None else ""
+        head = (f"TP touched {rr_txt(g.get('rr', 1))} · " if hit is not None else
+                f"RR {rr_txt(g.get('rr', 1))} · ")
         ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · "
                      f"{(hit if hit is not None else g['t_entry']).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
                      loc="left", fontweight="bold")
@@ -433,7 +456,7 @@ def period_starts(now):
     return day.tz_convert("UTC"), week.tz_convert("UTC")
 
 
-def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True):
+def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True, rr=1.0):
     """همان قوانین سیگنال زنده، روی کندل‌های بسته‌شده از اول تا آخر: هر ورود و نتیجه‌اش
     (اولین کندل بعد از کندل ورود که به TP یا SL رسید؛ کندلی که هر دو را زد = SL؛ هنوز هیچ = باز)."""
     w = BiasGapWatch(sym, sessions=sessions, htf=htf, ltf=ltf)
@@ -444,6 +467,7 @@ def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True):
         g = w.step(trig, o, h, l, c, t, i, struct, live=False)
         if not g:
             continue
+        g = with_rr(g, rr)
         res, at = "open", None
         for j in range(i + 1, len(trig)):
             s = g["side"]
@@ -452,11 +476,12 @@ def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True):
             if sl_hit or tp_hit:
                 res, at = ("SL" if sl_hit else "TP"), t[j]
                 break
-        out.append(dict(side=g["side"], t=g["t_entry"], entry=g["entry"], sl=g["sl"], tp=g["tp"], res=res, at=at))
+        out.append(dict(side=g["side"], t=g["t_entry"], entry=g["entry"], sl=g["sl"], tp=g["tp"], res=res, at=at,
+                        session=g["session"]))
     return out
 
 
-def statement_text(sym, trades, first_t, now):
+def statement_text(sym, trades, first_t, now, rr=1.0, hours=None):
     day, week = period_starts(now)
 
     def block(name, t0):
@@ -467,11 +492,12 @@ def statement_text(sym, trades, first_t, now):
         txt = f"{name}: {len(tr)} signals · ✅ TP {tp} · ❌ SL {sl}"
         if op:
             txt += f" · ⏳ open {op}"
-        txt += f" · {tp - sl:+d}R"
+        txt += f" · {tp * rr - sl:+.2f}R".replace(".00R", "R")
         if first_t is not None and first_t > t0 + pd.Timedelta(minutes=30):
             txt += f"\n   ⚠️ data only from {first_t.tz_convert(TEHRAN):%a %H:%M} Tehran"
         return txt
 
-    return (f"📊 {sym}\n"
+    head = f"📊 {NAMES.get(sym, sym)} · RR {rr_txt(rr)}" + (f" · hours {', '.join(hours)} Tehran" if hours else "")
+    return (f"{head}\n"
             f"{block('Today (since 00:00 Tehran)', day)}\n"
             f"{block('This week (since Monday 00:00 Tehran)', week)}")

@@ -703,6 +703,19 @@ say" → only remember it.
   The separate M5 BOS/CHoCH pictures: SWITCHED OFF (user 14 Dec "turn it off"; `M5_EVENT_PICS = False`).
   **Only gold + Dow Jones** (user 14 Dec): Bitcoin weekend off (`WEEKEND_BTC = False`), /sessions removed from the
   command list (session lines are not drawn any more). **Deployed 14 Dec.**
+  **⚙️ Per-chat settings (14 Dec, user: "settings with defaults each user can change and test: pair, signal hours in
+  Tehran per pair (e.g. gold 15:30–17:30, Dow 18:00–19:00), statement at 1:1 / 1:2 / any decimal like 1:1.47; caption
+  only GOLD SELL/BUY + Tehran time, no SL/TP; TP touched picture at the chosen RR"; NOT deployed yet):** `Telegram.prefs`
+  (`prefs.json`, lost on redeploy) = {syms, hours {sym: ['15:30-17:30', …]}, rr}; default `DEFAULT_PREFS` = gold + Dow,
+  no hours (= every session except Off), RR 1. Button **⚙️ Settings** / `/settings` (inline: Gold ✅/❌, Dow ✅/❌, RR
+  1/1.5/2/3, Reset; `/settings reset`), `/hours gold 15:30-17:30 [more]` / `/hours gold all`, `/rr 1.47`. Explicit hours
+  OVERRIDE the Off-session filter (the watch no longer drops Off; `Telegram.wants(chat, sym, t, session)` decides).
+  Signals: one watch per (sym, htf, ltf) for chats that chose the sym; at the entry `ev["to"]` = {chat: rr} of the chats
+  that want it; picture per RR (`bias_alerts.with_rr`); `exits` checks every RR in `g["rrs"]` separately → "TP touched
+  1:rr" picture to the chats with that RR. Caption `GOLD SELL` / `(HH:MM Tehran)` (`NAMES`: GOLD, DOW JONES); TP caption
+  `GOLD SELL ✅ TP touched 1:1.47` / time; picture title starts "RR 1:x ·" / "TP touched 1:x ·". 📊 Statement uses the
+  chat's RR (or `/statement 1.47`, inline 1:1 / 1.5 / 2 / 3 buttons), only the chat's syms and hours; R = TP × rr − SL.
+  Simulated 28 Oct on broker data: chat gold 15:30–17:30 @1.47 → 8 signals, 6 TP pictures.
   **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
   (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
   candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry

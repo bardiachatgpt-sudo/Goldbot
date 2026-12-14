@@ -136,7 +136,7 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🧭 M5 structure gap signals", "📊 Statement"])   # 🧭 + 📊 (کاربر، ۱۴ دسامبر)
+                         ["🧭 M5 structure gap signals", "📊 Statement", "⚙️ Settings"])   # 🧭 + 📊 (کاربر، ۱۴ دسامبر)
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
@@ -1159,3 +1159,26 @@ class EngineStatementTest(unittest.TestCase):
             self.assertIn(x["res"], ("TP", "SL", "open"))
         txt = statement_text("XAUUSD", tr, idx[0], idx[-1])
         self.assertIn("This week", txt)
+
+
+class PrefsTest(unittest.TestCase):
+    """⚙️ تنظیمات هر چت (۱۴ دسامبر): ساعت تهران، نماد، ریسک به ریوارد."""
+
+    def test_windows_rr_wants(self):
+        import pandas as pd
+        from bot.bias_alerts import in_windows, with_rr
+        from bot.telegram_bot import Telegram
+        t = pd.Timestamp("2026-12-14 12:30", tz="UTC")             # 16:00 تهران
+        self.assertTrue(in_windows(t, ["15:30-17:30"]))
+        self.assertFalse(in_windows(t, ["18:00-19:00"]))
+        self.assertTrue(in_windows(t, ["23:00-17:00"]))            # از نیمه‌شب رد می‌شود
+        g = with_rr({"side": -1, "entry": 100.0, "risk": 2.0}, 1.47)
+        self.assertAlmostEqual(g["tp"], 97.06)
+        tg = Telegram(None)
+        tg.prefs = {}
+        self.assertTrue(tg.wants(1, "XAUUSD", t, "London+NY"))
+        self.assertFalse(tg.wants(1, "XAUUSD", t, "Off"))
+        tg.prefs = {1: {"syms": ["XAUUSD"], "hours": {"XAUUSD": ["18:00-19:00"]}, "rr": 2.0}}
+        self.assertFalse(tg.wants(1, "XAUUSD", t, "London+NY"))
+        self.assertFalse(tg.wants(1, "US30", t, "London+NY"))
+        self.assertTrue(tg.wants(1, "XAUUSD", pd.Timestamp("2026-12-14 14:45", tz="UTC"), "Off"))
