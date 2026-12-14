@@ -669,7 +669,7 @@ not answered. Open questions: Telegram channel instead of bot chat? BTC weekends
   pullback ends, pale correction candles + "correction" text. NO yellow dots, hollow circles, arrows, strips or "?".
   `research/msplain.py <days>` = the continuous engine drawn in that same style.
 
-## USER'S STRUCTURE ENGINE (14 Dec, user: "I want you to know this as MY structure engine") — M5 candles, NOT coded
+## USER'S STRUCTURE ENGINE (14 Dec, user: "I want you to know this as MY structure engine") — M5 candles, CODED in `bot/engine.py` (14 Dec, NOT deployed yet)
 Taught with sketches (downtrend case; uptrend = mirror, not yet confirmed by the user). User: "don't do anything until I
 say" → only remember it.
 - Downtrend: HH (trend start) → lower highs … **A = the last lower high**, **B = the lower low (LL)** after it.
@@ -683,7 +683,28 @@ say" → only remember it.
 - **Fake-breakout exception:** C closed above A's high, and the VERY NEXT M5 candle after C (= the next 5 M1 candles,
   the detail can be seen on M1) CLOSES below **A's LOW** (lower wick of A) → C was a fake breakout → keep thinking SELL
   from there (no WAIT). If the next M5 candle does not do that → WAIT as in scenario 4.
-- Differences to the bot's `bias_state` (to discuss before any code): the bot goes WAIT when the inducement is taken by
+- Uptrend = mirror (user confirmed 14 Dec).
+- **Code (`bot/engine.py` `engine_state(h, l, c)`, 14 Dec):** swings = 3-candle fractals; A = last swing low (uptrend
+  coords) after the trend start; a wick moves B; C = close beyond A → WAIT; level C = extreme since C until the first
+  counter swing forms (then frozen) → close beyond it = BOS against (trend flips, start = extreme since the old start);
+  close beyond B = BOS with the trend (A = extreme since C); next candle after C closes back beyond A's other side =
+  fake breakout (back to trend); close beyond the start = CHoCH. WAIT bias = last swing (higher low → BUY, lower high →
+  SELL, none → WAIT). Returns side, mode, bias, start, A, B, C, events, lo/hi (band = start ↔ B). 4 ms on 2000 bars.
+  Broker M5 20–28 Oct: 76 events, sliding windows bias −1 131 / +1 131 / WAIT 46.
+- **In the bot (14 Dec, user: "short caption: XAUUSD SELL / SL / TP / (time Tehran); TP+SL like TradingView; a
+  statement button for today since 00:00 Tehran and the week since Monday; same 1-min gap and trigger rules; Dow Jones
+  too"):** `BiasGapWatch.state_at` = `engine_state` (the old `bias_state` / `close_only` no longer used; `/close`
+  only says "closes always"). Caption = 4 lines `XAUUSD BUY` / `SL: x` / `TP: y` / `(HH:MM Tehran)`; TP caption
+  `XAUUSD BUY ✅ TP` / `TP: y` / `(time)`. M1 picture: RR box as before, band, black line "M5 A (last higher low / lower
+  high)" and in WAIT a purple dashed "M5 C … close beyond = BOS" line (valid / idm / cur marks removed). Structure-event
+  picture: start / B / A dots + "BOS"/"CHoCH" tags (no B/C circles any more — those letters belong to the engine).
+  **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
+  (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
+  candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry
+  candle (both = SL); `statement_text` → per symbol "Today (since 00:00 Tehran)" and "This week (since Monday 00:00
+  Tehran)": signals, TP, SL, open, ±R, and "data only from …" if TradingView gave less history. BTC added on weekends.
+  Replay on broker data (week to 29 Oct 15:00 UTC): 301 signals, 147 TP / 154 SL, 2.2 s.
+- Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by
   a WICK (user's engine: C must CLOSE above A); the bot flips to BUY on a confirmed higher low alone (user: BUY only
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
   is new.

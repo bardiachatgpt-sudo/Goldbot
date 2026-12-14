@@ -136,7 +136,7 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🧭 M5 structure gap signals"])   # فقط 🧭 (کاربر، ۱۱ دسامبر)
+                         ["🧭 M5 structure gap signals", "📊 Statement"])   # 🧭 + 📊 (کاربر، ۱۴ دسامبر)
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
@@ -1132,3 +1132,30 @@ class TestBias(unittest.TestCase):
         st = bias_state(lo + 2, lo, lo + 1)
         self.assertEqual(st["bias"], 1)
         self.assertLessEqual(st["lo"], st["hi"])
+
+
+class EngineStatementTest(unittest.TestCase):
+    """موتور ساختار کاربر (۱۴ دسامبر) و بازپخش استیتمنت روی داده‌ی ساختگی."""
+
+    def test_engine_and_statement(self):
+        import numpy as np
+        import pandas as pd
+        from bot.engine import engine_state
+        from bot.bias_alerts import replay_trades, statement_text
+        rng = np.random.default_rng(3)
+        n = 3000
+        idx = pd.date_range("2026-10-26 06:00", periods=n, freq="1min", tz="UTC")
+        c = 4000 + np.cumsum(rng.normal(0, 0.4, n))
+        o = np.r_[c[0], c[:-1]]
+        hi = np.maximum(o, c) + rng.random(n) * 0.3
+        lo = np.minimum(o, c) - rng.random(n) * 0.3
+        m1 = pd.DataFrame({"Open": o, "High": hi, "Low": lo, "Close": c}, index=idx)
+        m5 = m1.resample("5min").agg({"Open": "first", "High": "max", "Low": "min", "Close": "last"})
+        st = engine_state(m5["High"].values, m5["Low"].values, m5["Close"].values)
+        self.assertIn(st["bias"], (-1, 0, 1))
+        self.assertLessEqual(st["lo"], st["hi"])
+        tr = replay_trades("XAUUSD", m1, m5)
+        for x in tr:
+            self.assertIn(x["res"], ("TP", "SL", "open"))
+        txt = statement_text("XAUUSD", tr, idx[0], idx[-1])
+        self.assertIn("This week", txt)

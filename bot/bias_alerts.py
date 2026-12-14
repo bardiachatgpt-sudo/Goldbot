@@ -2,7 +2,7 @@
 در یک دقیقه می‌بینی عکس بگیر و بگذار توی ربات؛ استاپ و تارگت روی عکس؛ باند ساختار ۵ دقیقه هم از چه قیمتی تا چه قیمتی»).
 
 همان منطق اکسپرت GoldbotGapEA v2.10 با ساختار M5 و تریگر M1:
-- جهت = bias.bias_state روی کندل‌های M5 بسته‌شده (BUY / SELL / WAIT). در WAIT هیچ گپی؛ گپ خلاف جهت هم نه.
+- جهت = engine.engine_state (موتور ساختار کاربر، ۱۴ دسامبر) روی کندل‌های M5 بسته‌شده (BUY / SELL / WAIT). در WAIT هیچ گپی؛ گپ خلاف جهت هم نه.
 - گپ = gap.find_gap روی M1 (گپ‌های زنجیره‌ای پشت گپ اول نه؛ گپ تازه جای گپ منتظر را می‌گیرد).
 - ورود: از بعد از کندل ۳، اولین کندلی (ظرف ۳۰ کندل) که ۱ پیپت از سقف کندل قبلی بالاتر برود (فروش) / از کفش پایین‌تر
   (خرید) → ورود = آن سطح. کندل در حال تشکیل هم بررسی می‌شود (هر ۱۵ ثانیه).
@@ -15,7 +15,7 @@ import io
 import numpy as np
 import pandas as pd
 
-from .bias import bias_name, bias_state
+from .engine import bias_name, engine_state
 from .config import TEHRAN, session_of
 from .gap import _r, find_gap, pip
 
@@ -93,23 +93,17 @@ class BiasGapWatch:
         return f"{x:.2f}"
 
     def state_at(self, m5, t):
-        """جهت ساختار M5 با کندل‌هایی که تا زمان t بسته شده بودند."""
+        """موتور ساختار کاربر (engine.py) روی کندل‌های ساختار که تا زمان t بسته شده بودند (۱۰۰۰ تای آخر)."""
         if m5 is None or not len(m5):
             return None
-        w = m5[m5.index + pd.Timedelta(minutes=self.htf) <= t]
+        w = m5[m5.index + pd.Timedelta(minutes=self.htf) <= t].tail(1000)
         if len(w) < 50:
             return None
-        st = bias_state(w["High"].values, w["Low"].values, w["Close"].values, close_only=self.close_only)
+        st = engine_state(w["High"].values, w["Low"].values, w["Close"].values)
         if st:                                           # اندیس‌ها → زمان کندل ساختار (برای کشیدن روی تایم پایین)
-            if st.get("valid"):
-                i, v, sd = st["valid"]
-                st["valid_t"] = (w.index[i], v, sd)
-            if st.get("idm"):
-                i, v, k, sd = st["idm"]
-                st["idm_t"] = (w.index[i], v, w.index[k], sd)
-            if st.get("cur_idm"):
-                i, v, sd = st["cur_idm"]
-                st["cur_t"] = (w.index[i], v, sd)
+            for k in ("start", "B", "A", "C"):
+                if st.get(k) and st[k][0] is not None:
+                    st[k + "_t"] = w.index[st[k][0]]
         return st
 
     def _swing(self, h, l, k, side, E):
@@ -134,21 +128,9 @@ class BiasGapWatch:
         out = []
         new = [i for i in range(nc) if t[i] > self.last_closed]
         for i in new:                                    # کندل‌های تازه بسته‌شده، به ترتیب
-            ev = self._trigger(df, o, h, l, c, t, i, m5)
+            ev = self.step(df, o, h, l, c, t, i, m5)
             if ev:
                 out.append(ev)
-            side, zone = find_gap(o, h, l, c, i)
-            if not side:
-                continue
-            p = self.last
-            if p is not None and p["side"] == side and t[i - 2] <= p["chain"]:
-                p["chain"] = t[i]
-                continue
-            self.last = {"side": side, "chain": t[i]}
-            st = self.state_at(m5, t[i] + pd.Timedelta(minutes=self.ltf))
-            if not st or st["bias"] != side:             # WAIT یا خلاف جهت: نادیده (جای گپ منتظر را هم نمی‌گیرد، مثل اکسپرت)
-                continue
-            self.pend = {"side": side, "t1": t[i - 2], "t3": t[i], "gap_hi": zone[0], "gap_lo": zone[1]}
         if new:
             self.last_closed = t[nc - 1]
         ev = self._trigger(df, o, h, l, c, t, nc, m5)    # کندل در حال تشکیل
@@ -156,7 +138,24 @@ class BiasGapWatch:
             out.append(ev)
         return out
 
-    def _trigger(self, df, o, h, l, c, t, k, m5):
+    def step(self, df, o, h, l, c, t, i, m5, live=True):
+        """یک کندل بسته‌شده: اول ورود گپ منتظر، بعد گپ تازه (زنده و بازپخش استیتمنت هر دو همین را صدا می‌زنند)."""
+        ev = self._trigger(df, o, h, l, c, t, i, m5, live)
+        side, zone = find_gap(o, h, l, c, i)
+        if not side:
+            return ev
+        p = self.last
+        if p is not None and p["side"] == side and t[i - 2] <= p["chain"]:
+            p["chain"] = t[i]
+            return ev
+        self.last = {"side": side, "chain": t[i]}
+        st = self.state_at(m5, t[i] + pd.Timedelta(minutes=self.ltf))
+        if not st or st["bias"] != side:                 # WAIT یا خلاف جهت: نادیده (جای گپ منتظر را هم نمی‌گیرد، مثل اکسپرت)
+            return ev
+        self.pend = {"side": side, "t1": t[i - 2], "t3": t[i], "gap_hi": zone[0], "gap_lo": zone[1]}
+        return ev
+
+    def _trigger(self, df, o, h, l, c, t, k, m5, live=True):
         p = self.pend
         if p is None or t[k] <= p["t3"]:
             return None
@@ -173,7 +172,7 @@ class BiasGapWatch:
         sess = session_of(t[k]) if self.sessions else "Weekend"
         if sess == "Off":
             return None
-        st = self.state_at(m5, pd.Timestamp.now(tz="UTC") if k == len(t) - 1 else t[k])
+        st = self.state_at(m5, pd.Timestamp.now(tz="UTC") if live and k == len(t) - 1 else t[k])
         if not st or st["bias"] != s:
             return None
         sl, j = self._swing(h, l, k, s, E)
@@ -181,9 +180,10 @@ class BiasGapWatch:
             return None
         risk = abs(E - sl)
         tp = _r(E + risk if s > 0 else E - risk)
-        w = df.iloc[max(0, k + 1 - PICTURE_BARS):k + 1]
+        w = df.iloc[max(0, k + 1 - PICTURE_BARS):k + 1] if live else None
         g = dict(p, entry=E, sl=sl, tp=tp, risk=risk, sl_t=t[j], t_entry=t[k], session=sess, st=st, window=w)
-        self.open.append(g)
+        if live:
+            self.open.append(g)
         return g
 
     def exits(self, df):
@@ -216,42 +216,18 @@ class BiasGapWatch:
         return out
 
     def tp_caption(self, g):
-        s = g["side"]
-        when = g["hit_t"].tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
-        mins = int((g["hit_t"] - g["t_entry"]).total_seconds() // 60)
-        return (f"✅ TP touched · {'🟢 BUY' if s > 0 else '🔴 SELL'} · {self.sym} {self.L} · +1R (${g['risk']:.2f})\n"
-                f"Entry {self._fmt(g['entry'])} → TP {self._fmt(g['tp'])} · SL was {self._fmt(g['sl'])}\n"
-                f"🕒 {when} Tehran · {mins} min after the entry "
-                f"({g['t_entry'].tz_convert(TEHRAN):%H:%M})")
+        """کاربر، ۱۴ دسامبر: کپشن کوتاه."""
+        return (f"{self.sym} {'BUY' if g['side'] > 0 else 'SELL'} ✅ TP\n"
+                f"TP: {self._fmt(g['tp'])}\n"
+                f"({g['hit_t'].tz_convert(TEHRAN):%H:%M} Tehran)")
 
     # ------------------------------------------------------------ پیام و عکس
     def caption(self, g):
-        s, st = g["side"], g["st"]
-        when = g["t_entry"].tz_convert(TEHRAN).strftime("%a %d %b %H:%M")
-        return (f"🧭 {'🟢 BUY' if s > 0 else '🔴 SELL'} · {self.sym} {self.L} gap · {self.H} BOS CHoCH: {bias_name(st['bias'])} "
-                f"({st['why']})\n"
-                f"✅ Entry {self._fmt(g['entry'])}\n"
-                f"🛑 SL {self._fmt(g['sl'])}\n"
-                f"🎯 TP {self._fmt(g['tp'])} (1:1 · risk ${g['risk']:.2f})\n"
-                f"📦 {self.H} structure band {self._fmt(st['lo'])} – {self._fmt(st['hi'])}\n"
-                + self._points_caption(st) +
-                f"🕒 {when} Tehran · {g['session']} · gap {self._fmt(g['gap_lo'])}–{self._fmt(g['gap_hi'])}")
-
-    def _points_caption(self, st):
-        out = ""
-        if st.get("valid_t"):
-            t0, v, sd = st["valid_t"]
-            out += (f"⚫ {self.H} valid {'high' if sd > 0 else 'low'} {self._fmt(v)} "
-                    f"({t0.tz_convert(TEHRAN):%H:%M} candle)\n")
-        if st.get("idm_t"):
-            t0, v, tk, sd = st["idm_t"]
-            out += (f"🩷 {self.H} inducement {self._fmt(v)} ({t0.tz_convert(TEHRAN):%H:%M}) taken at "
-                    f"{tk.tz_convert(TEHRAN):%H:%M} → correction\n")
-        if st.get("cur_t"):
-            t0, v, sd = st["cur_t"]
-            out += (f"🟣 {self.H} moving {'UP → inducement LOW' if sd > 0 else 'DOWN → inducement HIGH'} "
-                    f"{self._fmt(v)} ({t0.tz_convert(TEHRAN):%H:%M})\n")
-        return out
+        """کاربر، ۱۴ دسامبر: «اینقدر کپشن نمی‌خواهم» → نماد + جهت، SL، TP، ساعت تهران."""
+        return (f"{self.sym} {'BUY' if g['side'] > 0 else 'SELL'}\n"
+                f"SL: {self._fmt(g['sl'])}\n"
+                f"TP: {self._fmt(g['tp'])}\n"
+                f"({g['t_entry'].tz_convert(TEHRAN):%H:%M} Tehran)")
 
     def picture(self, g, sessions=None):
         import matplotlib
@@ -272,10 +248,14 @@ class BiasGapWatch:
         if show_hi:
             hi = max(hi, bhi)
         # کف/سقف Valid و اینداسمنتِ ردشده‌ی ساختار (کاربر، ۱۲ دسامبر): اگر قیمتش نزدیک است عکس آن را هم نشان بدهد
-        marks = [m for m in (st.get("valid_t"), st.get("idm_t"), st.get("cur_t")) if m]
-        for m in marks:
-            if lo - 1.5 * span <= m[1] <= hi + 1.5 * span:
-                lo, hi = min(lo, m[1]), max(hi, m[1])
+        lv = []
+        if st.get("A"):
+            lv.append(st["A"][1] if st["side"] > 0 else st["A"][2])
+        if st.get("C"):
+            lv.append(st["C"][1])
+        for v in lv:
+            if lo - 1.5 * span <= v <= hi + 1.5 * span:
+                lo, hi = min(lo, v), max(hi, v)
         pad = (hi - lo) * 0.06 or 1.0
         fig, ax = plt.subplots(figsize=(12, 7), dpi=100)
         fig.patch.set_facecolor(BG)
@@ -335,7 +315,7 @@ class BiasGapWatch:
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
         head = "TP touched · " if hit is not None else ""
-        ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · {self.H} BOS CHoCH {bias_name(st['bias'])} · "
+        ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · {self.H} structure {bias_name(st['bias'])} · "
                      f"{(hit if hit is not None else g['t_entry']).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
                      loc="left", fontweight="bold")
         plt.tight_layout()
@@ -352,11 +332,11 @@ class BiasGapWatch:
         return np.where((idx >= t0) & (idx < t0 + pd.Timedelta(minutes=self.htf)))[0]
 
     def _draw_struct_points(self, ax, w, st, h, l, n, y0, y1, pad):
-        """کف/سقف Valid (خط مشکی + هایلایت همان کندل ساختار) و اینداسمنتِ ردشده (نقطه‌ی صورتی + خط‌چین تا کندل گیرنده).
-        اگر بیرون از کندل‌های عکس باشد فقط خط قیمت با برچسب (کاربر)."""
+        """موتور ساختار کاربر (۱۴ دسامبر): نقطه‌ی A (خطی که کلوز ساختار باید از آن رد شود) و در WAIT سطح C
+        (شکستش = BOS خلاف روند). بیرون از عکس فقط برچسب با فلش."""
         def label(v, txt, col, x=0.0):
             if min(abs(v - st["lo"]), abs(v - st["hi"])) < (y1 - y0) * 0.03:
-                x = max(x, n * 0.4)                      # روی برچسب لبه‌ی باند نیفتد
+                x = max(x, n * 0.4)
             if y0 <= v <= y1:
                 ax.text(x, v, txt, fontsize=9.5, color=col, fontweight="bold", va="bottom", zorder=9,
                         bbox=dict(facecolor=BG, edgecolor="none", pad=1))
@@ -365,65 +345,29 @@ class BiasGapWatch:
                 ax.text(n * 0.35, y1 - pad * 0.3 if up else y0 + pad * 0.3, f"{'▲' if up else '▼'} {txt}", fontsize=9.5,
                         color=col, fontweight="bold", va="top" if up else "bottom", zorder=9)
 
-        vt = st.get("valid_t")
-        if vt:
-            t0, v, sd = vt
-            name = f"{self.H} valid {'high' if sd > 0 else 'low'} {self._fmt(v)}"
-            b = self._bucket(w, t0)
+        up = st["side"] > 0
+        if st.get("A"):
+            v = st["A"][1] if up else st["A"][2]          # صعودی: کف A ، نزولی: سقف A
+            b = self._bucket(w, st["A_t"]) if st.get("A_t") is not None else []
+            x0 = b[0] - 0.5 if len(b) else -1
             if len(b):
                 ax.axvspan(b[0] - 0.5, b[-1] + 0.5, color="#111827", alpha=0.08, zorder=1)
-                x0 = b[0] - 0.5
-            else:
-                x0 = -1
             if y0 <= v <= y1:
                 ax.hlines(v, x0, n + 19, color="#111827", lw=1.6, zorder=3)
-            label(v, name, "#111827", max(x0, 0))
-        it = st.get("idm_t")
-        if it:
-            t0, v, tk, sd = it
-            col = "#E0607E"
-            name = f"{self.H} inducement {self._fmt(v)} taken → correction"
-            b = self._bucket(w, t0)
-            bt = self._bucket(w, tk)
-            xi = None
-            if len(b):
-                xi = b[int(np.argmin(np.abs((l if sd > 0 else h)[b] - v)))]
-            xt = None
-            if len(bt):                                   # کندل تایم پایین که سطح را گرفت
-                hit = [j for j in bt if (l[j] < v if sd > 0 else h[j] > v)]
-                xt = hit[0] if hit else bt[-1]
-                ax.axvspan(bt[0] - 0.5, bt[-1] + 0.5, color=col, alpha=0.10, zorder=1)
-            if y0 <= v <= y1:
-                ax.hlines(v, -1 if xi is None else xi, n + 19 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
-                if xi is not None:
-                    ax.plot(xi, v, "o", ms=8, color=col, zorder=9)
-                if xt is not None:
-                    ax.plot(xt, v, "v" if sd < 0 else "^", ms=9, color="#F97316", zorder=9)
-            label(v, name, col, 0 if xi is None else xi + 0.6)
-        ct = st.get("cur_t")
-        if ct:                                           # اینداسمنت فاز فعلی: صعودی = کف، نزولی = سقف (فقط آخری)
-            t0, v, sd = ct
+            label(v, f"{self.H} A {'(last higher low)' if up else '(last lower high)'} {self._fmt(v)}", "#111827",
+                  max(x0, 0))
+        if st.get("C"):
+            v = st["C"][1]
             col = "#7C3AED"
-            b = self._bucket(w, t0)
-            xi = b[int(np.argmin(np.abs((l if sd > 0 else h)[b] - v)))] if len(b) else None
-            after = np.where(w.index >= t0 + pd.Timedelta(minutes=self.htf))[0]
-            took = [j for j in after if (l[j] < v if sd > 0 else h[j] > v)]
-            xt = took[0] if took else None
-            name = (f"{self.H} inducement {'LOW' if sd > 0 else 'HIGH'} {self._fmt(v)} "
-                    f"({'up' if sd > 0 else 'down'} move) · {'TAKEN' if xt is not None else 'not taken'}")
             if y0 <= v <= y1:
-                ax.hlines(v, -1 if xi is None else xi, n + 19 if xt is None else xt, color=col, lw=1.5, ls="--", zorder=3)
-                if xi is not None:
-                    ax.plot(xi, v, "o", ms=8, color=col, zorder=9)
-                if xt is not None:
-                    ax.plot(xt, v, "v" if sd < 0 else "^", ms=9, color="#F97316", zorder=9)
-            label(v, name, col, 0 if xi is None else xi + 0.6)
+                ax.hlines(v, -1, n + 19, color=col, lw=1.5, ls="--", zorder=3)
+            label(v, f"{self.H} C {self._fmt(v)} · close beyond = BOS {'down' if up else 'up'}", col, n * 0.05)
 
     def m5_events(self, m5):
         """BOS / CHoCH تازه روی M5 (فقط آن‌ها؛ هر بار عکس نمی‌خواهد). خروجی: [(event, state)]."""
         if m5 is None or len(m5) < 50:
             return []
-        st = bias_state(m5["High"].values, m5["Low"].values, m5["Close"].values, close_only=self.close_only)
+        st = engine_state(m5["High"].values, m5["Low"].values, m5["Close"].values)
         if not st:
             return []
         evs = [(k, m5.index[i], lev, d) for k, i, lev, d in st["events"]]
@@ -471,17 +415,19 @@ class BiasGapWatch:
             ax.add_patch(patches.Rectangle((i - 0.33, min(o[i], c[i])), 0.66, max(abs(c[i] - o[i]), 1e-6),
                                            facecolor="white" if up else "black", edgecolor="black", lw=0.9, zorder=5))
         H5, L5 = m5["High"].values, m5["Low"].values
-        for sd, a, b in st["pairs"][-3:]:                  # ۲–۳ جفت سقف و کف آخر
-            for idx in (a, b):
-                x = idx - off
-                if x < 0:
-                    continue
-                is_high = (idx == a and sd < 0) or (idx == b and sd > 0)
-                y = H5[idx] if is_high else L5[idx]
-                ax.plot(x, y, "o", ms=8, color="#DC2626" if is_high else "#16A34A", zorder=8)
-                ax.text(x, y + (pad * 0.35 if is_high else -pad * 0.35), f"{'H' if is_high else 'L'} {self._fmt(y)}",
-                        ha="center", va="bottom" if is_high else "top", fontsize=8.5, fontweight="bold",
-                        color="#DC2626" if is_high else "#16A34A", zorder=9)
+        up = st["side"] > 0
+        pts = [("start", st["start"][0], not up), ("B", st["B"][0], up)]   # شروع روند و B (اکستریم)
+        if st.get("A"):
+            pts.append(("A", st["A"][0], not up))
+        for name, idx, is_high in pts:
+            x = idx - off
+            if x < 0:
+                continue
+            y = H5[idx] if is_high else L5[idx]
+            col = "#DC2626" if is_high else "#16A34A"
+            ax.plot(x, y, "o", ms=8, color=col, zorder=8)
+            ax.text(x, y + (pad * 0.35 if is_high else -pad * 0.35), f"{name} {self._fmt(y)}",
+                    ha="center", va="bottom" if is_high else "top", fontsize=8.5, fontweight="bold", color=col, zorder=9)
         for kind, i, lev, d in st["events"]:                # B و C روی کندل شکست، با خط سطح شکسته‌شده
             x = i - off
             if x < 0:
@@ -489,9 +435,9 @@ class BiasGapWatch:
             col = "#1D4ED8" if kind == "BOS" else "#C026D3"
             src = max(0, x - 12)
             ax.hlines(lev, src, x, color=col, lw=1.6, zorder=6)
-            ax.text(x + 1.3, lev, "B" if kind == "BOS" else "C", ha="left", va="center",
-                    fontsize=13, fontweight="bold", color=col, zorder=10,
-                    bbox=dict(facecolor="white", edgecolor=col, boxstyle="circle,pad=0.2"))
+            ax.text(x + 1.3, lev, kind, ha="left", va="center",       # «BOS» / «CHoCH» (حرف B و C مال نقاط موتور است)
+                    fontsize=10, fontweight="bold", color=col, zorder=10,
+                    bbox=dict(facecolor="white", edgecolor=col, boxstyle="round,pad=0.25"))
         draw_sessions(ax, w.index, sessions, y1)
         step = max(1, n // 10)
         ax.set_xticks(range(0, n, step))
@@ -510,3 +456,56 @@ class BiasGapWatch:
         fig.savefig(buf, format="png", facecolor=BG)
         plt.close(fig)
         return buf.getvalue()
+
+
+# ------------------------------------------------------------ 📊 استیتمنت (کاربر، ۱۴ دسامبر)
+def period_starts(now):
+    """۰۰:۰۰ امروز تهران و ۰۰:۰۰ دوشنبه‌ی این هفته‌ی تهران (به UTC)."""
+    loc = now.tz_convert(TEHRAN)
+    day = loc.normalize()
+    week = day - pd.Timedelta(days=day.weekday())
+    return day.tz_convert("UTC"), week.tz_convert("UTC")
+
+
+def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True):
+    """همان قوانین سیگنال زنده، روی کندل‌های بسته‌شده از اول تا آخر: هر ورود و نتیجه‌اش
+    (اولین کندل بعد از کندل ورود که به TP یا SL رسید؛ کندلی که هر دو را زد = SL؛ هنوز هیچ = باز)."""
+    w = BiasGapWatch(sym, sessions=sessions, htf=htf, ltf=ltf)
+    o, h, l, c = (trig[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
+    t = trig.index
+    out = []
+    for i in range(3, len(trig)):
+        g = w.step(trig, o, h, l, c, t, i, struct, live=False)
+        if not g:
+            continue
+        res, at = "open", None
+        for j in range(i + 1, len(trig)):
+            s = g["side"]
+            sl_hit = l[j] <= g["sl"] if s > 0 else h[j] >= g["sl"]
+            tp_hit = h[j] >= g["tp"] if s > 0 else l[j] <= g["tp"]
+            if sl_hit or tp_hit:
+                res, at = ("SL" if sl_hit else "TP"), t[j]
+                break
+        out.append(dict(side=g["side"], t=g["t_entry"], entry=g["entry"], sl=g["sl"], tp=g["tp"], res=res, at=at))
+    return out
+
+
+def statement_text(sym, trades, first_t, now):
+    day, week = period_starts(now)
+
+    def block(name, t0):
+        tr = [x for x in trades if x["t"] >= t0]
+        tp = sum(x["res"] == "TP" for x in tr)
+        sl = sum(x["res"] == "SL" for x in tr)
+        op = len(tr) - tp - sl
+        txt = f"{name}: {len(tr)} signals · ✅ TP {tp} · ❌ SL {sl}"
+        if op:
+            txt += f" · ⏳ open {op}"
+        txt += f" · {tp - sl:+d}R"
+        if first_t is not None and first_t > t0 + pd.Timedelta(minutes=30):
+            txt += f"\n   ⚠️ data only from {first_t.tz_convert(TEHRAN):%a %H:%M} Tehran"
+        return txt
+
+    return (f"📊 {sym}\n"
+            f"{block('Today (since 00:00 Tehran)', day)}\n"
+            f"{block('This week (since Monday 00:00 Tehran)', week)}")

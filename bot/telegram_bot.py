@@ -13,7 +13,7 @@ from telebot import types
 from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
-VERSION = "🧭 gold 1-min gap signals with the 5-min BOS CHoCH structure (only this)"
+VERSION = "🧭 gold + Dow Jones 1-min gap signals with your 5-min structure engine · 📊 statement"
 MENU_STRUCTURE = "📐 Structure"
 MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
@@ -23,6 +23,7 @@ MENU_RANGES = "📦 Range boxes"
 MENU_OTE = "🎯 OTE signals"
 MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
+MENU_STATEMENT = "📊 Statement"
 CLOSE_FILE = "close_subs.json"           # چت‌هایی که «فقط کلوز» را انتخاب کرده‌اند (با دیپلوی پاک می‌شود)
 TF_FILE = "tf.json"                      # تایم ساختار / تریگر هر چت (با دیپلوی پاک می‌شود → M5 / M1)
 DEFAULT_TF = (5, 1)
@@ -49,12 +50,12 @@ HELP = ("🔔 Gap alerts only.\n"
         "picture with entry, SL, TP and the 5-min structure band.")
 
 
-BIAS_HELP = ("🧭 Gold 1-min gap signals in the direction of the 5-min BOS CHoCH structure.\n"
+BIAS_HELP = ("🧭 Gold and Dow Jones (US30) 1-min gap signals in the direction of the 5-min structure (your engine: "
+             "A, B, C, BOS, CHoCH, WAIT — closes only).\n"
              "Tap 🧭 M5 structure gap signals to turn them on or off.\n"
-             "Each signal = a picture at the entry with entry, SL, TP 1:1 and the 5-min structure band (from what price "
-             "to what price). Nothing while the structure says WAIT, nothing in the Off session.\n"
-             "On every M5 BOS or CHoCH: a 5-min picture with the last highs / lows (B = BOS, C = CHoCH).\n"
-             "🕯 /close on — structure by candle CLOSE only (wicks ignored) · /close off — wicks count (default).\n"
+             "Each signal = a picture with entry, SL and TP 1:1 (TradingView-style box) and a short caption. "
+             "Nothing while the structure says WAIT, nothing in the Off session. TP touched → another picture.\n"
+             "📊 Statement — TP and SL since 00:00 Tehran today and since Monday 00:00 Tehran.\n"
              "⏱ /tf — choose the structure and trigger timeframes, e.g. /tf H1 M5 (default M5 M1).\n"
              "🕒 /sessions — set London / New York / US stocks hours (Tehran time) shown on the pictures.\n"
              "₿ Saturday and Sunday (Tehran): Bitcoin signals too, 24 hours.")
@@ -95,6 +96,7 @@ class Telegram:
         kb = types.ReplyKeyboardMarkup(resize_keyboard=True, row_width=1)
         if ONLY_BIAS:
             kb.add(types.KeyboardButton(MENU_BIAS))
+            kb.add(types.KeyboardButton(MENU_STATEMENT))   # TP / SL امروز و این هفته (کاربر، ۱۴ دسامبر)
             return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
@@ -150,9 +152,9 @@ class Telegram:
         on = (chat_id not in self.bias_chats) if on is None else on
         (self.bias_chats.add if on else self.bias_chats.discard)(chat_id)
         self._save_alert_chats(BIAS_FILE, self.bias_chats)
-        self.bot.send_message(chat_id, "🧭 M5 structure gap signals are ON (gold): every 1-min gap entry in the direction of "
-                                       "the 5-min BOS CHoCH structure (none while it says WAIT), as a picture with entry, "
-                                       "SL, TP 1:1 and the 5-min structure band. Not in the Off session. Tap again to turn off."
+        self.bot.send_message(chat_id, "🧭 M5 structure gap signals are ON (gold + Dow Jones): every 1-min gap entry in the direction of "
+                                       "the 5-min structure (none while it says WAIT), as a picture with entry, "
+                                       "SL and TP 1:1. Not in the Off session. Tap again to turn off."
                               if on else "🔕 M5 structure gap signals are OFF.")
 
     def bias_tick(self, watch, cache, df=None, chats=None):
@@ -190,36 +192,64 @@ class Telegram:
         from .bias_alerts import BiasGapWatch
         import pandas as pd
         from .config import is_weekend_tehran
-        syms = ["XAUUSD"]
+        syms = ["XAUUSD", "US30"]                          # داوجونز هم (کاربر، ۱۴ دسامبر)
         if is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # بیت‌کوین فقط شنبه و یکشنبه تهران، ۲۴ ساعته (کاربر، ۱۲ دسامبر)
             syms.append("BTCUSD")
         groups = {}
         for sym in syms:
             for chat in list(self.bias_chats):
-                groups.setdefault((sym,) + tuple(self.tfs.get(chat, DEFAULT_TF)) + (chat in self.close_chats,), []).append(chat)
+                groups.setdefault((sym,) + tuple(self.tfs.get(chat, DEFAULT_TF)), []).append(chat)
         for key in list(state):
             if key not in groups:
                 del state[key]                              # کسی این جفت را نمی‌خواهد: از نو شروع شود
         for key, chats in groups.items():
             if key not in state:
-                state[key] = (BiasGapWatch(key[0], sessions=key[0] != "BTCUSD", htf=key[1], ltf=key[2], close_only=key[3]), {})
+                state[key] = (BiasGapWatch(key[0], sessions=key[0] != "BTCUSD", htf=key[1], ltf=key[2]), {})
             try:
                 self.bias_tick(*state[key], chats=chats)
             except Exception as e:
                 print("bias alert error:", key, e)
 
     def set_close(self, chat_id, text):
-        """/close on = اینداسمنت و سقف/کف Valid فقط با کلوز (شدوی برگشتی اثری ندارد) · /close off = با شدو (پیش‌فرض)."""
-        parts = text.split()[1:]
-        if parts and parts[0].lower() in ("on", "off"):
-            (self.close_chats.add if parts[0].lower() == "on" else self.close_chats.discard)(chat_id)
-            self._save_alert_chats(CLOSE_FILE, self.close_chats)
-        on = chat_id in self.close_chats
-        self.bot.send_message(chat_id, ("🕯 Structure: CLOSE ONLY — the inducement counts only when a candle CLOSES beyond it, "
-                                        "and a wick that comes back does not move the valid high / low." if on else
-                                        "🕯 Structure: WICKS COUNT (default) — a wick can take the inducement and moves the "
-                                        "valid high / low. BOS and CHoCH always need a close.")
-                              + "\n\nChange: /close on · /close off")
+        """از ۱۴ دسامبر موتور ساختار کاربر همیشه فقط با کلوز است؛ /close دیگر انتخابی ندارد."""
+        self.bot.send_message(chat_id, "🕯 The structure engine now always works with candle CLOSES (a wick never "
+                                       "breaks a level). /close has no setting any more.")
+
+    def statement(self, chat_id):
+        """📊 TP / SL از ۰۰:۰۰ تهران امروز و از ۰۰:۰۰ دوشنبه — از نو با همان قوانین روی کندل‌ها حساب می‌شود."""
+        def run():
+            import pandas as pd
+            from .bias_alerts import period_starts, replay_trades, statement_text
+            from .config import is_weekend_tehran
+            htf, ltf = self.tfs.get(chat_id, DEFAULT_TF)
+            now = pd.Timestamp.now(tz="UTC")
+            _, week = period_starts(now)
+            mins = (now - week).total_seconds() / 60
+            n_t = int(min(10000, mins / ltf + 400))
+            n_s = int(min(5000, mins / htf + 1100))
+            try:
+                self.bot.send_message(chat_id, "⏳ Statement…")
+            except Exception:
+                pass
+            syms = ["XAUUSD", "US30"] + (["BTCUSD"] if is_weekend_tehran(now) else [])
+            parts = []
+            for sym in syms:
+                try:
+                    trig = get_closed_candles(sym, n_t, 100, interval=str(ltf))
+                    struct = get_closed_candles(sym, n_s, 100, interval=str(htf))
+                    if trig is None or struct is None:
+                        parts.append(f"📊 {sym}: no data now, try again.")
+                        continue
+                    tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD")
+                    first = max(trig.index[0], struct.index[min(50, len(struct) - 1)] + pd.Timedelta(minutes=htf))
+                    parts.append(statement_text(sym, tr, first, now))
+                except Exception as e:
+                    print("statement error:", sym, e)
+                    parts.append(f"📊 {sym}: error, try again.")
+            from .bias_alerts import tf_name
+            self.bot.send_message(chat_id, "\n\n".join(parts) + f"\n\n🧭 {tf_name(htf)} structure · {tf_name(ltf)} gaps · "
+                                  "1 SL = −1R, 1 TP = +1R (no spread). Recomputed from the candles with the same rules.")
+        threading.Thread(target=run, daemon=True).start()
 
     def set_tf(self, chat_id, text):
         """/tf M15 M5 = ساختار M15، تریگر M5. /tf = نمایش. /tf reset = M5 / M1."""
@@ -906,10 +936,14 @@ class Telegram:
             parts = m.text.split()
             self.toggle_alerts(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["statement"])
+        def on_statement(m):
+            self.statement(m.chat.id)
+
         @bot.message_handler(commands=["today"])
         def on_today(m):                                         # /today = همان دکمه‌ی 📊
             if ONLY_BIAS:
-                bot.send_message(m.chat.id, BIAS_HELP, reply_markup=self.menu())
+                self.statement(m.chat.id)
                 return
             self.ote_today(m.chat.id)
 
@@ -941,6 +975,9 @@ class Telegram:
         @bot.message_handler(func=lambda m: True)
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if ONLY_BIAS:
+                if (m.text or "").strip() == MENU_STATEMENT:
+                    self.statement(m.chat.id)
+                    return
                 if (m.text or "").strip() == MENU_BIAS:
                     self.toggle_bias(m.chat.id)
                 else:
@@ -981,7 +1018,7 @@ class Telegram:
             self.bot.set_my_commands([types.BotCommand("start", "Menu"),
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
-                                      types.BotCommand("close", "🕯 Structure with wicks or close only"),
+                                      types.BotCommand("statement", "📊 TP / SL today and this week"),
                                       types.BotCommand("sessions", "🕒 Session hours (Tehran) on the pictures")] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),
