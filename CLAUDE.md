@@ -722,6 +722,13 @@ say" → only remember it.
   ask the user to TYPE the value (`Telegram.awaiting`, `take_typed`; Persian digits and "۱٫۴۷" accepted; "all" = every
   session). Commands still work: `/hours gold 15:30-17:30`, `/rr gold 1.47`, `/rr 2` (both). Statement uses each pair's
   RR (`/statement 1.47` = both). TP-touched only (no SL picture, as since 12 Dec). **Deployed 14 Dec.**
+  **A = the swing BEFORE the lowest low (14 Dec, user: "the last swing high after which the lowest low exists"):** a
+  swing high formed after the latest LL is NOT A until a new LL comes (`lastsw` → A when B moves; uptrend mirror).
+  **No fake → every gap against the trend (14 Dec, user):** after C, the next structure candle (its M1 closes) decides:
+  a 1-min close below A's low (uptrend: above A's high) → fake, back to the trend; no fake → bias = against the trend
+  (BUY in a downtrend) until BOS (close beyond B) / BOS against / CHoCH; during those 5 min → WAIT. The old WAIT swing
+  bias (higher low → BUY / lower high → SELL) removed; a counter swing still freezes level C. Both committed, NOT
+  deployed yet. 28 Oct sim: 79 signals (43 sell / 36 buy), was 77.
   **Fake breakout on M1 (14 Dec, user: "within the next 5 minutes, if a 1-min candle CLOSES below the low (lower
   wick) of A → think sell"; deployed):** `engine_state(h, l, c, cmax, cmin, partial)`: the fake check for the structure
   candle right after C uses the highest / lowest M1 CLOSE inside that candle (not only its own close); `partial` = M1
