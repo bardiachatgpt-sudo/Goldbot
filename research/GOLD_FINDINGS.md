@@ -216,3 +216,13 @@ Bot rules exactly (step(), live=False), gold Jan–Nov, no spread, outcome = fir
   spread (≈ $0.3 per trade shown apart): M5 > M1 21,400 / stop $3.7 / 47.8% / 1:1 −958R, 1:2 −728R (0–1/11 months +);
   first 2 h of sessions 5,992 / 1:1 −339R; Tehran 15:30–17:30 1,986 / 1:1 −139R. M15 > M5 3,981 / stop $8.8 / 50.0% /
   1:1 +3R, 1:2 −38R (5–6/11), spread ≈ −163R. → no better than the one-sided version; M1 trigger loses, M5 trigger ≈ 0.
+
+## Better price after the trigger? (15 Dec, user: "after the entry trigger, can I get the same trade at a better price?")
+`research/sig.py` (bot signals, M5 engine two-sided + M1 gaps, Jan–Nov) + `research/better.py`: after the bot entry,
+a LIMIT at entry − f × risk (buy; sell mirror), same SL, valid 5 / 15 / 60 min / until resolved; cancelled if the
+original TP is reached first (= missed winner) or SL first; TP = the original TP price (bigger R) or 1:1 from the new
+entry; fill candle counts only SL; spread $0.3. Base (market entry): 23,169 / 47.7% / −1,067R before spread.
+f 0.1: 19,502 fills / 37.5% (same TP, reward 1.22R) / −3,258R; 3,667 winners missed. f 0.2: 18,475 / 34% / −2,735R;
+f 0.3: 17,431 / 30% / −2,408R; f 0.5: 15,630 / 22% (reward 3R) / −1,730R; 1:1 from the new entry: 41–43%, −2,500 …
+−3,300R. Every window similar. → Waiting for a pullback after the trigger is WORSE: the winners mostly go straight to
+TP without coming back (missed), the trades that come back are mostly the losers (adverse selection). No rule.
