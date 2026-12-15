@@ -739,6 +739,9 @@ say" → only remember it.
   closes of the still-forming structure candle → the fake shows at once ("fake breakout (M1)"). `BiasGapWatch.m1` = closed
   M1 history (`Telegram.m1_history`: 5000 fetched once per symbol, then merged with each 15 s fetch, max 6000); the
   statement replay uses the trigger M1 candles. Without M1 data → old M5-close rule. Broker 20–28 Oct: fake states 22 → 25.
+  **Chained gaps are signals too on 🧭 (15 Dec, user: "give me everything on the way"):** `bias_alerts.SKIP_CHAINS =
+  False` → a same-direction gap right behind the previous one (e.g. 3-4-5 after 1-2-3) is a new gap (replaces the
+  waiting one); True = old rule. 28 Oct sim 81 signals (was 80). NOT deployed yet.
   **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
   (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
   candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry

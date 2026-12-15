@@ -68,6 +68,7 @@ def draw_sessions(ax, index, sessions, ytop):
 BG = "#E8F2FD"                   # آبی کم‌رنگ (کاربر، ۱۱ دسامبر: «جذاب‌تر»)
 MAX_WAIT = 30                    # کندل‌های بعد از کندل ۳ برای ورود
 PICTURE_BARS = 70
+SKIP_CHAINS = False              # کاربر ۱۵ دسامبر: «هرچی توی مسیر هست بده» → گپ زنجیره‌ای هم گپ تازه است
 
 
 NAMES = {"XAUUSD": "GOLD", "US30": "DOW JONES", "BTCUSD": "BITCOIN"}   # کپشن (کاربر، ۱۴ دسامبر: «گلد سل یا بای»)
@@ -189,7 +190,7 @@ class BiasGapWatch:
         if not side:
             return ev
         p = self.last
-        if p is not None and p["side"] == side and t[i - 2] <= p["chain"]:
+        if SKIP_CHAINS and p is not None and p["side"] == side and t[i - 2] <= p["chain"]:
             p["chain"] = t[i]
             return ev
         self.last = {"side": side, "chain": t[i]}
