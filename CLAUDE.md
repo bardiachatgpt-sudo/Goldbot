@@ -741,7 +741,7 @@ say" → only remember it.
   statement replay uses the trigger M1 candles. Without M1 data → old M5-close rule. Broker 20–28 Oct: fake states 22 → 25.
   **Chained gaps are signals too on 🧭 (15 Dec, user: "give me everything on the way"):** `bias_alerts.SKIP_CHAINS =
   False` → a same-direction gap right behind the previous one (e.g. 3-4-5 after 1-2-3) is a new gap (replaces the
-  waiting one); True = old rule. 28 Oct sim 81 signals (was 80). NOT deployed yet.
+  waiting one); True = old rule. 28 Oct sim 81 signals (was 80). Deployed 15 Dec.
   **US30 (Dow Jones)** always in `bias_ticks` (sessions like gold, no Off). **📊 Statement** button + `/statement`
   (`/today` too): `bias_alerts.replay_trades` replays the same rules (`BiasGapWatch.step(..., live=False)`) over closed
   candles (trigger TF up to 10,000, structure up to 5,000 bars, chat's /tf), outcome = first touch after the entry
