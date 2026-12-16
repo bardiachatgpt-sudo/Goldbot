@@ -151,11 +151,11 @@ class BiasGapWatch:
                 if st.get(k) and st[k][0] is not None:
                     st[k + "_t"] = w.index[st[k][0]]
             st["at_t"], st["last_t"] = w.index[st["at"]], w.index[-1]
-            if st["why"] == "CHoCH" and st["events"] and st["events"][-1][0] == "CHoCH":
-                _, i, lev, d = st["events"][-1]            # سوینگ شکسته‌شده = شروع روند قبلی (سقف/کف با همان قیمت)
+            if st["events"] and st["events"][-1][1] == st["at"]:
+                kind, i, lev, d = st["events"][-1]     # سطح شکسته‌شده → کندل سوینگ با همان قیمت (برای خط‌چین)
                 col = w["High"].values if d > 0 else w["Low"].values
                 k = [j for j in range(i) if abs(col[j] - lev) < 1e-9]
-                st["choch"] = (w.index[k[-1]] if k else None, lev, d)
+                st["ev"] = (kind, w.index[k[-1]] if k else None, lev, d)
         return st
 
     def _swing(self, h, l, k, side, E):
@@ -384,7 +384,7 @@ class BiasGapWatch:
         st = engine_state(m5["High"].values, m5["Low"].values, m5["Close"].values)
         if not st:
             return []
-        evs = [(k, m5.index[i], lev, d) for k, i, lev, d in st["events"]]
+        evs = [(k, m5.index[i], lev, d) for k, i, lev, d in st["events"] if k != "FAKE"]
         last = getattr(self, "_m5_last", None)
         self._m5_last = evs[-1][1] if evs else m5.index[-1]
         if last is None:
@@ -442,7 +442,7 @@ class BiasGapWatch:
             ax.plot(x, y, "o", ms=8, color=col, zorder=8)
             ax.text(x, y + (pad * 0.35 if is_high else -pad * 0.35), f"{name} {self._fmt(y)}",
                     ha="center", va="bottom" if is_high else "top", fontsize=8.5, fontweight="bold", color=col, zorder=9)
-        for kind, i, lev, d in st["events"]:                # B و C روی کندل شکست، با خط سطح شکسته‌شده
+        for kind, i, lev, d in [e for e in st["events"] if e[0] != "FAKE"]:                # B و C روی کندل شکست، با خط سطح شکسته‌شده
             x = i - off
             if x < 0:
                 continue
@@ -479,10 +479,11 @@ class BiasGapWatch:
         if not st or st["at_t"] != st["last_t"]:
             return None
         if st["why"] == "C closed beyond A" and st.get("A"):
-            return (("C", st["at_t"]), st["A_t"], st["A"][1], -st["side"], False)
-        if st["why"] == "CHoCH" and st.get("choch") and st["choch"][0] is not None:
-            t0, lev, d = st["choch"]
-            return (("CHoCH", st["at_t"]), t0, lev, d, True)
+            return (("C", st["at_t"]), st["A_t"], st["A"][1], -st["side"], "C")
+        ev = st.get("ev")
+        if ev and ev[1] is not None and ev[0] in ("CHoCH", "BOS", "FAKE"):
+            kind = {"BOS": "CONFIRM"}.get(ev[0], ev[0])           # BOS در موتور = کندل بعد از C فیک نشد
+            return ((kind, st["at_t"]), ev[1], ev[2], ev[3], kind)
         return None
 
     def change_picture(self, m5, st, ch, bars=120):
@@ -491,7 +492,7 @@ class BiasGapWatch:
         matplotlib.use("Agg")
         import matplotlib.patches as patches
         import matplotlib.pyplot as plt
-        _, t0, lev, d, choch = ch
+        _, t0, lev, d, kind = ch
         w = m5[m5.index <= st["at_t"]].tail(bars)
         o, h, l, c = (w[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
         n = len(w)
@@ -499,7 +500,7 @@ class BiasGapWatch:
         x0 = int(w.index.searchsorted(t0)) if t0 >= w.index[0] else None
         lo, hi = min(l.min(), lev), max(h.max(), lev)
         pad = (hi - lo) * 0.07 or 1.0
-        hi += (hi - lo) * 0.12                              # جای متن توضیح بالای نمودار
+        hi += (hi - lo) * 0.25                              # جای متن توضیح و اسم نماد بالای نمودار
         fig, ax = plt.subplots(figsize=(13, 7), dpi=100)
         fig.patch.set_facecolor(CHANGE_BG)
         ax.set_facecolor(CHANGE_BG)
@@ -513,15 +514,22 @@ class BiasGapWatch:
         ax.hlines(lev, xs, x1, color=col, lw=2, ls=(0, (6, 4)), zorder=6)
         if x0 is not None:
             ax.plot(x0, lev, "o", ms=9, color=col, zorder=8)
-        ax.add_patch(patches.Rectangle((x1 - 0.5, l[-1] - pad * 0.15), 1.0, h[-1] - l[-1] + pad * 0.3, facecolor="none",
-                                       edgecolor="#F59E0B", lw=2.2, zorder=7))
-        if choch:
-            what = (f"CHoCH: closed {'above' if d > 0 else 'below'} the start of the {'down' if d > 0 else 'up'}trend "
-                    f"{self._fmt(lev)} → trend turned {'UP' if d > 0 else 'DOWN'}")
+        U, D = ("UP", "DOWN") if d > 0 else ("DOWN", "UP")
+        if kind == "CHoCH":
+            what = f"CHoCH: closed {'above' if d > 0 else 'below'} the start of the {D.lower()}trend {self._fmt(lev)} → trend turned {U}"
+            head = "trend changed"
+        elif kind == "CONFIRM":
+            what = (f"CONFIRMED: the {self.H} candle after the break did not fake back → the {D.lower()}trend turned {U} "
+                    f"(broken level {self._fmt(lev)})")
+            head = "change confirmed"
+        elif kind == "FAKE":
+            what = (f"FAKE BREAKOUT: closed back {'above' if d > 0 else 'below'} {self._fmt(lev)} → the "
+                    f"{U.lower()}trend goes on, still {'BUY' if d > 0 else 'SELL'}")
+            head = "fake breakout"
         else:
             what = (f"closed {'above the last lower high' if d > 0 else 'below the last higher low'} {self._fmt(lev)} "
-                    f"→ {'down' if d > 0 else 'up'}trend may turn {'UP' if d > 0 else 'DOWN'} "
-                    f"(next {self.H} candle decides: fake or not)")
+                    f"→ {D.lower()}trend may turn {U} (next {self.H} candle decides: fake or not)")
+            head = "may change"
         ax.text(0.01, 0.97, what, transform=ax.transAxes, color=col, fontsize=11, fontweight="bold", va="top",
                 ha="left", zorder=10, bbox=dict(facecolor="white", edgecolor=col, boxstyle="round,pad=0.4"))
         ax.text(0.985, 0.95, NAMES.get(self.sym, self.sym), transform=ax.transAxes, color="#C93636", fontsize=54,
@@ -536,7 +544,7 @@ class BiasGapWatch:
         for sp in ax.spines.values():
             sp.set_color("#D9CB8C")
         when = (st["at_t"] + pd.Timedelta(minutes=self.htf)).tz_convert(TEHRAN)
-        ax.set_title(f"⚠ {NAMES.get(self.sym, self.sym)} {self.H} structure · {'trend changed' if choch else 'may change'}"
+        ax.set_title(f"⚠ {NAMES.get(self.sym, self.sym)} {self.H} structure · {head}"
                      f" · {when:%a %d %b %H:%M} Tehran", loc="left", fontweight="bold")
         plt.tight_layout()
         buf = io.BytesIO()

@@ -67,6 +67,7 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
                 lastsw = j
         else:
             if i == ic + 1 and CF[i] > H[A]:     # شکست فیک: ظرف کندل بعد از C یک کلوز ۱ دقیقه آن طرف A
+                events.append(("FAKE", i, float(h[A] if side > 0 else l[A]), side))
                 A = ic + int(np.argmin(L[ic:i + 1]))
                 mode, wb, why, at = "trend", 0, "fake breakout", i
                 i += 1
@@ -94,6 +95,7 @@ def engine_state(h, l, c, cmax=None, cmin=None, partial=None):
     if mode == "wait" and ic == n - 1 and partial is not None:   # کندل بعد از C هنوز باز است: ۱ دقیقه‌ها تا الان
         pc = partial[0] if side > 0 else -partial[1]
         if pc is not None and np.isfinite(pc) and pc > H[A]:
+            events.append(("FAKE", n - 1, float(h[A] if side > 0 else l[A]), side))
             mode, wb, why, at = "trend", 0, "fake breakout (M1)", n - 1
     real = lambda x, lo: float((l if lo else h)[x]) if side > 0 else float((h if lo else l)[x])
     st = {"side": side, "mode": mode, "why": why, "at": at, "events": events,
