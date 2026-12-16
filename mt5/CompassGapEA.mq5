@@ -26,7 +26,7 @@
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.30"
+#property version   "1.40"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -45,6 +45,8 @@ input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1, 
 input bool       InpEveryTrade   = true;             // Take EVERY signal (many open at once, like the bot); false = one at a time
 input bool       InpSLAddSpread  = true;             // Stop = swing + 1 pipette + the spread at entry (TP stays; lot follows the wider stop)
 input ENUM_SIDES InpSide         = SIDES_BOTH;       // Which signals
+input bool       InpConfirm      = false;            // CONFIRM mode at start (then the chart button decides): ask TAKE / SKIP for each gap
+input bool       InpPush         = true;             // Confirm: also a push notification to my phone (MetaQuotes ID in MT5 options)
 input group      "Hours"
 input ENUM_HRS   InpHours        = HRS_SESSIONS;     // Trading hours
 input string     InpCustomHours  = "15:30-17:30";    // My hours, TEHRAN time ("HH:MM-HH:MM, HH:MM-HH:MM")
@@ -77,6 +79,12 @@ long   gOldHistory = -1;               // the chart's own history setting, given
 bool     pend = false;
 int      pSide = 0;
 datetime pT1 = 0, pT3 = 0;
+bool     pApproved = true;               // CONFIRM mode: did I press TAKE for this gap?
+bool     gConfirm = false;               // CONFIRM mode on (chart button; never in the Strategy Tester)
+#define CBTN "CGA_confirm"
+#define ASKT "CGA_ask_text"
+#define ASKY "CGA_ask_take"
+#define ASKN "CGA_ask_skip"
 
 // engine
 double eH[], eL[], eC[], eMx[], eMn[];
@@ -443,6 +451,95 @@ void ShowBias()
 }
 
 //+------------------------------------------------------------------+
+//| CONFIRM mode (user, 16 Dec): one small button switches it; while  |
+//| it is on, every gap in the structure's direction asks TAKE / SKIP |
+//| on the chart (+ alert / push); the question disappears after the  |
+//| answer. The button's state is kept for this chart, so the        |
+//| settings window is not needed again.                             |
+//+------------------------------------------------------------------+
+double gUi = 1.0;
+int Px(int v) { return (int)MathRound(v * gUi); }
+void UiButton(string name, int x, int y, int w, int h, string text, color bg)
+{
+   if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
+   ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, Px(x));
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, Px(y));
+   ObjectSetInteger(0, name, OBJPROP_XSIZE, Px(w));
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, Px(h));
+   ObjectSetString(0, name, OBJPROP_TEXT, text);
+   ObjectSetString(0, name, OBJPROP_FONT, "Arial");
+   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 9);
+   ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bg);
+   ObjectSetInteger(0, name, OBJPROP_COLOR, clrBlack);
+   ObjectSetInteger(0, name, OBJPROP_BORDER_COLOR, clrDimGray);
+   ObjectSetInteger(0, name, OBJPROP_STATE, false);
+   ObjectSetInteger(0, name, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, name, OBJPROP_ZORDER, 10);
+}
+bool Live() { return !MQLInfoInteger(MQL_TESTER); }
+string GvName(string k) { return "CGA_" + IntegerToString(ChartID()) + "_" + k; }
+void DrawConfirmButton()
+{
+   if(!Live()) return;
+   UiButton(CBTN, 8, 40, 150, 22, gConfirm ? "Confirm: ON (ask me)" : "Confirm: OFF (auto)", gConfirm ? clrGold : clrLightGray);
+   ChartRedraw();
+}
+void HideAsk()
+{
+   if(ObjectFind(0, ASKT) < 0) return;
+   ObjectDelete(0, ASKT); ObjectDelete(0, ASKY); ObjectDelete(0, ASKN);
+   ChartRedraw();
+}
+void AskGap()
+{
+   string msg = StringFormat("%s %s gap %s · take it?", _Symbol, SideName(pSide),
+                             TimeToString(pT3 + PeriodSeconds(TTF()), TIME_MINUTES));
+   if(ObjectFind(0, ASKT) < 0) ObjectCreate(0, ASKT, OBJ_LABEL, 0, 0, 0);
+   ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, ASKT, OBJPROP_XDISTANCE, Px(8));
+   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, Px(68));
+   ObjectSetString(0, ASKT, OBJPROP_TEXT, msg);
+   ObjectSetInteger(0, ASKT, OBJPROP_COLOR, pSide < 0 ? clrCrimson : clrSeaGreen);
+   ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, 10);
+   ObjectSetInteger(0, ASKT, OBJPROP_SELECTABLE, false);
+   UiButton(ASKY, 8, 90, 90, 26, "TAKE", clrLimeGreen);
+   UiButton(ASKN, 104, 90, 90, 26, "SKIP", clrSalmon);
+   ChartRedraw();
+   Alert(msg);
+   if(InpPush) SendNotification(msg);
+}
+bool Pressed(string name) { return ObjectFind(0, name) >= 0 && ObjectGetInteger(0, name, OBJPROP_STATE) != 0; }
+void HandleClick(string name)
+{
+   if(name == ASKY) { if(pend) { pApproved = true; Print("gap accepted: waiting for the entry"); } HideAsk(); }
+   if(name == ASKN) { if(pend) { pend = false; Print("gap skipped by me"); } HideAsk(); }
+   if(name == CBTN)
+   {
+      gConfirm = !gConfirm;
+      if(!gConfirm) { pApproved = true; HideAsk(); }
+      else if(pend) { pApproved = false; AskGap(); }
+      GlobalVariableSet(GvName("confirm"), gConfirm);
+      PrintFormat("entry: %s", gConfirm ? "CONFIRM each gap (TAKE / SKIP)" : "AUTO");
+      DrawConfirmButton();
+   }
+}
+// a click is handled once: from the click event, or from the pressed state if MT5 did not send the event
+void PollButtons()
+{
+   string names[] = { CBTN, ASKY, ASKN };
+   for(int i = 0; i < ArraySize(names); i++)
+      if(Pressed(names[i])) { ObjectSetInteger(0, names[i], OBJPROP_STATE, false); HandleClick(names[i]); }
+}
+void OnChartEvent(const int id, const long &lparam, const double &dparam, const string &sparam)
+{
+   if(id != CHARTEVENT_OBJECT_CLICK || !Pressed(sparam)) return;
+   ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
+   HandleClick(sparam);
+}
+void OnTimer() { PollButtons(); }
+
+//+------------------------------------------------------------------+
 int OnInit()
 {
    pp = InpPipette;
@@ -466,6 +563,16 @@ int OnInit()
    ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, InpShowHistory);
    ObjectsDeleteAll(0, "CGA_");
    ObjectsDeleteAll(0, "GBS_");
+   gUi = MathMax(1.0, MathMin(3.0, TerminalInfoInteger(TERMINAL_SCREEN_DPI) / 96.0));
+   // the button's state is kept for this chart; only a CHANGED "CONFIRM mode" input in the settings overrides it
+   gConfirm = InpConfirm;
+   if(Live() && GlobalVariableCheck(GvName("confirm")) && GlobalVariableCheck(GvName("confirm_in")) &&
+      (GlobalVariableGet(GvName("confirm_in")) != 0) == InpConfirm)
+      gConfirm = GlobalVariableGet(GvName("confirm")) != 0;
+   if(!Live()) gConfirm = false;                       // nobody to ask in the Strategy Tester
+   if(Live()) { GlobalVariableSet(GvName("confirm"), gConfirm); GlobalVariableSet(GvName("confirm_in"), InpConfirm); }
+   DrawConfirmButton();
+   if(Live()) EventSetTimer(1);
    lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
    PrintFormat("CompassGapEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
                DoubleToString(pp, 5), DoubleToString(RR(), 2));
@@ -476,6 +583,7 @@ int OnInit()
 
 void OnDeinit(const int reason)
 {
+   EventKillTimer();
    Comment("");
    ObjectsDeleteAll(0, "CGA_");
    if(gOldHistory >= 0) ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, gOldHistory != 0);
@@ -502,19 +610,28 @@ void OnNewBar()
       return;
    }
    pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i];
+   pApproved = !gConfirm;
+   if(gConfirm)
+   {
+      if(HoursOk(t[i] + PeriodSeconds(TTF())) && SideOk(side)) AskGap();   // outside my hours: not asked, never traded
+      else HideAsk();
+   }
    PrintFormat("gap %s %s · waiting for the entry: price 1 pipette %s the previous candle (max %d candles)",
                TimeToString(pT1, TIME_DATE | TIME_MINUTES), SideName(side), side > 0 ? "BELOW the low of" : "ABOVE the high of", MAX_WAIT);
 }
 
 void OnTick()
 {
+   PollButtons();
    datetime bar = iTime(_Symbol, TTF(), 0);
    if(bar != lastBar) { lastBar = bar; OnNewBar(); }
    datetime sb = iTime(_Symbol, STF(), 0);
    if(sb != lastStructBar) { lastStructBar = sb; ShowBias(); }
-   if(!pend || bar <= pT3) return;
+   if(!pend) { HideAsk(); return; }
+   if(bar <= pT3) return;
    int since = iBarShift(_Symbol, TTF(), pT3, false);          // candles after candle 3 (the forming one = since)
-   if(since > MAX_WAIT) { pend = false; PrintFormat("gap %s: no entry in %d candles, dropped", TimeToString(pT1, TIME_MINUTES), MAX_WAIT); return; }
+   if(since > MAX_WAIT) { pend = false; HideAsk(); PrintFormat("gap %s: no entry in %d candles, dropped", TimeToString(pT1, TIME_MINUTES), MAX_WAIT); return; }
+   if(!pApproved) return;                                       // CONFIRM mode: waiting for my TAKE
    if(!InpEveryTrade && HasPosition()) return;
 
    double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID), ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
