@@ -748,7 +748,7 @@ say" → only remember it.
   candle (both = SL); `statement_text` → per symbol "Today (since 00:00 Tehran)" and "This week (since Monday 00:00
   Tehran)": signals, TP, SL, open, ±R, and "data only from …" if TradingView gave less history. BTC added on weekends.
   Replay on broker data (week to 29 Oct 15:00 UTC): 301 signals, 147 TP / 154 SL, 2.2 s.
-- **16 Dec (user): 💻 NASDAQ added + ⚠️ structure-change pictures (NOT deployed yet).** NAS100 (TradingView
+- **16 Dec (user): 💻 NASDAQ added + ⚠️ structure-change pictures. Deployed 16 Dec.** NAS100 (TradingView
   OANDA:NAS100USD → FOREXCOM:NSXUSD → CAPITALCOM:US100 → NASDAQ:NDX, pipette 0.1, caption name NASDAQ, aliases
   nasdaq/nas100/us100/نزدک) is in `BIAS_SYMS` (gold, Dow, Nasdaq) everywhere: signals, ⚙️ (one row per symbol:
   on/off · 🕒 hours · 🎯 risk:reward), statement, default prefs (all three on). ⚠️ **Structure change**
@@ -757,7 +757,7 @@ say" → only remember it.
   beyond the trend start = "trend turned") → picture on a cream/lemon background #FFF8DC: last 120 structure candles,
   dashed line from that swing (dot) to the candle, price, one explanation line top-left, the symbol name
   BIG in red top-right (user 16 Dec: "so they do not get mixed up"); caption only
-  "⚠️ GOLD" (symbol name). To 🧭 subscribers who chose the symbol, no hours filter. User 16 Dec (later): no frame around
+  "⚠️ GOLD" (symbol name). To 🧭 subscribers who chose the symbol, ONLY inside that chat's hours for the symbol (same `wants` as the signals; no hours set = every session except Off). User 16 Dec (later): no frame around
   the break candle; ALSO a picture for the confirm candle ("change confirmed", engine BOS = no fake) and for a FAKE
   breakout ("still SELL/BUY", line at A's other side; engine now adds ("FAKE", i, level, side) events, filtered out of
   m5_events / m5_picture). 28 Oct gold: 17 pictures (7 C, 5 confirm, 1 fake, 4 CHoCH).

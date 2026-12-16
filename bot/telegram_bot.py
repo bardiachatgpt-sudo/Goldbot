@@ -210,7 +210,11 @@ class Telegram:
                 cache["chg_key"] = ch[0]
                 if not first:
                     print("bias structure change", watch.sym, watch.H, ch[0], ch[2], flush=True)
-                    self._send_pic(lambda: watch.change_picture(m5, st, ch), watch.change_caption(), "bias change", chats)
+                    from .config import session_of
+                    tc = st["at_t"] + pd.Timedelta(minutes=watch.htf)       # بسته شدن کندل: فقط در ساعت‌های هر چت (کاربر، ۱۶ دسامبر)
+                    sess = session_of(tc) if watch.sessions else "Weekend"
+                    to = [c for c in chats if self.wants(c, watch.sym, tc, sess)]
+                    self._send_pic(lambda: watch.change_picture(m5, st, ch), watch.change_caption(), "bias change", to)
             elif first:
                 cache["chg_key"] = None
         if M5_EVENT_PICS and cache.get("m5_seen") is not m5:   # کاربر، ۱۴ دسامبر: خاموش                  # BOS / CHoCH تازه روی تایم ساختار → عکس آن تایم (کاربر، ۱۱ دسامبر)
