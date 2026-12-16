@@ -866,7 +866,7 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
   Draws gap boxes, entry arrows, SL/TP/entry lines and "#n ±xR WIN/LOSS" on the chart. Never compiled here (no MT5
   in the cloud) — fix compile errors from the user's MetaEditor messages.
-- `mt5/GoldbotStructureEA.mq5` (16 Dec, user: "the strategy that is in the bot now, exactly, as an expert"): v1.00 =
+- `mt5/CompassGapEA.mq5` ("Compass Gap", renamed from GoldbotStructureEA 16 Dec; v1.10: SL + spread ON by default, user; any chart, each chart its own RR / hours inputs, shown in the chart Comment) (16 Dec, user: "the strategy that is in the bot now, exactly, as an expert"): v1.00 =
   the 🧭 bot: `Engine()` = line-by-line port of `bot/engine.py` (checked: a literal Python copy of the MQL logic gives
   0/400 mismatches vs `engine_state` on Oct M5 windows, `research/ea_engine_portchk.py`), `BiasAt(t)` = `state_at`
   (last 1000 closed structure candles + 1-min closes inside each from 6000 M1 bars + the forming candle's 1-min closes).

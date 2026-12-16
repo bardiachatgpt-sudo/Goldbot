@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| GoldbotStructureEA.mq5                                            |
+//| CompassGapEA.mq5  ("Compass Gap", was GoldbotStructureEA)        |
 //| The Telegram bot's 🧭 strategy as an Expert Advisor (user, 16 Dec: |
 //| "the strategy that is in the bot now, exactly, as an expert").    |
 //|                                                                  |
@@ -20,12 +20,14 @@
 //| candle (buy: below its low, sell: above its high) within 30       |
 //| candles; direction checked again at the entry; SL = nearest swing |
 //| beyond the entry ± 1 pipette; TP = RR × risk from the entry level.|
+//| Any chart / symbol: each chart has its OWN inputs (RR, hours ...). |
 //| Hours: like the bot's defaults (every session except Off) or your |
 //| own Tehran windows. Every signal is taken (hedging account).      |
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.00"
+#property version   "1.10"
+#property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
 #include <Trade/Trade.mqh>
@@ -41,7 +43,7 @@ input group      "Trade"
 input double     InpRiskPct      = 1.0;              // Risk per trade (% of balance)
 input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1, 1.47 = 1:1.47)
 input bool       InpEveryTrade   = true;             // Take EVERY signal (many open at once, like the bot); false = one at a time
-input bool       InpSLAddSpread  = false;            // Widen the stop by the spread (false = exactly the bot's levels)
+input bool       InpSLAddSpread  = true;             // Stop = swing + 1 pipette + the spread at entry (TP stays; lot follows the wider stop)
 input ENUM_SIDES InpSide         = SIDES_BOTH;       // Which signals
 input group      "Hours"
 input ENUM_HRS   InpHours        = HRS_SESSIONS;     // Trading hours
@@ -376,7 +378,9 @@ void ShowBias()
 {
    if(!InpDraw) return;
    int b = BiasAt(TimeCurrent());
-   Comment(StringFormat("GoldbotStructureEA · structure %s: %s (%s) · gaps %s · %s",
+   string hrs = InpHours == HRS_ALL ? "all hours" : (InpHours == HRS_CUSTOM ? "Tehran " + InpCustomHours : "sessions (no Off)");
+   Comment(StringFormat("Compass Gap · %s · RR 1:%s · %s\nstructure %s: %s (%s) · gaps %s · %s", _Symbol,
+                        DoubleToString(InpRR, 2), hrs,
                         TfName(STF()), b == -99 ? "not enough candles" : SideName(b), gWhy, TfName(TTF()),
                         pend ? StringFormat("waiting %s gap %s", SideName(pSide), TimeToString(pT1, TIME_MINUTES)) : "no waiting gap"));
 }
@@ -401,7 +405,7 @@ int OnInit()
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(InpDeviation);
    lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
-   PrintFormat("GoldbotStructureEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
+   PrintFormat("CompassGapEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
                DoubleToString(pp, 5), DoubleToString(InpRR, 2));
    ShowBias();
    return(INIT_SUCCEEDED);
@@ -490,7 +494,7 @@ void OnTick()
    tradeNo++;
    if(InpDraw)
    {
-      string nm = "GBS_" + IntegerToString(tradeNo);
+      string nm = "CGA_" + IntegerToString(tradeNo);
       ObjectCreate(0, nm, side < 0 ? OBJ_ARROW_SELL : OBJ_ARROW_BUY, 0, TimeCurrent(), entry);
       ObjectSetInteger(0, nm, OBJPROP_COLOR, side < 0 ? clrRed : clrBlue);
    }
