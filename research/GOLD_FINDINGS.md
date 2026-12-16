@@ -234,3 +234,9 @@ buy = swing HIGH) has already been taken (wick or close) = M1 correction over, M
 All 47.7% / 1R −965 / 2R −731 (spread −2,146 more). Wick-taken 12,205 / 47.9% / 1R −513 / 2R −313 (3/11 months);
 not taken 9,190 / 47.5% / −452 / −418. Close-taken 10,225 / 47.8%; taken in the last 5 or 15 M1 bars ≈ the same.
 → win rate identical (47.5–47.9%) → the M1 fractal does not separate winners from losers. No rule.
+
+## EA v1.50 rule "after an M5 fake breakout, wait for the 1-min engine" (16 Dec, `research/sig2.py` + `fakem1.py`, Sep–Oct)
+Bot signals Sep + Oct (no Off) 4,157 / 47.5% / 1R −205 / 2R −173 (spread −495 more). Signals whose M5 state came from a
+fake breakout: only 119 (3%); the engine on the last 1000 M1 candles agreed at candle 3 AND at the entry for 77
+(42.9% / 1R −11 / 2R +4), not for 42 (45.2% / −4 / 0). With the rule: 4,115 / 47.6% / −201 / −173 → practically the
+same as without (states: no fake breakout 2,174, CHoCH 1,864, fake 119). → too rare to matter; no edge either way.
