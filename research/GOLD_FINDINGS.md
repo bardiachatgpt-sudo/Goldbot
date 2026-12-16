@@ -226,3 +226,11 @@ f 0.1: 19,502 fills / 37.5% (same TP, reward 1.22R) / −3,258R; 3,667 winners m
 f 0.3: 17,431 / 30% / −2,408R; f 0.5: 15,630 / 22% (reward 3R) / −1,730R; 1:1 from the new entry: 41–43%, −2,500 …
 −3,300R. Every window similar. → Waiting for a pullback after the trigger is WORSE: the winners mostly go straight to
 TP without coming back (missed), the trades that come back are mostly the losers (adverse selection). No rule.
+
+## M1 fractal filter on the bot signals (16 Dec, user: "bring the fractal into it": M5 gives the side, M1 the moment)
+`research/fractal_m1.py` / `fractal_m1b.py` (need replay2.py + sig_5_1_*.pkl from the scratchpad): bot signals (M5 engine
+two-sided + M1 gaps, Jan–Nov, no Off), 21,395. Filter: at the entry, the last confirmed M1 3-candle swing LOW (sell;
+buy = swing HIGH) has already been taken (wick or close) = M1 correction over, M1 moving with M5.
+All 47.7% / 1R −965 / 2R −731 (spread −2,146 more). Wick-taken 12,205 / 47.9% / 1R −513 / 2R −313 (3/11 months);
+not taken 9,190 / 47.5% / −452 / −418. Close-taken 10,225 / 47.8%; taken in the last 5 or 15 M1 bars ≈ the same.
+→ win rate identical (47.5–47.9%) → the M1 fractal does not separate winners from losers. No rule.
