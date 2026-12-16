@@ -26,7 +26,7 @@
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.40"
+#property version   "1.41"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -453,23 +453,45 @@ void ShowBias()
 //+------------------------------------------------------------------+
 //| CONFIRM mode (user, 16 Dec): one small button switches it; while  |
 //| it is on, every gap in the structure's direction asks TAKE / SKIP |
-//| on the chart (+ alert / push); the question disappears after the  |
+//| on the chart (+ alert / push), bottom-left; it disappears after   |
 //| answer. The button's state is kept for this chart, so the        |
 //| settings window is not needed again.                             |
 //+------------------------------------------------------------------+
+// user, 16 Dec: on every screen setting the buttons must not climb into the chart title / one-click panel or overlap
+// each other → they sit in the BOTTOM-LEFT corner, sizes follow the screen DPI and every button is made wide enough
+// for its own text (measured, not guessed).
 double gUi = 1.0;
 int Px(int v) { return (int)MathRound(v * gUi); }
-void UiButton(string name, int x, int y, int w, int h, string text, color bg)
+#define UI_FONT  "Arial"
+#define UI_SIZE  9
+#define UI_GAP   6
+int TextW(string text)
+{
+   TextSetFont(UI_FONT, -UI_SIZE * 10);              // tenths of a point → follows the Windows scaling like the chart text
+   uint w = 0, h = 0;
+   TextGetSize(text, w, h);
+   return (int)w;
+}
+int BtnH()
+{
+   TextSetFont(UI_FONT, -UI_SIZE * 10);
+   uint w = 0, h = 0;
+   TextGetSize("Ag", w, h);
+   return MathMax(Px(22), (int)h + Px(8));              // tall enough for the text on any scaling
+}
+int BtnW(string text, int minw) { return MathMax(Px(minw), TextW(text) + Px(20)); }
+// x, y in PIXELS from the bottom-left corner of the chart (y = distance of the button's BOTTOM edge from the chart's bottom)
+void UiButton(string name, int x, int yBottom, int w, int h, string text, color bg)
 {
    if(ObjectFind(0, name) < 0) ObjectCreate(0, name, OBJ_BUTTON, 0, 0, 0);
-   ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_UPPER);
-   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, Px(x));
-   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, Px(y));
-   ObjectSetInteger(0, name, OBJPROP_XSIZE, Px(w));
-   ObjectSetInteger(0, name, OBJPROP_YSIZE, Px(h));
+   ObjectSetInteger(0, name, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+   ObjectSetInteger(0, name, OBJPROP_XDISTANCE, x);
+   ObjectSetInteger(0, name, OBJPROP_YDISTANCE, yBottom + h);      // a button hangs down from this point
+   ObjectSetInteger(0, name, OBJPROP_XSIZE, w);
+   ObjectSetInteger(0, name, OBJPROP_YSIZE, h);
    ObjectSetString(0, name, OBJPROP_TEXT, text);
-   ObjectSetString(0, name, OBJPROP_FONT, "Arial");
-   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, 9);
+   ObjectSetString(0, name, OBJPROP_FONT, UI_FONT);
+   ObjectSetInteger(0, name, OBJPROP_FONTSIZE, UI_SIZE);
    ObjectSetInteger(0, name, OBJPROP_BGCOLOR, bg);
    ObjectSetInteger(0, name, OBJPROP_COLOR, clrBlack);
    ObjectSetInteger(0, name, OBJPROP_BORDER_COLOR, clrDimGray);
@@ -479,10 +501,12 @@ void UiButton(string name, int x, int y, int w, int h, string text, color bg)
 }
 bool Live() { return !MQLInfoInteger(MQL_TESTER); }
 string GvName(string k) { return "CGA_" + IntegerToString(ChartID()) + "_" + k; }
+int Row(int r) { return Px(12) + r * (BtnH() + Px(UI_GAP)); }  // r = 0 bottom row, 1 the row above, ...
 void DrawConfirmButton()
 {
    if(!Live()) return;
-   UiButton(CBTN, 8, 40, 150, 22, gConfirm ? "Confirm: ON (ask me)" : "Confirm: OFF (auto)", gConfirm ? clrGold : clrLightGray);
+   string t = gConfirm ? "Confirm: ON (ask me)" : "Confirm: OFF (auto)";
+   UiButton(CBTN, Px(8), Row(0), BtnW("Confirm: OFF (auto)", 140), BtnH(), t, gConfirm ? clrGold : clrLightGray);
    ChartRedraw();
 }
 void HideAsk()
@@ -495,16 +519,19 @@ void AskGap()
 {
    string msg = StringFormat("%s %s gap %s · take it?", _Symbol, SideName(pSide),
                              TimeToString(pT3 + PeriodSeconds(TTF()), TIME_MINUTES));
+   int wb = BtnW("TAKE", 80);
+   UiButton(ASKY, Px(8), Row(1), wb, BtnH(), "TAKE", clrLimeGreen);                 // row above the Confirm button
+   UiButton(ASKN, Px(8) + wb + Px(UI_GAP), Row(1), wb, BtnH(), "SKIP", clrSalmon);
    if(ObjectFind(0, ASKT) < 0) ObjectCreate(0, ASKT, OBJ_LABEL, 0, 0, 0);
-   ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_UPPER);
+   ObjectSetInteger(0, ASKT, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+   ObjectSetInteger(0, ASKT, OBJPROP_ANCHOR, ANCHOR_LEFT_LOWER);                    // text sits ON this line
    ObjectSetInteger(0, ASKT, OBJPROP_XDISTANCE, Px(8));
-   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, Px(68));
+   ObjectSetInteger(0, ASKT, OBJPROP_YDISTANCE, Row(2));
    ObjectSetString(0, ASKT, OBJPROP_TEXT, msg);
+   ObjectSetString(0, ASKT, OBJPROP_FONT, UI_FONT);
+   ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, UI_SIZE + 1);
    ObjectSetInteger(0, ASKT, OBJPROP_COLOR, pSide < 0 ? clrCrimson : clrSeaGreen);
-   ObjectSetInteger(0, ASKT, OBJPROP_FONTSIZE, 10);
    ObjectSetInteger(0, ASKT, OBJPROP_SELECTABLE, false);
-   UiButton(ASKY, 8, 90, 90, 26, "TAKE", clrLimeGreen);
-   UiButton(ASKN, 104, 90, 90, 26, "SKIP", clrSalmon);
    ChartRedraw();
    Alert(msg);
    if(InpPush) SendNotification(msg);
