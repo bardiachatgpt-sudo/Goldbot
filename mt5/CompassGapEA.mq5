@@ -26,7 +26,7 @@
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.41"
+#property version   "1.50"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -47,6 +47,7 @@ input bool       InpSLAddSpread  = true;             // Stop = swing + 1 pipette
 input ENUM_SIDES InpSide         = SIDES_BOTH;       // Which signals
 input bool       InpConfirm      = false;            // CONFIRM mode at start (then the chart button decides): ask TAKE / SKIP for each gap
 input bool       InpPush         = true;             // Confirm: also a push notification to my phone (MetaQuotes ID in MT5 options)
+input bool       InpFakeM1       = true;             // After a fake breakout on the structure TF: wait until the 1-min structure turns the same way
 input group      "Hours"
 input ENUM_HRS   InpHours        = HRS_SESSIONS;     // Trading hours
 input string     InpCustomHours  = "15:30-17:30";    // My hours, TEHRAN time ("HH:MM-HH:MM, HH:MM-HH:MM")
@@ -399,6 +400,43 @@ int BiasAt(datetime t)
    return Engine(n, hasP, pMax, pMin);
 }
 
+// user, 16 Dec ("fractal"): after a FAKE BREAKOUT on the structure TF we still think that way, but the trades are
+// taken only once the SAME engine run on the trigger candles (1 min) also points that way (e.g. M5 SELL after a fake
+// breakout → wait for the 1-min downtrend: 1-min C without fake, or 1-min CHoCH). Last 1000 closed trigger candles;
+// the fake check there uses the candle's own close (no smaller candles).
+bool AfterFake(string why) { return StringFind(why, "fake breakout") == 0; }
+int TrigBias(datetime t)
+{
+   MqlRates r[];
+   ArraySetAsSeries(r, false);
+   int P = PeriodSeconds(TTF());
+   int got = CopyRates(_Symbol, TTF(), 0, STRUCT_BARS + 5, r);
+   if(got <= 0) return -99;
+   int last = got - 1;
+   while(last >= 0 && r[last].time + P > t) last--;               // closed by t
+   if(last < 0) return -99;
+   int first = MathMax(0, last - STRUCT_BARS + 1);
+   int n = last - first + 1;
+   if(n < 50) return -99;
+   ArrayResize(eH, n); ArrayResize(eL, n); ArrayResize(eC, n); ArrayResize(eMx, n); ArrayResize(eMn, n);
+   for(int k = 0; k < n; k++)
+   {
+      eH[k] = r[first + k].high; eL[k] = r[first + k].low; eC[k] = r[first + k].close;
+      eMx[k] = eC[k]; eMn[k] = eC[k];
+   }
+   return Engine(n, false, 0, 0);
+}
+// 0 = ok; otherwise the 1-min side that blocks it. Keeps gWhy = the structure's reason.
+int FakeBlock(int side, datetime t)
+{
+   if(!InpFakeM1 || !AfterFake(gWhy)) return 0;
+   string keep = gWhy;
+   int m = TrigBias(t);
+   gWhy = keep;
+   return m == side ? 0 : (m == 0 ? 2 : (m == -99 ? 3 : m));
+}
+string BlockText(int k) { return k == 2 ? "WAIT" : (k == 3 ? "unknown" : SideName(k)); }
+
 //+------------------------------------------------------------------+
 //| Gap (bot gap.find_gap, colours do not matter)                     |
 //+------------------------------------------------------------------+
@@ -636,6 +674,14 @@ void OnNewBar()
                   TfName(STF()), b == -99 ? "unknown" : SideName(b));
       return;
    }
+   int fb = FakeBlock(side, t[i] + PeriodSeconds(TTF()));
+   if(fb != 0)
+   {
+      PrintFormat("gap %s %s ignored: %s fake breakout, %s structure still %s (waiting for it to turn %s)",
+                  TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), SideName(side), TfName(STF()), TfName(TTF()),
+                  BlockText(fb), SideName(side));
+      return;
+   }
    pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i];
    pApproved = !gConfirm;
    if(gConfirm)
@@ -670,7 +716,9 @@ void OnTick()
    string why = "";
    int b = BiasAt(TimeCurrent());
    double sl = 0;
+   int fb = b == side ? FakeBlock(side, TimeCurrent()) : 0;
    if(b != side) why = "structure is now " + (b == -99 ? "unknown" : SideName(b));
+   else if(fb != 0) why = "after the fake breakout the " + TfName(TTF()) + " structure is " + BlockText(fb);
    else if(!HoursOk(bar)) why = "outside the hours";
    else if(!SideOk(side)) why = "side not wanted";
    else
