@@ -26,7 +26,7 @@
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.20"
+#property version   "1.30"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -47,7 +47,10 @@ input bool       InpSLAddSpread  = true;             // Stop = swing + 1 pipette
 input ENUM_SIDES InpSide         = SIDES_BOTH;       // Which signals
 input group      "Hours"
 input ENUM_HRS   InpHours        = HRS_SESSIONS;     // Trading hours
-input string     InpCustomHours  = "15:30-17:30";    // My hours, TEHRAN time ("HH:MM-HH:MM; HH:MM-HH:MM")
+input string     InpCustomHours  = "15:30-17:30";    // My hours, TEHRAN time ("HH:MM-HH:MM, HH:MM-HH:MM")
+input group      "Per symbol (like the bot's settings; empty = use the values above)"
+input string     InpSymHours     = "";               // Hours per symbol, Tehran: GOLD=11:00-12:30,16:30-18:30; DOW=18:00-23:59; EURUSD=all
+input string     InpSymRR        = "";               // Risk:reward per symbol: GOLD=1; DOW=2; EURUSD=1.47
 input group      "Timeframes"
 input ENUM_TIMEFRAMES InpStructTF = PERIOD_M5;       // STRUCTURE timeframe (bot default M5)
 input ENUM_TIMEFRAMES InpTrigTF   = PERIOD_M1;       // TRIGGER timeframe: gaps + entry (bot default M1)
@@ -183,13 +186,14 @@ bool NotOff(datetime server)
           InSession(ToNY(server), 8, 17);
 }
 
-// Tehran windows (UTC+3:30), a window may cross midnight
-bool CustomHoursOk(datetime server)
+// Tehran windows (UTC+3:30) "HH:MM-HH:MM, HH:MM-HH:MM" (',' or ';' between windows); a window may cross midnight
+bool InWindows(datetime server, string list)
 {
    MqlDateTime d; TimeToStruct(ToUTC(server) + 3 * 3600 + 30 * 60, d);
    int now = d.hour * 60 + d.min;
+   StringReplace(list, ";", ",");
    string parts[];
-   int k = StringSplit(InpCustomHours, ';', parts);
+   int k = StringSplit(list, ',', parts);
    for(int i = 0; i < k; i++)
    {
       string w = parts[i]; StringTrimLeft(w); StringTrimRight(w);
@@ -200,17 +204,68 @@ bool CustomHoursOk(datetime server)
       if(StringSplit(ab[0], ':', a1) != 2 || StringSplit(ab[1], ':', b1) != 2) continue;
       int a = (int)StringToInteger(a1[0]) * 60 + (int)StringToInteger(a1[1]);
       int b = (int)StringToInteger(b1[0]) * 60 + (int)StringToInteger(b1[1]);
+      if(b == 23 * 60 + 59) b = 24 * 60;                          // "-23:59" = until midnight
       if(a <= b ? (now >= a && now < b) : (now >= a || now < b)) return true;
    }
    return false;
 }
 
-// bot Telegram.wants: own hours if given, else every session except Off (checked at the entry candle)
+// does a per-symbol key ("GOLD", "DOW", "XAUUSD", "US30", "EURUSD" ...) mean this chart's symbol?
+// Broker names differ (XAUUSDm, GOLD.r, US30.cash, DJ30 ...), so GOLD/XAU and DOW/US30/DJ/WS30 are the same.
+bool KeyIsThisSymbol(string key)
+{
+   string s = _Symbol; StringToUpper(s);
+   StringTrimLeft(key); StringTrimRight(key); StringToUpper(key);
+   if(key == "") return false;
+   bool gold = StringFind(s, "XAU") >= 0 || StringFind(s, "GOLD") >= 0;
+   bool dow = StringFind(s, "US30") >= 0 || StringFind(s, "DJ") >= 0 || StringFind(s, "DOW") >= 0 || StringFind(s, "WS30") >= 0;
+   if(key == "GOLD" || key == "XAU" || key == "XAUUSD") return gold;
+   if(key == "DOW" || key == "US30" || key == "DJ30" || key == "DJI" || key == "WS30" || key == "DOWJONES") return dow;
+   return StringFind(s, key) == 0;                               // e.g. EURUSD matches EURUSD, EURUSDm, EURUSD.r
+}
+
+// value for this symbol in "KEY=value; KEY=value" (empty if none)
+string SymValue(string list)
+{
+   string items[];
+   int k = StringSplit(list, ';', items);
+   for(int i = 0; i < k; i++)
+   {
+      int eq = StringFind(items[i], "=");
+      if(eq < 0) continue;
+      if(!KeyIsThisSymbol(StringSubstr(items[i], 0, eq))) continue;
+      string v = StringSubstr(items[i], eq + 1);
+      StringTrimLeft(v); StringTrimRight(v);
+      return v;
+   }
+   return "";
+}
+
+// risk:reward of this chart: the per-symbol list first, else the general input
+double RR()
+{
+   string v = SymValue(InpSymRR);
+   if(v != "") { StringReplace(v, "1:", ""); double x = StringToDouble(v); if(x > 0) return x; }
+   return InpRR;
+}
+
+// hours text of this chart: per-symbol list first ("all" = every hour), else the general setting
+string HoursText()
+{
+   string v = SymValue(InpSymHours);
+   if(v != "") return v;
+   return InpHours == HRS_ALL ? "all" : (InpHours == HRS_CUSTOM ? InpCustomHours : "sessions");
+}
+
+// bot Telegram.wants: own hours if given (they override the Off filter), else every session except Off;
+// checked at the entry candle
 bool HoursOk(datetime bar)
 {
-   if(InpHours == HRS_ALL) return true;
-   if(InpHours == HRS_CUSTOM) return CustomHoursOk(bar);
-   return NotOff(bar);
+   string v = HoursText();
+   string u = v; StringToUpper(u);
+   if(u == "ALL") return true;
+   if(u == "SESSIONS") return NotOff(bar);
+   return InWindows(bar, v);
 }
 
 //+------------------------------------------------------------------+
@@ -380,9 +435,9 @@ void ShowBias()
 {
    if(!InpDraw) return;
    int b = BiasAt(TimeCurrent());
-   string hrs = InpHours == HRS_ALL ? "all hours" : (InpHours == HRS_CUSTOM ? "Tehran " + InpCustomHours : "sessions (no Off)");
+   string hrs = HoursText();
    Comment(StringFormat("Compass Gap · %s · RR 1:%s · %s\nstructure %s: %s (%s) · gaps %s · %s", _Symbol,
-                        DoubleToString(InpRR, 2), hrs,
+                        DoubleToString(RR(), 2), hrs,
                         TfName(STF()), b == -99 ? "not enough candles" : SideName(b), gWhy, TfName(TTF()),
                         pend ? StringFormat("waiting %s gap %s", SideName(pSide), TimeToString(pT1, TIME_MINUTES)) : "no waiting gap"));
 }
@@ -413,7 +468,8 @@ int OnInit()
    ObjectsDeleteAll(0, "GBS_");
    lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
    PrintFormat("CompassGapEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
-               DoubleToString(pp, 5), DoubleToString(InpRR, 2));
+               DoubleToString(pp, 5), DoubleToString(RR(), 2));
+   PrintFormat("CompassGapEA %s: risk:reward 1:%s · hours (Tehran) %s", _Symbol, DoubleToString(RR(), 2), HoursText());
    ShowBias();
    return(INIT_SUCCEEDED);
 }
@@ -481,7 +537,7 @@ void OnTick()
    if(why != "") { PrintFormat("gap %s %s triggered but skipped: %s", TimeToString(pT1, TIME_MINUTES), SideName(side), why); return; }
 
    double risk = MathAbs(E - sl);
-   double tp = R8(E + side * InpRR * risk);                     // bot: TP from the entry level
+   double tp = R8(E + side * RR() * risk);                     // bot: TP from the entry level
    if(InpSLAddSpread) sl = R8(sl - side * (ask - bid));
    double entry = side > 0 ? ask : bid;
    if((side > 0 && (entry <= sl || entry >= tp)) || (side < 0 && (entry >= sl || entry <= tp)))
