@@ -1,0 +1,499 @@
+//+------------------------------------------------------------------+
+//| GoldbotStructureEA.mq5                                            |
+//| The Telegram bot's 🧭 strategy as an Expert Advisor (user, 16 Dec: |
+//| "the strategy that is in the bot now, exactly, as an expert").    |
+//|                                                                  |
+//| Structure (default M5, closed candles) = the user's engine        |
+//| (port of bot/engine.py engine_state):                             |
+//|  - trend start, B = extreme since the start (a wick moves it),    |
+//|    A = the last swing (3-candle fractal against the trend) BEFORE |
+//|    the latest extreme;                                            |
+//|  - C = a structure candle CLOSES beyond A → WAIT;                 |
+//|  - during the next structure candle a 1-min CLOSE back beyond A's |
+//|    other side = fake breakout → back to the trend;                |
+//|  - no fake → the trend FLIPS (start = old B) and the same rule    |
+//|    runs mirrored; a close beyond the start = CHoCH (flip).        |
+//|  Direction = BUY / SELL, WAIT only in the candle after C.         |
+//| Trigger (default M1): every gap (find_gap, colours do not matter, |
+//| chained gaps count too) whose side = the direction when candle 3  |
+//| closes → entry when price goes 1 pipette beyond the previous      |
+//| candle (buy: below its low, sell: above its high) within 30       |
+//| candles; direction checked again at the entry; SL = nearest swing |
+//| beyond the entry ± 1 pipette; TP = RR × risk from the entry level.|
+//| Hours: like the bot's defaults (every session except Off) or your |
+//| own Tehran windows. Every signal is taken (hedging account).      |
+//| Not compiled in the cloud: send MetaEditor errors to fix them.    |
+//+------------------------------------------------------------------+
+#property copyright "Goldbot"
+#property version   "1.00"
+#property strict
+
+#include <Trade/Trade.mqh>
+
+enum ENUM_HRS  { HRS_SESSIONS = 0,   // Every session except Off (the bot's default)
+                 HRS_ALL = 1,        // All hours
+                 HRS_CUSTOM = 2 };   // My hours (Tehran time, below)
+enum ENUM_SIDES { SIDES_BOTH = 0,    // Buy and sell
+                  SIDES_BUY = 1,     // Only BUY
+                  SIDES_SELL = 2 };  // Only SELL
+
+input group      "Trade"
+input double     InpRiskPct      = 1.0;              // Risk per trade (% of balance)
+input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1, 1.47 = 1:1.47)
+input bool       InpEveryTrade   = true;             // Take EVERY signal (many open at once, like the bot); false = one at a time
+input bool       InpSLAddSpread  = false;            // Widen the stop by the spread (false = exactly the bot's levels)
+input ENUM_SIDES InpSide         = SIDES_BOTH;       // Which signals
+input group      "Hours"
+input ENUM_HRS   InpHours        = HRS_SESSIONS;     // Trading hours
+input string     InpCustomHours  = "15:30-17:30";    // My hours, TEHRAN time ("HH:MM-HH:MM; HH:MM-HH:MM")
+input group      "Timeframes"
+input ENUM_TIMEFRAMES InpStructTF = PERIOD_M5;       // STRUCTURE timeframe (bot default M5)
+input ENUM_TIMEFRAMES InpTrigTF   = PERIOD_M1;       // TRIGGER timeframe: gaps + entry (bot default M1)
+input group      "Other"
+input int        InpServerMinusNY = 99;              // Server time minus New York time (hours; 99 = auto-detect)
+input double     InpPipette      = 0.0;              // Pipette (0 = auto: gold 0.01, Dow 0.1, else Point)
+input bool       InpDraw         = true;             // Draw entry arrows and the direction on the chart
+input long       InpMagic        = 20261216;         // Magic number
+input int        InpDeviation    = 30;               // Max slippage (points)
+
+#define MAX_WAIT     30      // candles after candle 3 for the entry (bot MAX_WAIT)
+#define STRUCT_BARS  1000    // structure candles given to the engine (bot state_at: tail(1000))
+#define M1_BARS      6000    // 1-min history used for the fake check (bot m1_history: max 6000)
+
+CTrade trade;
+double pp;
+int    gNY = 7; bool gUTC = false; int gUTCoff = 0;
+datetime lastBar = 0, lastStructBar = 0;
+int    tradeNo = 0;
+
+// waiting gap
+bool     pend = false;
+int      pSide = 0;
+datetime pT1 = 0, pT3 = 0;
+
+// engine
+double eH[], eL[], eC[], eMx[], eMn[];
+int    eSide = 1;
+string gWhy = "";
+
+ENUM_TIMEFRAMES STF() { return InpStructTF == PERIOD_CURRENT ? (ENUM_TIMEFRAMES)_Period : InpStructTF; }
+ENUM_TIMEFRAMES TTF() { return InpTrigTF == PERIOD_CURRENT ? (ENUM_TIMEFRAMES)_Period : InpTrigTF; }
+string TfName(ENUM_TIMEFRAMES tf) { string s = EnumToString(tf); StringReplace(s, "PERIOD_", ""); return s; }
+string SideName(int s) { return s > 0 ? "BUY" : (s < 0 ? "SELL" : "WAIT"); }
+double R8(double x) { return NormalizeDouble(x, 8); }
+bool   SideOk(int s) { return InpSide == SIDES_BOTH || (InpSide == SIDES_BUY && s > 0) || (InpSide == SIDES_SELL && s < 0); }
+
+//+------------------------------------------------------------------+
+//| Time zones (same as GoldbotGapEA)                                 |
+//+------------------------------------------------------------------+
+int NthSunday(int year, int month, int nth)
+{
+   MqlDateTime d; d.year = year; d.mon = month; d.day = 1; d.hour = 0; d.min = 0; d.sec = 0;
+   datetime t = StructToTime(d);
+   MqlDateTime x; TimeToStruct(t, x);
+   int first = 1 + (7 - x.day_of_week) % 7;
+   if(nth > 0) return first + 7 * (nth - 1);
+   int days = (month == 3 || month == 10) ? 31 : 30;
+   int last = first;
+   while(last + 7 <= days) last += 7;
+   return last;
+}
+
+bool USDst(datetime ny)
+{
+   MqlDateTime d; TimeToStruct(ny, d);
+   if(d.mon < 3 || d.mon > 11) return false;
+   if(d.mon > 3 && d.mon < 11) return true;
+   if(d.mon == 3) { int s = NthSunday(d.year, 3, 2); return (d.day > s) || (d.day == s && d.hour >= 2); }
+   int s = NthSunday(d.year, 11, 1); return (d.day < s) || (d.day == s && d.hour < 2);
+}
+
+datetime ToNY(datetime server)
+{
+   if(!gUTC) return server - gNY * 3600;
+   datetime utc = server - gUTCoff * 3600;
+   datetime ny = utc - 5 * 3600;
+   return USDst(ny + 3600) ? utc - 4 * 3600 : ny;
+}
+
+datetime ToUTC(datetime server)
+{
+   if(gUTC) return server - gUTCoff * 3600;
+   datetime ny = server - gNY * 3600;
+   return ny + (USDst(ny) ? 4 : 5) * 3600;
+}
+
+void DetectServerTime()
+{
+   if(InpServerMinusNY != 99) { gNY = InpServerMinusNY; gUTC = false;
+                                PrintFormat("server time: New York + %d h (manual)", gNY); return; }
+   datetime t[];
+   int n = CopyTime(_Symbol, PERIOD_M1, 0, 200000, t);
+   if(n < 1000) n = CopyTime(_Symbol, PERIOD_M5, 0, 50000, t);
+   bool metal = StringFind(_Symbol, "XAU") >= 0 || StringFind(_Symbol, "XAG") >= 0 || StringFind(_Symbol, "GOLD") >= 0;
+   int openNY = metal ? 18 : 17;
+   int cntNY[24], cntUTC[24], samples = 0;
+   ArrayInitialize(cntNY, 0); ArrayInitialize(cntUTC, 0);
+   for(int i = 1; i < n; i++)
+   {
+      if(t[i] - t[i-1] < 36 * 3600) continue;
+      MqlDateTime d; TimeToStruct(t[i], d);
+      int k = ((d.hour - openNY) % 24 + 24) % 24;
+      cntNY[k]++;
+      datetime approxNY = t[i] - k * 3600;
+      int utcOpen = openNY + (USDst(approxNY) ? 4 : 5);
+      cntUTC[((d.hour - utcOpen) % 24 + 24) % 24]++;
+      samples++;
+   }
+   if(samples < 4) { gNY = 7; gUTC = false; Print("server time: not enough weekends in the history, using New York + 7 h"); return; }
+   int bNY = ArrayMaximum(cntNY), bUTC = ArrayMaximum(cntUTC);
+   if(cntUTC[bUTC] > cntNY[bNY])
+   { gUTC = true; gUTCoff = bUTC > 12 ? bUTC - 24 : bUTC;
+     PrintFormat("server time: UTC %+d h (auto, %d weekends)", gUTCoff, samples); }
+   else
+   { gNY = bNY; gUTC = false; PrintFormat("server time: New York + %d h (auto, %d weekends)", gNY, samples); }
+}
+
+bool UKSummer(datetime utc)
+{
+   MqlDateTime d; TimeToStruct(utc, d);
+   if(d.mon < 3 || d.mon > 10) return false;
+   if(d.mon > 3 && d.mon < 10) return true;
+   int s = NthSunday(d.year, d.mon, -1);
+   if(d.mon == 3) return (d.day > s) || (d.day == s && d.hour >= 1);
+   return (d.day < s) || (d.day == s && d.hour < 1);
+}
+
+bool InSession(datetime local, int openH, int closeH)
+{
+   MqlDateTime d; TimeToStruct(local, d);
+   if(d.day_of_week == 0 || d.day_of_week == 6) return false;
+   return d.hour >= openH && d.hour < closeH;
+}
+
+// bot config.session_of: Tokyo 9–18 Tokyo, London 8–17 London, NY 8–17 New York; outside all three = Off
+bool NotOff(datetime server)
+{
+   datetime utc = ToUTC(server);
+   return InSession(utc + 9 * 3600, 9, 18) || InSession(utc + (UKSummer(utc) ? 3600 : 0), 8, 17) ||
+          InSession(ToNY(server), 8, 17);
+}
+
+// Tehran windows (UTC+3:30), a window may cross midnight
+bool CustomHoursOk(datetime server)
+{
+   MqlDateTime d; TimeToStruct(ToUTC(server) + 3 * 3600 + 30 * 60, d);
+   int now = d.hour * 60 + d.min;
+   string parts[];
+   int k = StringSplit(InpCustomHours, ';', parts);
+   for(int i = 0; i < k; i++)
+   {
+      string w = parts[i]; StringTrimLeft(w); StringTrimRight(w);
+      string ab[];
+      if(StringSplit(w, '-', ab) != 2) continue;
+      StringTrimLeft(ab[0]); StringTrimRight(ab[0]); StringTrimLeft(ab[1]); StringTrimRight(ab[1]);
+      string a1[], b1[];
+      if(StringSplit(ab[0], ':', a1) != 2 || StringSplit(ab[1], ':', b1) != 2) continue;
+      int a = (int)StringToInteger(a1[0]) * 60 + (int)StringToInteger(a1[1]);
+      int b = (int)StringToInteger(b1[0]) * 60 + (int)StringToInteger(b1[1]);
+      if(a <= b ? (now >= a && now < b) : (now >= a || now < b)) return true;
+   }
+   return false;
+}
+
+// bot Telegram.wants: own hours if given, else every session except Off (checked at the entry candle)
+bool HoursOk(datetime bar)
+{
+   if(InpHours == HRS_ALL) return true;
+   if(InpHours == HRS_CUSTOM) return CustomHoursOk(bar);
+   return NotOff(bar);
+}
+
+//+------------------------------------------------------------------+
+//| The user's structure engine (exact port of bot/engine.py)         |
+//| Everything in "uptrend coordinates": for a downtrend prices are   |
+//| negated and highs / lows swap.                                    |
+//+------------------------------------------------------------------+
+double Hs(int i) { return eSide > 0 ? eH[i] : -eL[i]; }
+double Ls(int i) { return eSide > 0 ? eL[i] : -eH[i]; }
+double Cs(int i) { return eSide > 0 ? eC[i] : -eC[i]; }
+double CFs(int i) { return eSide > 0 ? eMx[i] : -eMn[i]; }     // 1-min closes toward the "return" side
+
+int ArgMaxH(int a, int b) { int k = a; for(int x = a + 1; x <= b; x++) if(Hs(x) > Hs(k)) k = x; return k; }
+int ArgMinL(int a, int b) { int k = a; for(int x = a + 1; x <= b; x++) if(Ls(x) < Ls(k)) k = x; return k; }
+
+// returns +1 BUY, -1 SELL, 0 WAIT, -99 = no state (too few candles)
+int Engine(int n, bool hasPartial, double pMax, double pMin)
+{
+   if(n < 30) return -99;
+   eSide = 1;
+   int s = 0;
+   for(int x = 1; x < 20; x++) if(eL[x] < eL[s]) s = x;          // argmin(l[:20])
+   string mode = "trend";
+   int A = -1, ic = -1, lastsw = -1;
+   int b = s;
+   for(int x = s + 1; x <= 20; x++) if(eH[x] > eH[b]) b = x;     // s + argmax(h[s:21])
+   gWhy = "start";
+   int i = s + 1;
+   while(i < n)
+   {
+      if(Cs(i) < Ls(s))                                            // CHoCH: close beyond the trend start
+      {
+         int ns = ArgMaxH(s, i);
+         eSide = -eSide;
+         s = ns; mode = "trend"; A = -1; lastsw = -1;
+         b = ArgMaxH(s, i);
+         gWhy = "CHoCH";
+         i++; continue;
+      }
+      int j = i - 1;
+      bool swLo = j > 0 && Ls(j) < Ls(j - 1) && Ls(j) < Ls(i);
+      if(mode == "trend")
+      {
+         if(A >= 0 && Cs(i) < Ls(A))                               // C: close beyond A → WAIT
+         { mode = "wait"; ic = i; gWhy = "C closed beyond A"; i++; continue; }
+         if(swLo && j > s) lastsw = j;
+      }
+      else
+      {
+         if(i == ic + 1 && CFs(i) > Hs(A))                         // fake breakout: a 1-min close back beyond A
+         {
+            A = ic; for(int x = ic + 1; x <= i; x++) if(Ls(x) < Ls(A)) A = x;
+            mode = "trend"; gWhy = "fake breakout";
+            i++; continue;
+         }
+         int ns = b;                                               // no fake → the trend flips
+         eSide = -eSide;
+         s = ns; mode = "trend";
+         b = ArgMaxH(s, i);
+         A = -1; lastsw = -1;
+         for(int k = s + 1; k < i; k++)
+            if(Ls(k) < Ls(k - 1) && Ls(k) < Ls(k + 1)) { if(k < b) A = k; lastsw = k; }
+         gWhy = "no fake breakout";
+         i++; continue;
+      }
+      if(Hs(i) > Hs(b))
+      {
+         b = i;                                                    // B = the extreme (a wick moves it)
+         if(mode == "trend" && lastsw >= 0 && (A < 0 || lastsw > A)) A = lastsw;
+      }
+      i++;
+   }
+   if(mode == "wait" && ic == n - 1 && hasPartial)                  // candle after C still forming: its 1-min closes so far
+   {
+      double pc = eSide > 0 ? pMax : -pMin;
+      if(pc > Hs(A)) { mode = "trend"; gWhy = "fake breakout (M1)"; }
+   }
+   return mode == "trend" ? eSide : 0;
+}
+
+// bot BiasGapWatch.state_at(m5, t): structure candles closed by t (last 1000) + the 1-min closes inside each of them
+int BiasAt(datetime t)
+{
+   ENUM_TIMEFRAMES stf = STF();
+   int P = PeriodSeconds(stf);
+   MqlRates r[];
+   ArraySetAsSeries(r, false);
+   int got = CopyRates(_Symbol, stf, 0, STRUCT_BARS + 5, r);
+   if(got <= 0) return -99;
+   int last = got - 1;
+   while(last >= 0 && r[last].time + P > t) last--;               // only candles closed by t
+   if(last < 0) return -99;
+   int first = MathMax(0, last - STRUCT_BARS + 1);
+   int n = last - first + 1;
+   if(n < 50) return -99;
+   ArrayResize(eH, n); ArrayResize(eL, n); ArrayResize(eC, n); ArrayResize(eMx, n); ArrayResize(eMn, n);
+   for(int k = 0; k < n; k++)
+   {
+      eH[k] = r[first + k].high; eL[k] = r[first + k].low; eC[k] = r[first + k].close;
+      eMx[k] = eC[k]; eMn[k] = eC[k];
+   }
+   bool seen[]; ArrayResize(seen, n); ArrayInitialize(seen, false);
+   bool hasP = false; double pMax = 0, pMin = 0;
+   MqlRates m[];
+   ArraySetAsSeries(m, false);
+   int gm = CopyRates(_Symbol, PERIOD_M1, 0, M1_BARS, m);
+   datetime w0 = r[first].time, wEnd = r[last].time + P;
+   int k = 0;
+   for(int x = 0; x < gm; x++)
+   {
+      if(m[x].time + 60 > t || m[x].time < w0) continue;           // closed by t, inside the window
+      if(m[x].time >= wEnd)                                         // the structure candle still forming
+      {
+         if(!hasP) { pMax = m[x].close; pMin = m[x].close; hasP = true; }
+         else { pMax = MathMax(pMax, m[x].close); pMin = MathMin(pMin, m[x].close); }
+         continue;
+      }
+      while(k + 1 < n && r[first + k + 1].time <= m[x].time) k++;
+      if(m[x].time >= r[first + k].time + P) continue;              // gap in the structure data
+      if(!seen[k]) { eMx[k] = m[x].close; eMn[k] = m[x].close; seen[k] = true; }
+      else { eMx[k] = MathMax(eMx[k], m[x].close); eMn[k] = MathMin(eMn[k], m[x].close); }
+   }
+   return Engine(n, hasP, pMax, pMin);
+}
+
+//+------------------------------------------------------------------+
+//| Gap (bot gap.find_gap, colours do not matter)                     |
+//+------------------------------------------------------------------+
+int FindGap(const double &o[], const double &h[], const double &l[], const double &c[], int i)
+{
+   if(i < 2) return 0;
+   double bLo = MathMin(o[i-1], c[i-1]), bHi = MathMax(o[i-1], c[i-1]);
+   if(l[i-2] > h[i] && MathMax(h[i], bLo) < MathMin(l[i-2], bHi)) return -1;
+   if(h[i-2] < l[i] && MathMax(h[i-2], bLo) < MathMin(l[i], bHi)) return 1;
+   return 0;
+}
+
+// bot _swing: from the candle 2 before the entry candle back, the nearest candle whose low is lower than both
+// neighbours' lows (sell: high higher than both) and beyond the entry; SL = 1 pipette beyond it
+double SwingSL(int side, double E)
+{
+   int n = 1000;
+   double h[], l[];
+   ArraySetAsSeries(h, true); ArraySetAsSeries(l, true);
+   int gh = CopyHigh(_Symbol, TTF(), 0, n, h), gl = CopyLow(_Symbol, TTF(), 0, n, l);
+   n = MathMin(gh, gl);
+   for(int j = 2; j < n - 1; j++)
+   {
+      if(side > 0 && l[j] < l[j+1] && l[j] < l[j-1] && l[j] < E) return R8(l[j] - pp);
+      if(side < 0 && h[j] > h[j+1] && h[j] > h[j-1] && h[j] > E) return R8(h[j] + pp);
+   }
+   return 0;
+}
+
+bool HasPosition()
+{
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      ulong t = PositionGetTicket(i);
+      if(t > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol && PositionGetInteger(POSITION_MAGIC) == InpMagic)
+         return true;
+   }
+   return false;
+}
+
+void ShowBias()
+{
+   if(!InpDraw) return;
+   int b = BiasAt(TimeCurrent());
+   Comment(StringFormat("GoldbotStructureEA · structure %s: %s (%s) · gaps %s · %s",
+                        TfName(STF()), b == -99 ? "not enough candles" : SideName(b), gWhy, TfName(TTF()),
+                        pend ? StringFormat("waiting %s gap %s", SideName(pSide), TimeToString(pT1, TIME_MINUTES)) : "no waiting gap"));
+}
+
+//+------------------------------------------------------------------+
+int OnInit()
+{
+   pp = InpPipette;
+   if(pp <= 0)
+   {
+      string s = _Symbol;
+      StringToUpper(s);
+      if(StringFind(s, "XAU") >= 0 || StringFind(s, "GOLD") >= 0) pp = 0.01;
+      else if(StringFind(s, "US30") >= 0 || StringFind(s, "DJ") >= 0 || StringFind(s, "DOW") >= 0) pp = 0.1;
+      else pp = _Point;
+   }
+   if(PeriodSeconds(STF()) <= PeriodSeconds(TTF()))
+      Print("WARNING: the structure timeframe should be HIGHER than the trigger timeframe.");
+   if(InpEveryTrade && AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
+      Print("WARNING: 'every signal' needs a HEDGING account; on a netting account a new trade changes the open one.");
+   DetectServerTime();
+   trade.SetExpertMagicNumber(InpMagic);
+   trade.SetDeviationInPoints(InpDeviation);
+   lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
+   PrintFormat("GoldbotStructureEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
+               DoubleToString(pp, 5), DoubleToString(InpRR, 2));
+   ShowBias();
+   return(INIT_SUCCEEDED);
+}
+
+void OnDeinit(const int reason) { Comment(""); }
+
+// a trigger candle has just closed: is it candle 3 of a gap in the structure's direction?
+void OnNewBar()
+{
+   int n = 10;
+   double o[], h[], l[], c[]; datetime t[];
+   if(CopyOpen(_Symbol, TTF(), 1, n, o) != n || CopyHigh(_Symbol, TTF(), 1, n, h) != n ||
+      CopyLow(_Symbol, TTF(), 1, n, l) != n || CopyClose(_Symbol, TTF(), 1, n, c) != n ||
+      CopyTime(_Symbol, TTF(), 1, n, t) != n)
+      return;
+   int i = n - 1;
+   int side = FindGap(o, h, l, c, i);
+   if(side == 0) return;
+   // chained gaps (3-4-5 right behind 1-2-3) count too (bot SKIP_CHAINS = False, user 15 Dec)
+   int b = BiasAt(t[i] + PeriodSeconds(TTF()));
+   if(b == -99 || b != side)                         // WAIT or the other side: ignored (the waiting gap stays)
+   {
+      PrintFormat("gap %s %s ignored: structure %s is %s", TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), SideName(side),
+                  TfName(STF()), b == -99 ? "unknown" : SideName(b));
+      return;
+   }
+   pend = true; pSide = side; pT1 = t[i-2]; pT3 = t[i];
+   PrintFormat("gap %s %s · waiting for the entry: price 1 pipette %s the previous candle (max %d candles)",
+               TimeToString(pT1, TIME_DATE | TIME_MINUTES), SideName(side), side > 0 ? "BELOW the low of" : "ABOVE the high of", MAX_WAIT);
+}
+
+void OnTick()
+{
+   datetime bar = iTime(_Symbol, TTF(), 0);
+   if(bar != lastBar) { lastBar = bar; OnNewBar(); }
+   datetime sb = iTime(_Symbol, STF(), 0);
+   if(sb != lastStructBar) { lastStructBar = sb; ShowBias(); }
+   if(!pend || bar <= pT3) return;
+   int since = iBarShift(_Symbol, TTF(), pT3, false);          // candles after candle 3 (the forming one = since)
+   if(since > MAX_WAIT) { pend = false; PrintFormat("gap %s: no entry in %d candles, dropped", TimeToString(pT1, TIME_MINUTES), MAX_WAIT); return; }
+   if(!InpEveryTrade && HasPosition()) return;
+
+   double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID), ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+   double E = R8(pSide > 0 ? iLow(_Symbol, TTF(), 1) - pp : iHigh(_Symbol, TTF(), 1) + pp);
+   bool hit = pSide > 0 ? (bid <= E) : (bid >= E);
+   if(!hit) return;
+   pend = false;                                                // the gap is used, whatever happens next (bot)
+   int side = pSide;
+   string why = "";
+   int b = BiasAt(TimeCurrent());
+   double sl = 0;
+   if(b != side) why = "structure is now " + (b == -99 ? "unknown" : SideName(b));
+   else if(!HoursOk(bar)) why = "outside the hours";
+   else if(!SideOk(side)) why = "side not wanted";
+   else
+   {
+      sl = SwingSL(side, E);
+      if(sl == 0) why = "no swing for the stop";
+   }
+   if(why != "") { PrintFormat("gap %s %s triggered but skipped: %s", TimeToString(pT1, TIME_MINUTES), SideName(side), why); return; }
+
+   double risk = MathAbs(E - sl);
+   double tp = R8(E + side * InpRR * risk);                     // bot: TP from the entry level
+   if(InpSLAddSpread) sl = R8(sl - side * (ask - bid));
+   double entry = side > 0 ? ask : bid;
+   if((side > 0 && (entry <= sl || entry >= tp)) || (side < 0 && (entry >= sl || entry <= tp)))
+   { PrintFormat("gap %s: price %s already beyond SL/TP, skipped", TimeToString(pT1, TIME_MINUTES), DoubleToString(entry, _Digits)); return; }
+
+   double loss1;
+   if(!OrderCalcProfit(side < 0 ? ORDER_TYPE_SELL : ORDER_TYPE_BUY, _Symbol, 1.0, entry, sl, loss1) || loss1 >= 0)
+   { Print("skipped: could not compute the lot (OrderCalcProfit failed)"); return; }
+   double money = AccountInfoDouble(ACCOUNT_BALANCE) * InpRiskPct / 100.0;
+   double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
+   double vmin = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN), vmax = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
+   double lots = MathFloor(money / -loss1 / step) * step;
+   if(lots < vmin) { Print("lot below the minimum, skipped"); return; }
+   lots = MathMin(lots, vmax);
+   int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
+   sl = NormalizeDouble(sl, digits); tp = NormalizeDouble(tp, digits);
+   string cmt = "struct gap " + TimeToString(pT1, TIME_DATE | TIME_MINUTES);
+   bool ok = side < 0 ? trade.Sell(lots, _Symbol, 0, sl, tp, cmt) : trade.Buy(lots, _Symbol, 0, sl, tp, cmt);
+   if(!ok) { Print("order FAILED: ", trade.ResultRetcode(), " ", trade.ResultComment(), " (Algo Trading on? market open? lot ", DoubleToString(lots, 2), ")"); return; }
+   PrintFormat("ENTRY %s %.2f lot · level %s · SL %s · TP %s (structure %s: %s)", SideName(side), lots,
+               DoubleToString(E, _Digits), DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), TfName(STF()), gWhy);
+   tradeNo++;
+   if(InpDraw)
+   {
+      string nm = "GBS_" + IntegerToString(tradeNo);
+      ObjectCreate(0, nm, side < 0 ? OBJ_ARROW_SELL : OBJ_ARROW_BUY, 0, TimeCurrent(), entry);
+      ObjectSetInteger(0, nm, OBJPROP_COLOR, side < 0 ? clrRed : clrBlue);
+   }
+   ShowBias();
+}
+//+------------------------------------------------------------------+

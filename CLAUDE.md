@@ -866,6 +866,17 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
   and hours all off, every trigger taken (`UseStructure()/MaxLeg()/Hours()` wrap the inputs).
   Draws gap boxes, entry arrows, SL/TP/entry lines and "#n ±xR WIN/LOSS" on the chart. Never compiled here (no MT5
   in the cloud) — fix compile errors from the user's MetaEditor messages.
+- `mt5/GoldbotStructureEA.mq5` (16 Dec, user: "the strategy that is in the bot now, exactly, as an expert"): v1.00 =
+  the 🧭 bot: `Engine()` = line-by-line port of `bot/engine.py` (checked: a literal Python copy of the MQL logic gives
+  0/400 mismatches vs `engine_state` on Oct M5 windows, `research/ea_engine_portchk.py`), `BiasAt(t)` = `state_at`
+  (last 1000 closed structure candles + 1-min closes inside each from 6000 M1 bars + the forming candle's 1-min closes).
+  Every gap on the trigger TF (chains count, colours do not) whose side = the direction at candle-3 close → entry when
+  Bid goes 1 pipette beyond the previous candle within 30 candles (market order, buy at Ask); direction re-checked at
+  the entry; SL = bot `_swing` (strict neighbours, no equal-lows grouping); TP = level E ± RR × (E − SL). Inputs: risk %,
+  RR, every signal (default, hedging) / one at a time, SL + spread (default OFF = bot levels), side, hours (every session
+  except Off = default / all / my Tehran windows), structure TF (M5), trigger TF (M1), server time auto, pipette auto
+  (gold 0.01, Dow 0.1), magic 20261216. Chart Comment shows the structure direction and the waiting gap; Experts log
+  says why each gap was ignored / skipped. Not compiled here.
 - `mt5/GoldbotOTE_EA.mq5` (4 Dec, user: "make an OTE 15-min 1:1 EA that does everything itself"): v1.00, fully
   automatic, the rules of `research/ote2.py`: signal TF input (M15), 3-candle fractal swing high, MSS = close above it,
   leg low = lowest low from the swing high to the break, leg high = running high, BUY LIMIT at 70.5% (`InpOTE`) moved
