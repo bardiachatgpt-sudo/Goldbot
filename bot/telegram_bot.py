@@ -13,7 +13,7 @@ from telebot import types
 from .config import MIN_BARS, PERIODS, STRUCTURE_BARS, STRUCTURE_SYMBOLS, TEHRAN, TIMEFRAMES, label
 from .data import get_closed_candles
 
-VERSION = "🧭 gold + Dow Jones 1-min gap signals with your 5-min structure engine · 📊 statement"
+VERSION = "🧭 gold + Dow Jones + Nasdaq 1-min gap signals with your 5-min structure engine · 📊 statement"
 MENU_STRUCTURE = "📐 Structure"
 MENU_BACKTEST = "🧪 Gap backtest"
 MENU_ALL = "🌍 All pairs"
@@ -26,10 +26,13 @@ MENU_BIAS = "🧭 M5 structure gap signals"
 MENU_STATEMENT = "📊 Statement"
 MENU_SETTINGS = "⚙️ Settings"
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
-DEFAULT_PREFS = {"syms": ["XAUUSD", "US30"], "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
+BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
+DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
 SYM_ALIASES = {"gold": "XAUUSD", "xauusd": "XAUUSD", "xau": "XAUUSD", "طلا": "XAUUSD", "گلد": "XAUUSD",
-               "dow": "US30", "us30": "US30", "dj": "US30", "dowjones": "US30", "داو": "US30", "داوجونز": "US30"}
-SYM_LABEL = {"XAUUSD": "🥇 Gold", "US30": "📊 Dow Jones"}
+               "dow": "US30", "us30": "US30", "dj": "US30", "dowjones": "US30", "داو": "US30", "داوجونز": "US30",
+               "nasdaq": "NAS100", "nas100": "NAS100", "nas": "NAS100", "us100": "NAS100", "ndx": "NAS100",
+               "نزدک": "NAS100", "نسدک": "NAS100"}
+SYM_LABEL = {"XAUUSD": "🥇 Gold", "US30": "📊 Dow Jones", "NAS100": "💻 Nasdaq"}
 CLOSE_FILE = "close_subs.json"           # چت‌هایی که «فقط کلوز» را انتخاب کرده‌اند (با دیپلوی پاک می‌شود)
 TF_FILE = "tf.json"                      # تایم ساختار / تریگر هر چت (با دیپلوی پاک می‌شود → M5 / M1)
 DEFAULT_TF = (5, 1)
@@ -41,6 +44,7 @@ M5_ZONE_ALERTS = os.environ.get("M5_ZONE_ALERTS", "0") == "1"
 # کاربر، ۱۱ دسامبر: «OTE را دیگر نمی‌خواهم، فقط همین (🧭) باشد» → هشدار گپ 🔔، رنج 📦، OTE 🎯 و 📊 خاموش‌اند
 # (کدشان مانده؛ env ONLY_BIAS=0 همه را برمی‌گرداند).
 ONLY_BIAS = os.environ.get("ONLY_BIAS", "1") == "1"
+STRUCT_CHANGE_PICS = True               # ⚠️ عکس «ساختار ۵ دقیقه دارد عوض می‌شود» (کاربر، ۱۶ دسامبر)
 M5_EVENT_PICS = False                   # عکس BOS / CHoCH ساختار — کاربر، ۱۴ دسامبر: «خاموش کن»
 WEEKEND_BTC = False                     # کاربر، ۱۴ دسامبر: «فقط طلا و داوجونز»
 RANGE_OFF_FILE = "range_off.json"       # چت‌هایی که رنج‌ها را در هشدار خاموش کرده‌اند (پیش‌فرض روشن؛ با دیپلوی پاک می‌شود)
@@ -58,11 +62,11 @@ HELP = ("🔔 Gap alerts only.\n"
         "picture with entry, SL, TP and the 5-min structure band.")
 
 
-BIAS_HELP = ("🧭 Gold and Dow Jones 1-min gap signals in the direction of the 5-min structure.\n"
+BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction of the 5-min structure.\n"
              "Tap 🧭 M5 structure gap signals to turn them on or off.\n"
              "Each signal = a picture with entry, SL and TP (your risk : reward) and a short caption (GOLD SELL + time). "
              "When TP is touched → another picture.\n"
-             "⚙️ Settings — choose Gold / Dow, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
+             "⚙️ Settings — choose Gold / Dow / Nasdaq, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
              "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.")
 
 
@@ -159,7 +163,7 @@ class Telegram:
         on = (chat_id not in self.bias_chats) if on is None else on
         (self.bias_chats.add if on else self.bias_chats.discard)(chat_id)
         self._save_alert_chats(BIAS_FILE, self.bias_chats)
-        self.bot.send_message(chat_id, "🧭 M5 structure gap signals are ON (gold + Dow Jones): every 1-min gap entry in the direction of "
+        self.bot.send_message(chat_id, "🧭 M5 structure gap signals are ON (gold + Dow Jones + Nasdaq): every 1-min gap entry in the direction of "
                                        "the 5-min structure (none while it says WAIT), as a picture with entry, "
                                        "SL and TP 1:1. Not in the Off session. Tap again to turn off."
                               if on else "🔕 M5 structure gap signals are OFF.")
@@ -197,6 +201,18 @@ class Telegram:
                 g = with_rr(ev, rr)
                 self._send_pic(lambda g=g: watch.picture(g), watch.caption(g), "bias",
                                [c for c, r in to.items() if r == rr])
+        if STRUCT_CHANGE_PICS and cache.get("chg_m5") is not m5:   # ⚠️ ساختار عوض می‌شود → عکس (کاربر، ۱۶ دسامبر)
+            cache["chg_m5"] = m5
+            st = watch.state_at(m5, now)
+            ch = watch.change_of(st)
+            first = "chg_key" not in cache
+            if ch and ch[0] != cache.get("chg_key"):
+                cache["chg_key"] = ch[0]
+                if not first:
+                    print("bias structure change", watch.sym, watch.H, ch[0], ch[2], flush=True)
+                    self._send_pic(lambda: watch.change_picture(m5, st, ch), watch.change_caption(), "bias change", chats)
+            elif first:
+                cache["chg_key"] = None
         if M5_EVENT_PICS and cache.get("m5_seen") is not m5:   # کاربر، ۱۴ دسامبر: خاموش                  # BOS / CHoCH تازه روی تایم ساختار → عکس آن تایم (کاربر، ۱۱ دسامبر)
             cache["m5_seen"] = m5
             for ev, st in watch.m5_events(m5):
@@ -225,7 +241,7 @@ class Telegram:
         from .bias_alerts import BiasGapWatch
         import pandas as pd
         from .config import is_weekend_tehran
-        syms = ["XAUUSD", "US30"]                          # داوجونز هم (کاربر، ۱۴ دسامبر)
+        syms = list(BIAS_SYMS)                             # داوجونز (۱۴ دسامبر) و نزدک (۱۶ دسامبر) هم
         if WEEKEND_BTC and is_weekend_tehran(pd.Timestamp.now(tz="UTC")):   # بیت‌کوین فقط شنبه و یکشنبه تهران، ۲۴ ساعته (کاربر، ۱۲ دسامبر)
             syms.append("BTCUSD")
         groups = {}
@@ -255,7 +271,7 @@ class Telegram:
         p = dict(DEFAULT_PREFS)
         p.update(self.prefs.get(chat) or {})
         if not isinstance(p["rr"], dict):                # نسخه‌ی قبلی: یک عدد برای همه
-            p["rr"] = {s: float(p["rr"]) for s in ("XAUUSD", "US30")}
+            p["rr"] = {s: float(p["rr"]) for s in BIAS_SYMS}
         return p
 
     def rr_of(self, chat, sym):
@@ -297,7 +313,7 @@ class Telegram:
         from .bias_alerts import rr_txt, tf_name
         p = self.pref(chat)
         lines = []
-        for sym in ("XAUUSD", "US30"):
+        for sym in BIAS_SYMS:
             if sym not in p["syms"]:
                 lines.append(f"{SYM_LABEL[sym]}: OFF")
                 continue
@@ -313,12 +329,10 @@ class Telegram:
     def settings_kb(self, chat):
         p = self.pref(chat)
         kb = types.InlineKeyboardMarkup()
-        kb.row(*[types.InlineKeyboardButton(f"{SYM_LABEL[s]} {'✅' if s in p['syms'] else '❌'}", callback_data=f"set:sym:{s}")
-                 for s in ("XAUUSD", "US30")])
-        kb.row(*[types.InlineKeyboardButton(f"🕒 {SYM_LABEL[s][2:]} hours", callback_data=f"set:askh:{s}")
-                 for s in ("XAUUSD", "US30")])
-        kb.row(*[types.InlineKeyboardButton(f"🎯 {SYM_LABEL[s][2:]} risk:reward", callback_data=f"set:askr:{s}")
-                 for s in ("XAUUSD", "US30")])
+        for s in BIAS_SYMS:                                # یک ردیف برای هر نماد: روشن/خاموش · ساعت · ریسک به ریوارد
+            kb.row(types.InlineKeyboardButton(f"{SYM_LABEL[s]} {'✅' if s in p['syms'] else '❌'}", callback_data=f"set:sym:{s}"),
+                   types.InlineKeyboardButton("🕒 hours", callback_data=f"set:askh:{s}"),
+                   types.InlineKeyboardButton("🎯 risk:reward", callback_data=f"set:askr:{s}"))
         kb.row(types.InlineKeyboardButton("↩️ Reset all", callback_data="set:reset"))
         return kb
 
@@ -346,7 +360,7 @@ class Telegram:
             self.bot.send_message(chat, "⚠️ Send a number like 1.47 (risk : reward 1:1.47).")
             return False
         d = dict(self.pref(chat)["rr"])
-        for s_ in ([sym] if sym else ["XAUUSD", "US30"]):
+        for s_ in ([sym] if sym else list(BIAS_SYMS)):
             d[s_] = rr
         self._set_pref(chat, rr=d)
         self.bot.send_message(chat, f"✅ {SYM_LABEL[sym] if sym else 'All'} risk : reward = {rr_txt(rr)}\n\n"
@@ -461,7 +475,7 @@ class Telegram:
             except Exception:
                 pass
             p = self.pref(chat_id)
-            syms = [x for x in ("XAUUSD", "US30") if x in p["syms"]] + (
+            syms = [x for x in BIAS_SYMS if x in p["syms"]] + (
                 ["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
             parts = []
             for sym in syms:

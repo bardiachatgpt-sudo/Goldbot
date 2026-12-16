@@ -28,7 +28,7 @@ UP, DOWN = "#B9BFC9", "#7C8490"         # کندل‌ها خاکستری روش�
 
 
 def fmt_price(sym, x):
-    dec = 2 if sym == "XAUUSD" else 1 if sym == "US30" else 3 if "JPY" in sym else 5
+    dec = 2 if sym == "XAUUSD" else 1 if sym in ("US30", "NAS100") else 3 if "JPY" in sym else 5
     return f"{x:.{dec}f}"
 
 

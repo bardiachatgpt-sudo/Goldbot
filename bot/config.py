@@ -24,6 +24,7 @@ ALL_SYMBOLS = {
     "AUDUSD": _chain("AUDUSD"),
     "NZDUSD": _chain("NZDUSD"),
     "US30": ["OANDA:US30USD", "FOREXCOM:DJI", "CAPITALCOM:US30", "TVC:DJI"],     # داوجونز (CFD تقریباً ۲۳ ساعته)
+    "NAS100": ["OANDA:NAS100USD", "FOREXCOM:NSXUSD", "CAPITALCOM:US100", "NASDAQ:NDX"],  # نزدک ۱۰۰ (۱۶ دسامبر)
     "BTCUSD": ["BITSTAMP:BTCUSD", "COINBASE:BTCUSD", "BINANCE:BTCUSDT"],          # فقط هشدار گپ آخر هفته
 }
 
@@ -45,6 +46,7 @@ FLAGS = {
     "AUDUSD": "🇦🇺🇺🇸",
     "NZDUSD": "🇳🇿🇺🇸",
     "US30": "🇺🇸📊",
+    "NAS100": "🇺🇸💻",
     "BTCUSD": "₿",
 }
 

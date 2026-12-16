@@ -20,7 +20,7 @@ def pip(sym):
     """کوچک‌ترین واحد قیمت (پیپت)."""
     if sym in ("XAUUSD", "BTCUSD"):
         return 0.01
-    if sym == "US30":
+    if sym in ("US30", "NAS100"):
         return 0.1
     return 0.001 if "JPY" in sym else 0.00001
 

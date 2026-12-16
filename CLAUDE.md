@@ -748,6 +748,16 @@ say" → only remember it.
   candle (both = SL); `statement_text` → per symbol "Today (since 00:00 Tehran)" and "This week (since Monday 00:00
   Tehran)": signals, TP, SL, open, ±R, and "data only from …" if TradingView gave less history. BTC added on weekends.
   Replay on broker data (week to 29 Oct 15:00 UTC): 301 signals, 147 TP / 154 SL, 2.2 s.
+- **16 Dec (user): 💻 NASDAQ added + ⚠️ structure-change pictures (NOT deployed yet).** NAS100 (TradingView
+  OANDA:NAS100USD → FOREXCOM:NSXUSD → CAPITALCOM:US100 → NASDAQ:NDX, pipette 0.1, caption name NASDAQ, aliases
+  nasdaq/nas100/us100/نزدک) is in `BIAS_SYMS` (gold, Dow, Nasdaq) everywhere: signals, ⚙️ (one row per symbol:
+  on/off · 🕒 hours · 🎯 risk:reward), statement, default prefs (all three on). ⚠️ **Structure change**
+  (`STRUCT_CHANGE_PICS`, `BiasGapWatch.change_of / change_picture / change_caption`, checked once per new structure
+  candle in `bias_tick`): when the LAST closed structure candle is C (close beyond A = "may turn") or a CHoCH (close
+  beyond the trend start = "trend turned") → picture on a cream/lemon background #FFF8DC: last 120 structure candles,
+  dashed line from that swing (dot) to the candle (orange frame), price, one explanation line top-left; caption only
+  "⚠️ GOLD" (symbol name). To 🧭 subscribers who chose the symbol, no hours filter. The no-fake flip 5 min later and the
+  fake are NOT sent (the C picture already warned). 28 Oct gold: 11 pictures a day (7 C, 4 CHoCH).
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by
   a WICK (user's engine: C must CLOSE above A); the bot flips to BUY on a confirmed higher low alone (user: BUY only
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
