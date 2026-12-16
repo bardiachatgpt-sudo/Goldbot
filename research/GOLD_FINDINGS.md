@@ -240,3 +240,11 @@ Bot signals Sep + Oct (no Off) 4,157 / 47.5% / 1R −205 / 2R −173 (spread −
 fake breakout: only 119 (3%); the engine on the last 1000 M1 candles agreed at candle 3 AND at the entry for 77
 (42.9% / 1R −11 / 2R +4), not for 42 (45.2% / −4 / 0). With the rule: 4,115 / 47.6% / −201 / −173 → practically the
 same as without (states: no fake breakout 2,174, CHoCH 1,864, fake 119). → too rare to matter; no edge either way.
+
+## User-sent CompassGapEA_Range.mq5 (16 Dec; v1.41 + a range / failed-break gate, not written here) — `research/rangegate.py`
+Port of its gate (12 closed M5 bars, ER ≤ 0.30, width ≤ 4 mean-TR → box LOCKED = no new trades; unlocked by 2 closes
+beyond box ± 0.15 TR; 3-bar return watch → re-lock as failed break; a breakout of the previous 12-bar box also starts
+a watch). Checked at candle 3 and at the entry on closed M5 (tick-level drop and the 3-bar fake pause left out).
+Sep–Oct: the gate is LOCKED 84.5% of all M5 bars. Bot signals 4,157 / 47.5% / 1R −205 / 2R −173; kept 573 (14%) /
+44.9% / 1R −59 / 2R −24 (−0.10R per trade, worse than blocked 3,584 / 48.0% / −146 / −149 = −0.04R). → it blocks
+almost everything and what is left is not better. Not adopted.
