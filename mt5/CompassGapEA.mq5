@@ -26,7 +26,7 @@
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.10"
+#property version   "1.20"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -54,7 +54,8 @@ input ENUM_TIMEFRAMES InpTrigTF   = PERIOD_M1;       // TRIGGER timeframe: gaps 
 input group      "Other"
 input int        InpServerMinusNY = 99;              // Server time minus New York time (hours; 99 = auto-detect)
 input double     InpPipette      = 0.0;              // Pipette (0 = auto: gold 0.01, Dow 0.1, else Point)
-input bool       InpDraw         = true;             // Draw entry arrows and the direction on the chart
+input bool       InpDraw         = false;            // Show the direction text and entry arrows on the chart (false = clean chart)
+input bool       InpShowHistory  = false;            // Show the account's trade history on the chart (false = clean chart)
 input long       InpMagic        = 20261216;         // Magic number
 input int        InpDeviation    = 30;               // Max slippage (points)
 
@@ -67,6 +68,7 @@ double pp;
 int    gNY = 7; bool gUTC = false; int gUTCoff = 0;
 datetime lastBar = 0, lastStructBar = 0;
 int    tradeNo = 0;
+long   gOldHistory = -1;               // the chart's own history setting, given back when the EA is removed
 
 // waiting gap
 bool     pend = false;
@@ -404,6 +406,11 @@ int OnInit()
    DetectServerTime();
    trade.SetExpertMagicNumber(InpMagic);
    trade.SetDeviationInPoints(InpDeviation);
+   // user, 16 Dec: a clean chart - no old trades, arrows or texts; only the open trade while it is open
+   gOldHistory = ChartGetInteger(0, CHART_SHOW_TRADE_HISTORY);
+   ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, InpShowHistory);
+   ObjectsDeleteAll(0, "CGA_");
+   ObjectsDeleteAll(0, "GBS_");
    lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
    PrintFormat("CompassGapEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
                DoubleToString(pp, 5), DoubleToString(InpRR, 2));
@@ -411,7 +418,12 @@ int OnInit()
    return(INIT_SUCCEEDED);
 }
 
-void OnDeinit(const int reason) { Comment(""); }
+void OnDeinit(const int reason)
+{
+   Comment("");
+   ObjectsDeleteAll(0, "CGA_");
+   if(gOldHistory >= 0) ChartSetInteger(0, CHART_SHOW_TRADE_HISTORY, gOldHistory != 0);
+}
 
 // a trigger candle has just closed: is it candle 3 of a gap in the structure's direction?
 void OnNewBar()
@@ -486,7 +498,7 @@ void OnTick()
    lots = MathMin(lots, vmax);
    int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
    sl = NormalizeDouble(sl, digits); tp = NormalizeDouble(tp, digits);
-   string cmt = "struct gap " + TimeToString(pT1, TIME_DATE | TIME_MINUTES);
+   string cmt = "";                                            // user, 16 Dec: nothing about the strategy on the order
    bool ok = side < 0 ? trade.Sell(lots, _Symbol, 0, sl, tp, cmt) : trade.Buy(lots, _Symbol, 0, sl, tp, cmt);
    if(!ok) { Print("order FAILED: ", trade.ResultRetcode(), " ", trade.ResultComment(), " (Algo Trading on? market open? lot ", DoubleToString(lots, 2), ")"); return; }
    PrintFormat("ENTRY %s %.2f lot · level %s · SL %s · TP %s (structure %s: %s)", SideName(side), lots,
