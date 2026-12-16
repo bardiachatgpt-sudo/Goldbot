@@ -524,6 +524,8 @@ class BiasGapWatch:
                     f"(next {self.H} candle decides: fake or not)")
         ax.text(0.01, 0.97, what, transform=ax.transAxes, color=col, fontsize=11, fontweight="bold", va="top",
                 ha="left", zorder=10, bbox=dict(facecolor="white", edgecolor=col, boxstyle="round,pad=0.4"))
+        ax.text(0.985, 0.95, NAMES.get(self.sym, self.sym), transform=ax.transAxes, color="#C93636", fontsize=54,
+                fontweight="bold", ha="right", va="top", zorder=11)   # اسم نماد درشت که قاطی نشود (کاربر، ۱۶ دسامبر)
         ax.text(x1 + 1.2, lev, self._fmt(lev), color=col, fontsize=9.5, fontweight="bold", va="center", zorder=10)
         step = max(1, n // 10)
         ax.set_xticks(range(0, n, step))

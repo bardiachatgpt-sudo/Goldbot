@@ -755,7 +755,8 @@ say" → only remember it.
   (`STRUCT_CHANGE_PICS`, `BiasGapWatch.change_of / change_picture / change_caption`, checked once per new structure
   candle in `bias_tick`): when the LAST closed structure candle is C (close beyond A = "may turn") or a CHoCH (close
   beyond the trend start = "trend turned") → picture on a cream/lemon background #FFF8DC: last 120 structure candles,
-  dashed line from that swing (dot) to the candle (orange frame), price, one explanation line top-left; caption only
+  dashed line from that swing (dot) to the candle (orange frame), price, one explanation line top-left, the symbol name
+  BIG in red top-right (user 16 Dec: "so they do not get mixed up"); caption only
   "⚠️ GOLD" (symbol name). To 🧭 subscribers who chose the symbol, no hours filter. The no-fake flip 5 min later and the
   fake are NOT sent (the C picture already warned). 28 Oct gold: 11 pictures a day (7 C, 4 CHoCH).
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by
