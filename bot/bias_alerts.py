@@ -70,6 +70,7 @@ BG = "#E8F2FD"                   # آبی کم‌رنگ (کاربر، ۱۱ دس�
 MAX_WAIT = 30                    # کندل‌های بعد از کندل ۳ برای ورود
 PICTURE_BARS = 70
 SKIP_CHAINS = False              # کاربر ۱۵ دسامبر: «هرچی توی مسیر هست بده» → گپ زنجیره‌ای هم گپ تازه است
+SL_PICS = True                   # کاربر ۱۷ دسامبر: استاپ‌ها هم عکس می‌شوند (با ۵ دقیقه‌ی کوچک)
 
 
 NAMES = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ", "BTCUSD": "BITCOIN"}   # کپشن (کاربر، ۱۴ دسامبر: «گلد سل یا بای»)
@@ -255,10 +256,11 @@ class BiasGapWatch:
                     tp_hit = h[j] >= tp if s > 0 else l[j] <= tp
                     if sl_hit or tp_hit:
                         g["done"].add(rr)
-                        if not sl_hit:
+                        if SL_PICS or not sl_hit:                # کاربر ۱۷ دسامبر: استاپ‌ها هم عکس (با ۵ دقیقه‌ی کوچک)
                             ie = int(np.searchsorted(t, g["t_entry"]))
                             a = max(0, min(ie - 10, j + 1 - PICTURE_BARS))
-                            out.append(dict(with_rr(g, rr), hit_t=t[j], window=df.iloc[a:j + 1]))
+                            out.append(dict(with_rr(g, rr), hit_t=t[j], window=df.iloc[a:j + 1],
+                                            kind="sl" if sl_hit else "tp", full=df.iloc[:j + 1]))
                         break
             if g["rrs"] - g["done"] and t[-1] - g["t_entry"] < pd.Timedelta(hours=12):
                 keep.append(g)
@@ -267,6 +269,9 @@ class BiasGapWatch:
 
     def tp_caption(self, g):
         """کاربر، ۱۴ دسامبر: فقط نماد، جهت، ساعت تهران (بدون قیمت)."""
+        if g.get("kind") == "sl":
+            return (f"{NAMES.get(self.sym, self.sym)} {'BUY' if g['side'] > 0 else 'SELL'} ❌ SL hit {rr_txt(g.get('rr', 1))}\n"
+                    f"({g['hit_t'].tz_convert(TEHRAN):%H:%M} Tehran)")
         return (f"{NAMES.get(self.sym, self.sym)} {'BUY' if g['side'] > 0 else 'SELL'} ✅ TP touched {rr_txt(g.get('rr', 1))}\n"
                 f"({g['hit_t'].tz_convert(TEHRAN):%H:%M} Tehran)")
 
@@ -293,6 +298,8 @@ class BiasGapWatch:
         fig.patch.set_facecolor(BG)
         ax.set_facecolor(BG)
         y0, y1 = lo - pad, hi + pad * 2.5
+        if g.get("kind") == "sl":                        # جای ۵ دقیقه‌ی کوچک بالای نمودار
+            y1 = hi + span * 0.75
         for i in range(n):
             up = c[i] >= o[i]
             ax.vlines(i, l[i], h[i], color="black", lw=1, zorder=5)
@@ -314,7 +321,14 @@ class BiasGapWatch:
             ax.text(xr + 0.6, v, f"{txt} {self._fmt(v)}", color=col, fontsize=10.5, fontweight="bold", ha="left",
                     va="center", zorder=8, bbox=dict(facecolor=BG, edgecolor="none", pad=1.5))
         ax.plot(ke, g["entry"], "^" if s > 0 else "v", ms=8, color="#2563EB", zorder=9)
-        if hit is not None:                              # TP خورد (کاربر، ۱۲ دسامبر)
+        slp = g.get("kind") == "sl"
+        if hit is not None and slp:                      # استاپ خورد (کاربر، ۱۷ دسامبر)
+            ax.plot(n - 1, g["sl"], "o", ms=11, color="#DC2626", markeredgecolor="white", zorder=10)
+            ax.text(n - 1 - max(1.5, n * 0.015), g["sl"], "SL hit ✗", color="#B91C1C", fontsize=12, fontweight="bold",
+                    ha="right", va="top" if s > 0 else "bottom", zorder=10,
+                    bbox=dict(facecolor=BG, edgecolor="#DC2626", pad=2.5))
+            self._m5_inset(ax, g)
+        elif hit is not None:                            # TP خورد (کاربر، ۱۲ دسامبر)
             ax.plot(n - 1, g["tp"], "o", ms=11, color="#16A34A", markeredgecolor="white", zorder=10)
             ax.text(n - 1 - max(1.5, n * 0.015), g["tp"], "TP touched ✓", color="#15803D", fontsize=12, fontweight="bold",
                     ha="right", va="bottom" if s > 0 else "top", zorder=10,
@@ -327,7 +341,8 @@ class BiasGapWatch:
         ax.grid(color="#D6E3F2")
         for sp in ax.spines.values():
             sp.set_color("#A9CDF3")
-        head = (f"TP touched {rr_txt(g.get('rr', 1))} · " if hit is not None else
+        head = (f"SL hit {rr_txt(g.get('rr', 1))} · " if hit is not None and g.get("kind") == "sl" else
+                f"TP touched {rr_txt(g.get('rr', 1))} · " if hit is not None else
                 f"RR {rr_txt(g.get('rr', 1))} · ")
         ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · "
                      f"{(hit if hit is not None else g['t_entry']).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
@@ -338,6 +353,40 @@ class BiasGapWatch:
         plt.close(fig)
         return buf.getvalue()
 
+    def _m5_inset(self, ax, g, bars=15):
+        """کاربر ۱۷ دسامبر: در عکس استاپ، ۵ دقیقه‌ی کوچک (۱۵ کندل آخر تا کندل استاپ) با ورود / استاپ و بازه‌ی معامله."""
+        import matplotlib.patches as patches
+        full = g.get("full")
+        if full is None or not len(full):
+            return
+        agg = {"Open": "first", "High": "max", "Low": "min", "Close": "last"}
+        m = full.resample(f"{self.htf}min").agg(agg).dropna().tail(bars)
+        if len(m) < 3:
+            return
+        o, h, l, c = (m[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
+        n = len(m)
+        ia = ax.inset_axes([0.015, 0.64, 0.30, 0.34], zorder=20)
+        ia.set_facecolor("white")
+        P = pd.Timedelta(minutes=self.htf)
+        x0 = m.index.searchsorted(g["t_entry"] - P + pd.Timedelta(seconds=1))
+        ia.axvspan(x0 - 0.5, n - 0.5, color="#FDE68A", alpha=0.5, zorder=1)   # بازه‌ی معامله
+        for i in range(n):
+            up = c[i] >= o[i]
+            ia.vlines(i, l[i], h[i], color="black", lw=0.8, zorder=5)
+            ia.add_patch(patches.Rectangle((i - 0.33, min(o[i], c[i])), 0.66, max(abs(c[i] - o[i]), 1e-6),
+                                           facecolor="white" if up else "black", edgecolor="black", lw=0.7, zorder=5))
+        ia.axhline(g["entry"], color="#2563EB", lw=1, zorder=6)
+        ia.axhline(g["sl"], color="#DC2626", lw=1, zorder=6)
+        lo, hi = min(l.min(), g["sl"], g["entry"]), max(h.max(), g["sl"], g["entry"])
+        pd_ = (hi - lo) * 0.08 or 0.5
+        ia.set_ylim(lo - pd_, hi + pd_)
+        ia.set_xlim(-0.8, n - 0.2)
+        ia.set_xticks([0, n - 1])
+        ia.set_xticklabels([t.strftime("%H:%M") for t in m.index[[0, -1]].tz_convert(TEHRAN)], fontsize=7)
+        ia.tick_params(axis="y", labelsize=7)
+        ia.set_title(f"{self.H} · last {n} candles", fontsize=8, loc="left", pad=2)
+        for sp in ia.spines.values():
+            sp.set_color("#6B7280")
 
     # ------------------------------------------------------------ عکس ۵ دقیقه در BOS / CHoCH (کاربر، ۱۱ دسامبر)
     def _bucket(self, w, t0):

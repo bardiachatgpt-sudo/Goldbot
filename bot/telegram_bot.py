@@ -188,9 +188,9 @@ class Telegram:
             df = trigger_candles(watch.sym, watch.ltf)
         watch.m1 = self.m1_history(watch.sym, df if watch.ltf == 1 else None)
         for ev in watch.exits(df):                           # TP (با ریسک به ریوارد هر چت) خورد → عکس
-            print("bias TP", watch.sym, watch.H, watch.L, ev["side"], ev["t_entry"], ev["hit_t"], ev["rr"], flush=True)
+            print("bias", ev.get("kind", "tp").upper(), watch.sym, watch.H, watch.L, ev["side"], ev["t_entry"], ev["hit_t"], ev["rr"], flush=True)
             to = [c for c, r in ev.get("to", {}).items() if r == ev["rr"]]
-            self._send_pic(lambda ev=ev: watch.picture(ev), watch.tp_caption(ev), "bias tp", to)
+            self._send_pic(lambda ev=ev: watch.picture(ev), watch.tp_caption(ev), "bias " + ev.get("kind", "tp"), to)
         from .bias_alerts import with_rr
         for ev in watch.poll(df, m5):
             to = {c: self.rr_of(c, watch.sym) for c in chats if self.wants(c, watch.sym, ev["t_entry"], ev["session"])}
