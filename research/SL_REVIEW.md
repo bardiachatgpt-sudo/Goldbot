@@ -12,3 +12,7 @@ RANGE = chop inside an M5 range; FLAG = inside a flag.
 | 17 Dec 17:41 | GOLD | SELL | 3665.99 | 3675.24 | LATE-LEG + RANGE: sold the low of a $27 / 45-min down leg (17:41 candle long lower wick), wide $9 swing stop; range 3662–3675 formed, SL by the 18:02 up candle | — |
 | 17 Dec 17:59 | GOLD | SELL | 3668.07 | 3670.32 | RANGE: sold the range bottom (lows 3662 / 3666 = higher low), tiny $2.2 stop, same 18:02 candle | — |
 | 17 Dec 18:05 | GOLD | SELL | 3670.16 | 3675.25 | RANGE (same 3662–3675 range, 3rd sell): sold the middle, higher lows 3662 → 3666 → 3667, stop at the range top 3675 taken on the 3rd test | user's markup: M1 swing high 17:37 (~3671, last LH before the low 3662) → higher low ~3666.5 at 18:00 → 18:01 big candle broke up = M1 turned BUY before the 18:05 sell (M5 SELL + M1 BUY = should be WAIT) |
+
+Winners sent for contrast:
+- 17 Dec 18:18 GOLD SELL 3672.22 / SL 3676.26 / TP 1:2 3664.14 hit 18:31: same 3662–3676 range, but sold from the TOP
+  after several tests of 3676 and a big bearish M1 candle (18:16) → M1 likely SELL too (M5 SELL + M1 SELL).
