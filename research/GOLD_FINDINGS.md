@@ -248,3 +248,19 @@ a watch). Checked at candle 3 and at the entry on closed M5 (tick-level drop and
 Sep–Oct: the gate is LOCKED 84.5% of all M5 bars. Bot signals 4,157 / 47.5% / 1R −205 / 2R −173; kept 573 (14%) /
 44.9% / 1R −59 / 2R −24 (−0.10R per trade, worse than blocked 3,584 / 48.0% / −146 / −149 = −0.04R). → it blocks
 almost everything and what is left is not better. Not adopted.
+
+## Wave speed / retracement / progress filter (user 17 Dec) — NO EDGE
+`research/waves.py <minwave ATR> <confirm ATR>` + `waves_rep.py`. Bot 🧭 signals Jan–Nov regenerated (22,003, no Off).
+Direction = M5 engine (signal side); waves = M1 zigzag (wave ≥ 1 ATR14, end confirmed by a 0.5 ATR reversal, smaller
+waves merged), past-only (bars closed before the entry candle); last 4 waves + the current one. Features: speed ratio
+(trend-wave speed / counter-wave speed, last 2 each), average retracement (each wave / the one before), progress of
+the last 2 trend waves beyond the previous extreme (ATR), exhaustion (trend waves slowing + counter waves speeding up).
+Parameters chosen on Jan–Aug, Sep–Nov untouched. 1:1:
+| | Jan–Aug n / win / R | Sep–Nov n / win / R |
+| no filter | 16,692 / 47.6% / −794 | 5,311 / 47.5% / −263 |
+| range out (retr ≥ 0.6, progress < 1 ATR) | 8,078 / 48.3% / −282 | 2,674 / 48.1% / −102 |
+| range + exhaustion out | 6,285 / 48.0% / −247 | 2,094 / 47.9% / −90 |
+Removed signals win 47.0% (Jan–Aug) / 46.9% (Sep–Nov) vs kept 48.1–48.3% → only ~1 point; R and drawdown fall mostly
+because fewer trades are taken. Every month still negative, all deeply negative after spread. Speed-ratio buckets
+(< 0.5 … > 2) all 46–48%; exhaustion 47.8% vs 47.6%. Losing streaks of 3+: 39% tagged range vs 33% elsewhere (weak).
+Bigger waves (2 ATR / 1 ATR, 3 ATR / 1 ATR): same, Sep–Nov removed signals win 47.4% / 48.0% → no edge.
