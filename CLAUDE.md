@@ -766,6 +766,11 @@ say" → only remember it.
   `exits` also returns SL hits (`kind="sl"`, `full` = M1 up to the hit); `picture()` draws a red dot "SL hit ✗", title
   "SL hit 1:x · …" and `_m5_inset` (top-left: last 15 structure-TF candles resampled from M1 up to the hit, entry / SL
   lines, yellow band = trade period); caption `GOLD BUY ❌ SL hit 1:1` / time. Sent to the chats with that RR.
+- **SL review phase (17 Dec, user: "I only want to send you stop-losses for a while and we review them"):** no code,
+  no tests; explain each SL picture the user sends and log it in `research/SL_REVIEW.md`. First finding (17 Dec
+  16:42–17:04, 4 gold buys): M5 structure LATE — the real top came 40 min before the M5 close below A ($17 away).
+  Discussed: an earlier WAIT, M5 + M1 structure agreement (M1 engine read from the picture: 2 of 4 buys removed).
+  Known cosmetic bug: the SL picture's M5 inset covers the main y-axis labels (not fixed yet).
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by
   a WICK (user's engine: C must CLOSE above A); the bot flips to BUY on a confirmed higher low alone (user: BUY only
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule

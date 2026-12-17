@@ -1,0 +1,11 @@
+# Stop-loss review (user 17 Dec: "I only want to send you stop-losses for a while and we review them")
+No code / no tests in this phase: the user sends the bot's SL-hit pictures, I explain each one and log it here.
+Reason codes so far: LATE = M5 structure still on the old side after the real top/bottom (A far from the extreme);
+RANGE = chop inside an M5 range; FLAG = inside a flag.
+
+| date (Tehran) | sym | side | entry | SL | cause | M1 engine at entry |
+|---|---|---|---|---|---|---|
+| 17 Dec 16:42 | GOLD | BUY | 3695.28 | 3688.84 | LATE (top 3698.86 at 16:37, M5 A 3681.30 = $17 away, M5 SELL only 17:20) | BUY (flipped 1 min later; big drop closed cents above M1 A) |
+| 17 Dec 16:52 | GOLD | BUY | 3687.45 | 3683.05 | LATE | SELL |
+| 17 Dec 17:00 | GOLD | BUY | 3690.64 | 3685.36 | LATE, bought the lower high 3692 | BUY (bounce flipped M1 up) |
+| 17 Dec 17:04 | GOLD | BUY | 3682.84 | 3677.03 | LATE, bought right at M5 A | SELL (CHoCH 17:02) |
