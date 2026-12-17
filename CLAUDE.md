@@ -762,7 +762,7 @@ say" → only remember it.
   breakout ("still SELL/BUY", line at A's other side; engine now adds ("FAKE", i, level, side) events, filtered out of
   m5_events / m5_picture). 28 Oct gold: 17 pictures (7 C, 5 confirm, 1 fake, 4 CHoCH).
 - **SL-hit pictures (17 Dec, user: "send the stop-losses as pictures too, with a SMALL 5-min structure of the last
-  10–15 candles in the same picture"; NOT deployed yet, waiting for the user's OK):** `bias_alerts.SL_PICS = True` →
+  10–15 candles in the same picture"; **Deployed 17 Dec**):** `bias_alerts.SL_PICS = True` →
   `exits` also returns SL hits (`kind="sl"`, `full` = M1 up to the hit); `picture()` draws a red dot "SL hit ✗", title
   "SL hit 1:x · …" and `_m5_inset` (top-left: last 15 structure-TF candles resampled from M1 up to the hit, entry / SL
   lines, yellow band = trade period); caption `GOLD BUY ❌ SL hit 1:1` / time. Sent to the chats with that RR.
