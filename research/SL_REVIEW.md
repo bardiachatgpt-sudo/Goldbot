@@ -9,3 +9,5 @@ RANGE = chop inside an M5 range; FLAG = inside a flag.
 | 17 Dec 16:52 | GOLD | BUY | 3687.45 | 3683.05 | LATE | SELL |
 | 17 Dec 17:00 | GOLD | BUY | 3690.64 | 3685.36 | LATE, bought the lower high 3692 | BUY (bounce flipped M1 up) |
 | 17 Dec 17:04 | GOLD | BUY | 3682.84 | 3677.03 | LATE, bought right at M5 A | SELL (CHoCH 17:02) |
+| 17 Dec 17:41 | GOLD | SELL | 3665.99 | 3675.24 | LATE-LEG + RANGE: sold the low of a $27 / 45-min down leg (17:41 candle long lower wick), wide $9 swing stop; range 3662–3675 formed, SL by the 18:02 up candle | — |
+| 17 Dec 17:59 | GOLD | SELL | 3668.07 | 3670.32 | RANGE: sold the range bottom (lows 3662 / 3666 = higher low), tiny $2.2 stop, same 18:02 candle | — |
