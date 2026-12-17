@@ -264,3 +264,11 @@ Removed signals win 47.0% (Jan–Aug) / 46.9% (Sep–Nov) vs kept 48.1–48.3% �
 because fewer trades are taken. Every month still negative, all deeply negative after spread. Speed-ratio buckets
 (< 0.5 … > 2) all 46–48%; exhaustion 47.8% vs 47.6%. Losing streaks of 3+: 39% tagged range vs 33% elsewhere (weak).
 Bigger waves (2 ATR / 1 ATR, 3 ATR / 1 ATR): same, Sep–Nov removed signals win 47.4% / 48.0% → no edge.
+
+## Flag filter (user 17 Dec: "most stops are inside a flag") — NO EDGE, hypothesis not confirmed
+`research/flag.py <IMP>` (needs replay2.py + waves_1.0_0.5.pkl in the folder), 22,003 non-Off 🧭 signals Jan–Nov, 1:1,
+spread $0.3. Flag (past-only, closed M5): extreme 3–15 bars ago within the last 18, impulse ≥ IMP × ATR14 in the 6 bars
+up to it, pullback > 0 and < 50% of the impulse. Flags = ~7% of M5 time whatever IMP (1/2/3).
+IMP 2: in flag WITH impulse 1,080 / 48.2% / −38R (−158 after spread); in flag AGAINST 218 / 56% / +28R (≈ 0 after
+spread); flag breakout WITH 175 / 45%; no flag 20,523 / 47.5%. Only ~5% of all stops were inside a flag → the stops
+are everywhere, not concentrated in flags (with this definition). Sep–Nov same picture.
