@@ -288,3 +288,17 @@ Jan 2 → Nov 17 2026, spread from the CSV, fills/exits on M1 (two-sided bar = S
 liquidity swept" and "no close beyond the MSS swing". Even with filters off (≈ 0.6 a week) the result ≈ 0 on a tiny
 sample. Nothing can be concluded except "too rare to judge"; matches the earlier ICT tests (only the M1 SW20 sweep setup
 was positive, likely overfit).
+
+## Sweep into an FVG, trend continuation (user's X post, 19 Dec) — `research/sweepfvg.py`, NO EDGE
+Sell (buy mirror): bearish FVG on the drop → swing highs (liquidity) form below it → (BOS = close below a swing low
+formed after the FVG) → the FIRST candle that reaches the FVG also takes the liquidity and closes back below it
+(strict; loose = below the FVG top) → sell next open, SL = its high + 1 pipette, TP 1R / 2R / 3R. No Off, after spread,
+exits on M1, both sides, gold Jan–Nov 2026.
+| TF | variant | trades/week | 1R | 2R | 3R (win %) |
+| M15 | BOS strict | 1.5 | −6R | −7R | +2R (26%) |
+| M15 | no BOS strict | 2.4 | +3R | +2R | +7R (27%, H2 −6) |
+| M5 | BOS strict | 4.8 | −34R | −52R | −36R |
+| M1 | BOS strict | 19.9 | −88R | −17R | +46R (26%, t ≈ 0.9) |
+| H1 | BOS strict | 0.5 | −3R | −1R | −11R |
+Loose (any close below the FVG top) is worse everywhere. Win rate at 3R = 20–27% ≈ what a random 1:3 entry gives →
+the sweep + FVG + BOS checklist adds nothing on gold. The BOS requirement makes it WORSE on M15.
