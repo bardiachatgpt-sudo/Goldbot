@@ -25,7 +25,7 @@ MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
 MENU_STATEMENT = "📊 Statement"
 MENU_SETTINGS = "⚙️ Settings"
-MENU_ACCOUNT = "💰 $1000 this week"
+MENU_ACCOUNT = "💰 My account this week"
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
 DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
@@ -69,7 +69,7 @@ BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction
              "When TP is touched → another picture.\n"
              "⚙️ Settings — choose Gold / Dow / Nasdaq, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
              "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.\n"
-             "💰 $1000 this week — what $1000 on Monday would be now: each pair alone and all together.")
+             "💰 My account this week — what your amount (default $1000, send any number) on Monday would be now: each pair alone and all together.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -99,6 +99,7 @@ class Telegram:
         self.close_chats = self._load_alert_chats(CLOSE_FILE, "CLOSE_CHAT_IDS")
         self.prefs = self._load_json(PREFS_FILE)
         self.awaiting = {}              # چت → ("hours" | "rr", نماد): منتظر تایپ کاربر بعد از دکمه‌ی تنظیمات
+        self.acct = {}                  # چت → [مبلغ شروع، ریسک ٪] برای 💰 (در حافظه)
         self.m5trade = {}               # نماد → M5TradeWatch (برچسب «اولین هم‌جهت / اولین خلاف جهت» در هشدار ۱ دقیقه)
         if self.bot:
             self._register_handlers()
@@ -421,6 +422,13 @@ class Telegram:
         if not w:
             return False
         kind, sym = w
+        if kind == "acct":                                       # another amount for 💰 (kept waiting until another button)
+            try:
+                amt, r = self._acct_args(text)
+            except Exception:
+                return False                                     # not a number → normal handling
+            self.account(chat, r, amt)
+            return True
         ok = self._apply_hours(chat, sym, text.split()) if kind == "hours" else self._apply_rr(chat, sym, text.strip())
         if ok:
             self.awaiting.pop(chat, None)
@@ -517,21 +525,44 @@ class Telegram:
                                   "Another risk : reward for both: tap below or write /statement 1.47", reply_markup=kb)
         threading.Thread(target=run, daemon=True).start()
 
-    def account(self, chat_id, risk_pct=1.0):
-        """💰 $1000 on Monday 00:00 Tehran → now: each symbol alone and all together (chat's hours and risk:reward)."""
+    @staticmethod
+    def _acct_args(text):
+        """'5000' / '5000 2' / '$5,000 2%' / Persian digits → (amount or None, risk or None); bad → ValueError"""
+        fa = str.maketrans("۰۱۲۳۴۵۶۷۸۹٫", "0123456789.")
+        xs = [x for x in text.translate(fa).replace("$", " ").replace("%", " ").replace("دلار", " ").split() if x]
+        if not xs or len(xs) > 2:
+            raise ValueError
+        amt = float(xs[0].replace(",", ""))
+        risk = float(xs[1].replace(",", ".")) if len(xs) > 1 else None
+        if not 1 <= amt <= 1e9 or (risk is not None and not 0.05 <= risk <= 50):
+            raise ValueError
+        return amt, risk
+
+    def account(self, chat_id, risk_pct=None, amount=None):
+        """💰 amount on Monday 00:00 Tehran → now: each symbol alone and all together (chat's hours and risk:reward).
+        Amount and risk % are remembered per chat (in memory); after the answer the chat may type another amount."""
+        cur = self.acct.setdefault(chat_id, [1000.0, 1.0])
+        if amount is not None:
+            cur[0] = amount
+        if risk_pct is not None:
+            cur[1] = risk_pct
+        amount, risk_pct = cur
+
         def run():
             from .bias_alerts import account_text
             try:
-                self.bot.send_message(chat_id, "⏳ $1000 account…")
+                self.bot.send_message(chat_id, f"⏳ ${amount:,.0f} account…")
             except Exception:
                 pass
             parts, errs, _, _, now = self.week_trades(chat_id)
-            txt = account_text(parts, now, 1000.0, risk_pct) if parts else "No data now, try again."
+            txt = account_text(parts, now, amount, risk_pct) if parts else "No data now, try again."
             kb = types.InlineKeyboardMarkup()
             kb.row(*[types.InlineKeyboardButton(f"risk {r:g}%", callback_data=f"ac:{r:g}") for r in (0.5, 1.0, 2.0, 3.0)])
+            self.awaiting[chat_id] = ("acct", None)
             self.bot.send_message(chat_id, "\n".join([txt] + errs) + "\n\nYour pairs, hours and risk : reward from ⚙️ "
                                   "Settings · SL = full risk, TP = risk × risk:reward (no spread, no commission).\n"
-                                  "Other risk per trade: tap below or write /account 2", reply_markup=kb)
+                                  "✍️ Another amount: just send it, e.g. 5000 — or amount and risk %, e.g. 5000 2\n"
+                                  "Other risk per trade: tap below", reply_markup=kb)
         threading.Thread(target=run, daemon=True).start()
 
     def set_tf(self, chat_id, text):
@@ -1231,13 +1262,16 @@ class Telegram:
 
         @bot.message_handler(commands=["account"])
         def on_account(m):                                       # /account · /account 2 (risk % per trade)
-            parts = (m.text or "").replace("%", "").split()[1:]
+            rest = " ".join((m.text or "").split()[1:])             # /account · /account 5000 · /account 5000 2
+            if not rest:
+                self.account(m.chat.id)
+                return
             try:
-                r = float(parts[0].replace(",", ".")) if parts else 1.0
-                r = r if 0.05 <= r <= 20 else 1.0
+                amt, r = self._acct_args(rest)
             except Exception:
-                r = 1.0
-            self.account(m.chat.id, r)
+                bot.send_message(m.chat.id, "⚠️ Like this: /account 5000  or  /account 5000 2  (amount $, risk % per trade)")
+                return
+            self.account(m.chat.id, r, amt)
 
         @bot.message_handler(commands=["settings"])
         def on_settings(m):
@@ -1351,7 +1385,7 @@ class Telegram:
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
                                       types.BotCommand("statement", "📊 TP / SL today and this week"),
-                                      types.BotCommand("account", "💰 $1000 since Monday, per pair and together"),
+                                      types.BotCommand("account", "💰 Your amount since Monday, e.g. /account 5000 2"),
                                       types.BotCommand("settings", "⚙️ Pairs, hours, risk : reward"),
                                       types.BotCommand("hours", "🕒 Signal hours (Tehran), e.g. gold 15:30-17:30"),
                                       types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47")
