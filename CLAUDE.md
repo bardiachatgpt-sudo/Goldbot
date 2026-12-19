@@ -771,6 +771,9 @@ say" → only remember it.
   16:42–17:04, 4 gold buys): M5 structure LATE — the real top came 40 min before the M5 close below A ($17 away).
   Discussed: an earlier WAIT, M5 + M1 structure agreement (M1 engine read from the picture: 2 of 4 buys removed).
   Known cosmetic bug: the SL picture's M5 inset covers the main y-axis labels (not fixed yet).
+- **User's ICT_Model_EA.mq5 (sent 18 Dec, ICT 2022 / Silver Bullet on M5; NOT in the repo, copying it was blocked):**
+  logic ported to `research/ict_ea.py`, tested on gold 19 Dec: default 5 trades in 10.5 months (−3.5R); all
+  filters off 28 trades ≈ +2R → too rare to judge (GOLD_FINDINGS).
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by
   a WICK (user's engine: C must CLOSE above A); the bot flips to BUY on a confirmed higher low alone (user: BUY only
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
