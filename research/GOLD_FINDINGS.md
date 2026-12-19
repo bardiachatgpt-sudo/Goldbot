@@ -272,3 +272,19 @@ up to it, pullback > 0 and < 50% of the impulse. Flags = ~7% of M5 time whatever
 IMP 2: in flag WITH impulse 1,080 / 48.2% / −38R (−158 after spread); in flag AGAINST 218 / 56% / +28R (≈ 0 after
 spread); flag breakout WITH 175 / 45%; no flag 20,523 / 47.5%. Only ~5% of all stops were inside a flag → the stops
 are everywhere, not concentrated in flags (with this definition). Sep–Nov same picture.
+
+## User's ICT_Model_EA (ICT 2022 / Silver Bullet, M5) on gold — 19 Dec (`research/ict_ea.py`)
+Python port of the EA's logic (kill zones London 2–5 / NY AM 7–10 / SB 10–11 NY, sweep of an intact liquidity level,
+MSS close, displacement ≥ 1.2 ATR, FVG ≥ 0.15 ATR, limit at the FVG middle in discount, H4 BOS bias, H4 premium/discount,
+SL sweep ∓ 0.2 ATR, TP = nearest intact liquidity ≥ 2R, 50% at 1R + BE, flat 16 NY, max 2/day, one per kill zone), gold M1
+Jan 2 → Nov 17 2026, spread from the CSV, fills/exits on M1 (two-sided bar = SL).
+| variant | trades | per week | R (partial+BE) | R plain (no BE) | months + |
+| default (all filters) | 5 | 0.1 | −3.5 | −5.0 | 1/3 |
+| no H4 bias | 18 | 0.4 | +0.6 | −1.3 | 7/10 |
+| no H4 premium/discount | 15 | 0.3 | −4.7 | −7.3 | 3/8 |
+| no bias + no PD | 28 | 0.6 | +2.3 | +3.1 | 6/10 |
+| SB PM on | same as default | | | | |
+→ The EA almost never trades on gold (5 trades in 10.5 months with its own settings); most scans fail at "no intact
+liquidity swept" and "no close beyond the MSS swing". Even with filters off (≈ 0.6 a week) the result ≈ 0 on a tiny
+sample. Nothing can be concluded except "too rare to judge"; matches the earlier ICT tests (only the M1 SW20 sweep setup
+was positive, likely overfit).
