@@ -782,7 +782,7 @@ say" → only remember it.
   **Any amount (19 Dec, user: "I want other numbers too if I say"):** button renamed **💰 My account this week**;
   after the answer the chat can just TYPE another amount ("5000", or amount + risk % "5000 2", Persian digits ok;
   `awaiting = ("acct", None)`, `_acct_args`), also `/account 5000 2`; amount and risk % remembered per chat in memory
-  (`Telegram.acct`, default $1000 / 1%, lost on restart).
+  (`Telegram.acct`, default $1000 / 1%, lost on restart). **Deployed 19 Dec.**
 - **User's ICT_Model_EA.mq5 (sent 18 Dec, ICT 2022 / Silver Bullet on M5; NOT in the repo, copying it was blocked):**
   logic ported to `research/ict_ea.py`, tested on gold 19 Dec: default 5 trades in 10.5 months (−3.5R); all
   filters off 28 trades ≈ +2R → too rare to judge (GOLD_FINDINGS).
