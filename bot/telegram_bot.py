@@ -25,6 +25,7 @@ MENU_TODAY = "📊 OTE today"
 MENU_BIAS = "🧭 M5 structure gap signals"
 MENU_STATEMENT = "📊 Statement"
 MENU_SETTINGS = "⚙️ Settings"
+MENU_ACCOUNT = "💰 $1000 this week"
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
 DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
@@ -67,7 +68,8 @@ BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction
              "Each signal = a picture with entry, SL and TP (your risk : reward) and a short caption (GOLD SELL + time). "
              "When TP is touched → another picture.\n"
              "⚙️ Settings — choose Gold / Dow / Nasdaq, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
-             "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.")
+             "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.\n"
+             "💰 $1000 this week — what $1000 on Monday would be now: each pair alone and all together.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -108,6 +110,7 @@ class Telegram:
         if ONLY_BIAS:
             kb.add(types.KeyboardButton(MENU_BIAS))
             kb.row(types.KeyboardButton(MENU_STATEMENT), types.KeyboardButton(MENU_SETTINGS))
+            kb.add(types.KeyboardButton(MENU_ACCOUNT))
             return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
@@ -462,48 +465,73 @@ class Telegram:
         except Exception:
             pass
 
+    def week_trades(self, chat_id, rr=None):
+        """replay since Monday 00:00 Tehran for the chat's symbols, hours and risk:reward
+        → (parts [(sym, trades, first, rr)], errors [text], htf, ltf, now)"""
+        import pandas as pd
+        from .bias_alerts import period_starts, replay_trades
+        from .config import is_weekend_tehran
+        htf, ltf = self.tfs.get(chat_id, DEFAULT_TF)
+        now = pd.Timestamp.now(tz="UTC")
+        _, week = period_starts(now)
+        mins = (now - week).total_seconds() / 60
+        n_t = int(min(10000, mins / ltf + 400))
+        n_s = int(min(5000, mins / htf + 1100))
+        p = self.pref(chat_id)
+        syms = [x for x in BIAS_SYMS if x in p["syms"]] + (
+            ["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
+        parts, errs = [], []
+        for sym in syms:
+            try:
+                trig = get_closed_candles(sym, n_t, 100, interval=str(ltf))
+                struct = get_closed_candles(sym, n_s, 100, interval=str(htf))
+                if trig is None or struct is None:
+                    errs.append(f"📊 {sym}: no data now, try again.")
+                    continue
+                rr_ = self.rr_of(chat_id, sym) if rr is None else rr
+                tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD", rr=rr_)
+                tr = [x for x in tr if self.wants(chat_id, sym, x["t"], x["session"])]   # فقط ساعت‌های این چت
+                first = max(trig.index[0], struct.index[min(50, len(struct) - 1)] + pd.Timedelta(minutes=htf))
+                parts.append((sym, tr, first, rr_))
+            except Exception as e:
+                print("statement error:", sym, e)
+                errs.append(f"📊 {sym}: error, try again.")
+        return parts, errs, htf, ltf, now
+
     def statement(self, chat_id, rr=None):
         """📊 TP / SL از ۰۰:۰۰ تهران امروز و از ۰۰:۰۰ دوشنبه — از نو با همان قوانین روی کندل‌ها حساب می‌شود."""
         def run():
-            import pandas as pd
-            from .bias_alerts import period_starts, replay_trades, statement_text
-            from .config import is_weekend_tehran
-            htf, ltf = self.tfs.get(chat_id, DEFAULT_TF)
-            now = pd.Timestamp.now(tz="UTC")
-            _, week = period_starts(now)
-            mins = (now - week).total_seconds() / 60
-            n_t = int(min(10000, mins / ltf + 400))
-            n_s = int(min(5000, mins / htf + 1100))
+            from .bias_alerts import statement_text, rr_txt, tf_name
             try:
                 self.bot.send_message(chat_id, "⏳ Statement…")
             except Exception:
                 pass
+            parts, errs, htf, ltf, now = self.week_trades(chat_id, rr)
             p = self.pref(chat_id)
-            syms = [x for x in BIAS_SYMS if x in p["syms"]] + (
-                ["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
-            parts = []
-            for sym in syms:
-                try:
-                    trig = get_closed_candles(sym, n_t, 100, interval=str(ltf))
-                    struct = get_closed_candles(sym, n_s, 100, interval=str(htf))
-                    if trig is None or struct is None:
-                        parts.append(f"📊 {sym}: no data now, try again.")
-                        continue
-                    rr_ = self.rr_of(chat_id, sym) if rr is None else rr
-                    tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD", rr=rr_)
-                    tr = [x for x in tr if self.wants(chat_id, sym, x["t"], x["session"])]   # فقط ساعت‌های این چت
-                    first = max(trig.index[0], struct.index[min(50, len(struct) - 1)] + pd.Timedelta(minutes=htf))
-                    parts.append(statement_text(sym, tr, first, now, rr_, p["hours"].get(sym)))
-                except Exception as e:
-                    print("statement error:", sym, e)
-                    parts.append(f"📊 {sym}: error, try again.")
-            from .bias_alerts import rr_txt, tf_name
+            txt = [statement_text(sym, tr, first, now, rr_, p["hours"].get(sym)) for sym, tr, first, rr_ in parts] + errs
             kb = types.InlineKeyboardMarkup()
             kb.row(*[types.InlineKeyboardButton(f"1:{r:g}", callback_data=f"st:{r:g}") for r in (1.0, 1.5, 2.0, 3.0)])
-            self.bot.send_message(chat_id, "\n\n".join(parts) + f"\n\n🧭 {tf_name(htf)} structure · {tf_name(ltf)} gaps · "
+            self.bot.send_message(chat_id, "\n\n".join(txt) + f"\n\n🧭 {tf_name(htf)} structure · {tf_name(ltf)} gaps · "
                                   "SL = −1R, TP = +risk:reward R (no spread). "
                                   "Recomputed from the candles with the same rules.\n"
                                   "Another risk : reward for both: tap below or write /statement 1.47", reply_markup=kb)
+        threading.Thread(target=run, daemon=True).start()
+
+    def account(self, chat_id, risk_pct=1.0):
+        """💰 $1000 on Monday 00:00 Tehran → now: each symbol alone and all together (chat's hours and risk:reward)."""
+        def run():
+            from .bias_alerts import account_text
+            try:
+                self.bot.send_message(chat_id, "⏳ $1000 account…")
+            except Exception:
+                pass
+            parts, errs, _, _, now = self.week_trades(chat_id)
+            txt = account_text(parts, now, 1000.0, risk_pct) if parts else "No data now, try again."
+            kb = types.InlineKeyboardMarkup()
+            kb.row(*[types.InlineKeyboardButton(f"risk {r:g}%", callback_data=f"ac:{r:g}") for r in (0.5, 1.0, 2.0, 3.0)])
+            self.bot.send_message(chat_id, "\n".join([txt] + errs) + "\n\nYour pairs, hours and risk : reward from ⚙️ "
+                                  "Settings · SL = full risk, TP = risk × risk:reward (no spread, no commission).\n"
+                                  "Other risk per trade: tap below or write /account 2", reply_markup=kb)
         threading.Thread(target=run, daemon=True).start()
 
     def set_tf(self, chat_id, text):
@@ -1201,6 +1229,16 @@ class Telegram:
                 rr = None
             self.statement(m.chat.id, rr)
 
+        @bot.message_handler(commands=["account"])
+        def on_account(m):                                       # /account · /account 2 (risk % per trade)
+            parts = (m.text or "").replace("%", "").split()[1:]
+            try:
+                r = float(parts[0].replace(",", ".")) if parts else 1.0
+                r = r if 0.05 <= r <= 20 else 1.0
+            except Exception:
+                r = 1.0
+            self.account(m.chat.id, r)
+
         @bot.message_handler(commands=["settings"])
         def on_settings(m):
             self.show_settings(m.chat.id, m.text or "")
@@ -1249,11 +1287,14 @@ class Telegram:
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if ONLY_BIAS:
                 txt = (m.text or "").strip()
-                if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS) and self.take_typed(m.chat.id, txt):
+                if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS, MENU_ACCOUNT) and self.take_typed(m.chat.id, txt):
                     return
                 self.awaiting.pop(m.chat.id, None)
                 if (m.text or "").strip() == MENU_STATEMENT:
                     self.statement(m.chat.id)
+                    return
+                if (m.text or "").strip() == MENU_ACCOUNT:
+                    self.account(m.chat.id)
                     return
                 if (m.text or "").strip() == MENU_SETTINGS:
                     self.show_settings(m.chat.id)
@@ -1285,6 +1326,10 @@ class Telegram:
             if c.data.startswith("set:"):
                 self.on_settings_button(c)
                 return
+            if c.data.startswith("ac:"):
+                bot.answer_callback_query(c.id, "⏳")
+                self.account(c.message.chat.id, float(c.data[3:]))
+                return
             if c.data.startswith("st:"):
                 bot.answer_callback_query(c.id, "⏳")
                 self.statement(c.message.chat.id, float(c.data[3:]))
@@ -1306,6 +1351,7 @@ class Telegram:
                                       types.BotCommand("bias", "🧭 M5 structure gap signals on/off"),
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
                                       types.BotCommand("statement", "📊 TP / SL today and this week"),
+                                      types.BotCommand("account", "💰 $1000 since Monday, per pair and together"),
                                       types.BotCommand("settings", "⚙️ Pairs, hours, risk : reward"),
                                       types.BotCommand("hours", "🕒 Signal hours (Tehran), e.g. gold 15:30-17:30"),
                                       types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47")

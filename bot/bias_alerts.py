@@ -661,3 +661,53 @@ def statement_text(sym, trades, first_t, now, rr=1.0, hours=None):
     return (f"{head}\n"
             f"{block('Today (since 00:00 Tehran)', day)}\n"
             f"{block('This week (since Monday 00:00 Tehran)', week)}")
+
+
+# ------------------------------------------------------------ 💰 حساب ۱۰۰۰ دلاری (کاربر، ۱۹ دسامبر)
+def account_curve(trades, rr_of, start=1000.0, risk_pct=1.0):
+    """balance with compounding: risk = risk_pct% of the balance AT THE ENTRY; at the exit +rr × risk or −risk,
+    in time order (exits before entries at the same minute). trades = [(sym, trade)], rr_of = {sym: rr}.
+    → (final balance, max drawdown %, n TP, n SL, n open)"""
+    ev = []
+    for k, (sym, x) in enumerate(trades):
+        ev.append((x["t"], 1, k))
+        if x["res"] in ("TP", "SL"):
+            ev.append((x["at"], 0, k))
+    ev.sort(key=lambda e: (e[0], e[1]))
+    bal, peak, dd, risk = start, start, 0.0, {}
+    tp = sl = 0
+    for _, kind, k in ev:
+        sym, x = trades[k]
+        if kind == 1:
+            risk[k] = bal * risk_pct / 100
+            continue
+        if x["res"] == "TP":
+            bal += risk[k] * rr_of[sym]; tp += 1
+        else:
+            bal -= risk[k]; sl += 1
+        peak = max(peak, bal)
+        dd = max(dd, (peak - bal) / peak * 100)
+    return bal, dd, tp, sl, len(trades) - tp - sl
+
+
+def account_text(parts, now, start=1000.0, risk_pct=1.0):
+    """parts = [(sym, trades, first_t, rr)] → text: each symbol alone + all together, since Monday 00:00 Tehran."""
+    _, week = period_starts(now)
+    rr_of = {s: rr for s, _, _, rr in parts}
+    lines = [f"💰 ${start:,.0f} on Monday 00:00 Tehran · risk {risk_pct:g}% of the balance per trade (compounding)"]
+    allt = []
+    warn = []
+    for sym, tr, first, rr in parts:
+        wk = [(sym, x) for x in tr if x["t"] >= week]
+        allt += wk
+        bal, dd, tp, sl, op = account_curve(wk, rr_of, start, risk_pct)
+        txt = (f"{NAMES.get(sym, sym)} ({rr_txt(rr)}): ${bal:,.2f} ({(bal / start - 1) * 100:+.1f}%) · "
+               f"✅ {tp} ❌ {sl}" + (f" ⏳ {op}" if op else "") + f" · max drawdown {dd:.1f}%")
+        lines.append(txt)
+        if first is not None and first > week + pd.Timedelta(minutes=30):
+            warn.append(f"⚠️ {NAMES.get(sym, sym)}: data only from {first.tz_convert(TEHRAN):%a %H:%M} Tehran")
+    if len(parts) > 1:
+        bal, dd, tp, sl, op = account_curve(allt, rr_of, start, risk_pct)
+        lines.append(f"🔗 All together in one account: ${bal:,.2f} ({(bal / start - 1) * 100:+.1f}%) · ✅ {tp} ❌ {sl}"
+                     + (f" ⏳ {op}" if op else "") + f" · max drawdown {dd:.1f}%")
+    return "\n".join(lines + warn) + f"\n(until {now.tz_convert(TEHRAN):%a %H:%M} Tehran; open trades not counted)"

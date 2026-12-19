@@ -771,6 +771,14 @@ say" → only remember it.
   16:42–17:04, 4 gold buys): M5 structure LATE — the real top came 40 min before the M5 close below A ($17 away).
   Discussed: an earlier WAIT, M5 + M1 structure agreement (M1 engine read from the picture: 2 of 4 buys removed).
   Known cosmetic bug: the SL picture's M5 inset covers the main y-axis labels (not fixed yet).
+- **💰 $1000 this week (19 Dec, user: "a button: if I had put $1000 at the start of the week, how much now — gold
+  alone, Dow alone, and both together, with my hours and risk:reward from the settings"; NOT deployed yet):** bottom
+  button **💰 $1000 this week** / `/account [risk%]` (inline risk 0.5 / 1 / 2 / 3%, default 1%). `Telegram.week_trades`
+  (shared with 📊 statement) replays since Monday 00:00 Tehran per chosen symbol, chat's hours + per-symbol RR;
+  `bias_alerts.account_curve / account_text`: compounding, risk = % of the balance AT THE ENTRY, balance changes at
+  each TP (+rr × risk) / SL (−risk) in time order (overlapping trades allowed), max drawdown; one line per symbol +
+  "All together in one account"; open trades not counted; no spread. Broker sim week to 29 Oct gold 1:1 1%: 341
+  trades → $741 (−26%).
 - **User's ICT_Model_EA.mq5 (sent 18 Dec, ICT 2022 / Silver Bullet on M5; NOT in the repo, copying it was blocked):**
   logic ported to `research/ict_ea.py`, tested on gold 19 Dec: default 5 trades in 10.5 months (−3.5R); all
   filters off 28 trades ≈ +2R → too rare to judge (GOLD_FINDINGS).
