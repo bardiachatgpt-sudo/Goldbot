@@ -302,3 +302,10 @@ exits on M1, both sides, gold Jan–Nov 2026.
 | H1 | BOS strict | 0.5 | −3R | −1R | −11R |
 Loose (any close below the FVG top) is worse everywhere. Win rate at 3R = 20–27% ≈ what a random 1:3 entry gives →
 the sweep + FVG + BOS checklist adds nothing on gold. The BOS requirement makes it WORSE on M15.
+
+## Pairs trading DOW vs NASDAQ (not gold; user 20 Dec, Peng Liu book ch. 8) — `research/pairs.py`, NO EDGE
+TradingView OANDA US30 / NAS100 (H1 ≈ 1 year, M15 11 weeks, M5 4 weeks), rolling beta + z-score of the log spread,
+entry |z| > E, exit z = 0 / |z| > 4 / W bars, cost 2.5 + 1.5 points. Not cointegrated (ADF p 0.18 H1, 0.52 M15,
+0.94 M5; return correlation 0.66–0.74). Default W100 E2 (chosen before looking): H1 86 trades (1.7/wk) NET +2.4% of
+notional in a year (t 0.3; first half +3.7, second −1.3); M15 79 trades −15.4% (0/3 months); M5 85 trades ≈ 0. Best
+of 27 variants H1 W200 E1.5 +11% (t 1.2) = what a grid search finds by chance. → no usable edge.
