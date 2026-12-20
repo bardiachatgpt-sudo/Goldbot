@@ -1060,7 +1060,10 @@ Gold: M1 ranges median 19 min / $5.8, M5 ranges median 80 min / $12.5; ~70% of b
 - Old features (alerts, pin-bar/range setups, MACD, range backtest) were removed on purpose; in git history before 678dacb.
 
 ## Environment notes
-- The cloud session cannot reach TradingView; real data is only on Render. Test with synthetic data and pictures.
+- **TradingView from the cloud (20 Dec):** personal cloud environment **"Goldbot"** (allowed host data.tradingview.com)
+  → `bot.data.get_closed_candles` works here. Unauthorized history limit (request_more_data gives nothing more):
+  M1 ≈ 1 week (~6,900 bars), M5 ≈ 4 weeks, M15 ≈ 11 weeks, H1 ≈ 1 year. No spread column. The Default environment
+  still cannot reach it. Longer M1 tests need the user's broker CSV.
 - Repo: bardiachatgpt-sudo/Goldbot. Env on Render: `BOT_TOKEN` (required), optional `STRUCTURE_PAIRS`, `ALERT_CHAT_IDS`.
 - **Hosting (28 Nov):** the old Render account had 3 free services (Goldbot + BardiaqTradingbot + BardiaqTradingbot-1)
   sharing the 750 free instance-hours/month → "Free usage limit reached", all suspended on ~27 Nov. The user deleted
