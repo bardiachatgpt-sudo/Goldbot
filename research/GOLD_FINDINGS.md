@@ -309,3 +309,15 @@ entry |z| > E, exit z = 0 / |z| > 4 / W bars, cost 2.5 + 1.5 points. Not cointeg
 0.94 M5; return correlation 0.66–0.74). Default W100 E2 (chosen before looking): H1 86 trades (1.7/wk) NET +2.4% of
 notional in a year (t 0.3; first half +3.7, second −1.3); M15 79 trades −15.4% (0/3 months); M5 85 trades ≈ 0. Best
 of 27 variants H1 W200 E1.5 +11% (t 1.2) = what a grid search finds by chance. → no usable edge.
+
+## Range breakouts with ML / neural net (20 Dec, `research/breakout_nn.py`)
+User: "I want its breakout patterns" (after the NN research plan). Event = first M1 close beyond a live ATR-box
+range (bot/ranges.py rules, box ends at the previous candle), no Off session: 3,531 breakouts (15.6/day), 69% close
+back inside within 10 min. Trade from the breakout close, SL = box middle (median $3.6), TP 1:1, spread from the CSV:
+breakout trade 47.7% / −163R, fade (mirror) 49.5% / −35R. 22 past-only features (box height/length/touches,
+breakout candle body/close/volume, returns 5–240, vol ratio, day position, hour…): by tercile most flip between
+Jan–May and Jun–Nov; the stable ones are small (big box $, expanded volatility, close near the bar's extreme → hold
+42–44% vs 48–51%, within ~2 SE with 22 tried). Models (logistic, LightGBM, MLP neural net with a 30-bar window),
+walk-forward Apr–Sep: AUC 0.494–0.508, top-20% breakout + bottom-20% fade −6 / −15 / −37R; holdout Oct–Nov AUC
+0.49–0.51, −15 / +9 / −2R (t < 1). → No breakout pattern the models can find; a bigger net (CNN/GRU) has nothing to
+learn when AUC ≈ 0.5.

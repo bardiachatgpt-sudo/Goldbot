@@ -786,6 +786,8 @@ say" → only remember it.
 - **User's ICT_Model_EA.mq5 (sent 18 Dec, ICT 2022 / Silver Bullet on M5; NOT in the repo, copying it was blocked):**
   logic ported to `research/ict_ea.py`, tested on gold 19 Dec: default 5 trades in 10.5 months (−3.5R); all
   filters off 28 trades ≈ +2R → too rare to judge (GOLD_FINDINGS).
+- **NN research plan + range-breakout ML test (20 Dec, `research/breakout_nn.py`):** no edge (AUC ≈ 0.5; GOLD_FINDINGS).
+  torch not installable here (download.pytorch.org not allowed); sklearn MLP used as the neural net.
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by
   a WICK (user's engine: C must CLOSE above A); the bot flips to BUY on a confirmed higher low alone (user: BUY only
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
