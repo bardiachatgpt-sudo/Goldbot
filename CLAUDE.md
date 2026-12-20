@@ -800,6 +800,9 @@ say" → only remember it.
   the small structure chart; open trades = entry picture), drawn straight into `PdfPages` (`picture(..., pdf=)`).
   Chat's hours + per-symbol RR, since Monday 00:00 Tehran. TradingView week 14–20 Dec gold, no hours: 489 trades,
   4 MB, ~130 s here; with 16:00–18:00 hours 40 trades, 0.4 MB.
+- **Outside reports "best hours 18–20 Tehran" (20 Dec, user sent 2 PDFs, no text):** numbers reproduced exactly on
+  TradingView (150 / 55% / +99R, RR 2, 14–18 Dec), but gold 11 months broker data at 18–20 = −92R (4/11 months +) →
+  one-week luck on gold; Dow/Nasdaq not checkable (GOLD_FINDINGS, `research/hours_oos.py`).
 - **NN research plan + range-breakout ML test (20 Dec, `research/breakout_nn.py`):** no edge (AUC ≈ 0.5; GOLD_FINDINGS).
   torch not installable here (download.pytorch.org not allowed); sklearn MLP used as the neural net.
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by

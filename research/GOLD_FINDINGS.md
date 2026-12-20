@@ -321,3 +321,14 @@ Jan–May and Jun–Nov; the stable ones are small (big box $, expanded volatili
 walk-forward Apr–Sep: AUC 0.494–0.508, top-20% breakout + bottom-20% fade −6 / −15 / −37R; holdout Oct–Nov AUC
 0.49–0.51, −15 / +9 / −2R (t < 1). → No breakout pattern the models can find; a bigger net (CNN/GRU) has nothing to
 learn when AUC ≈ 0.5.
+
+## "Best hours 18–20 Tehran" check (20 Dec, user sent two outside reports "Trade_Study_FA" / "SL_Audit_18-20_FA")
+The reports (built from the bot's trade PDFs, 14–18 Dec, gold + Nasdaq + Dow, RR 2) say 18:00–20:00 Tehran was the
+best window: 150 trades, 55% win, +99R (one at a time per symbol 53 / +34R). My TradingView replay gives the SAME
+numbers (150 / 55.3% / +99R; gold +17, Nasdaq +28, Dow +54) → their arithmetic is right. But the window was picked
+after looking at 22 windows in ONE week, and their extra filters (ATR drop, structure, 3-of-4 confirmations) were
+found inside that window and fail outside it (their own page 6–7). **Out of sample on gold (`research/hours_oos.py`,
+broker M1 Jan–Nov 2026, the bot's exact 🧭 rules via `replay_trades`, RR 2, all signals):** all day 23,694 / 32.1% /
+−906R before spread; Tehran 18–20 1,982 / 31.8% / −92R (−138R after spread), positive in 4/11 months; NY 09:30–11:30
+(DST-aware) −109R. Best hours over 11 months are different (21–23 Tehran +121R, 07–09 +71R) and change month to month
+→ the 18–20 week was luck on gold. Dow / Nasdaq could not be checked (no long M1 data; TradingView gives ~1 week).
