@@ -2,6 +2,7 @@
 
 جفت (طلا، ماژورها، داوجونز) ← تایم‌فریم ← دو عکس: آخرین ۵۰۰ کندل با ساختار، و بزرگ‌نمایی دو ساختار آخر.
 """
+import io
 import json
 import os
 import threading
@@ -26,6 +27,7 @@ MENU_BIAS = "🧭 M5 structure gap signals"
 MENU_STATEMENT = "📊 Statement"
 MENU_SETTINGS = "⚙️ Settings"
 MENU_ACCOUNT = "💰 My account this week"
+MENU_PDF = "📄 Trades PDF"
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
 DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
@@ -69,6 +71,7 @@ BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction
              "When TP is touched → another picture.\n"
              "⚙️ Settings — choose Gold / Dow / Nasdaq, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
              "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.\n"
+             "📄 Trades PDF — every trade of this week for one pair: table + one picture per trade.\n"
              "💰 My account this week — what your amount (default $1000, send any number) on Monday would be now: each pair alone and all together.")
 
 
@@ -111,7 +114,7 @@ class Telegram:
         if ONLY_BIAS:
             kb.add(types.KeyboardButton(MENU_BIAS))
             kb.row(types.KeyboardButton(MENU_STATEMENT), types.KeyboardButton(MENU_SETTINGS))
-            kb.add(types.KeyboardButton(MENU_ACCOUNT))
+            kb.row(types.KeyboardButton(MENU_ACCOUNT), types.KeyboardButton(MENU_PDF))
             return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
@@ -473,9 +476,10 @@ class Telegram:
         except Exception:
             pass
 
-    def week_trades(self, chat_id, rr=None):
+    def week_trades(self, chat_id, rr=None, syms=None, frames=None):
         """replay since Monday 00:00 Tehran for the chat's symbols, hours and risk:reward
-        → (parts [(sym, trades, first, rr)], errors [text], htf, ltf, now)"""
+        → (parts [(sym, trades, first, rr)], errors [text], htf, ltf, now).
+        frames = {} → also keeps each symbol's trigger candles there and the full signals in the trades (📄 PDF)."""
         import pandas as pd
         from .bias_alerts import period_starts, replay_trades
         from .config import is_weekend_tehran
@@ -486,8 +490,9 @@ class Telegram:
         n_t = int(min(10000, mins / ltf + 400))
         n_s = int(min(5000, mins / htf + 1100))
         p = self.pref(chat_id)
-        syms = [x for x in BIAS_SYMS if x in p["syms"]] + (
-            ["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
+        if syms is None:
+            syms = [x for x in BIAS_SYMS if x in p["syms"]] + (
+                ["BTCUSD"] if WEEKEND_BTC and is_weekend_tehran(now) else [])
         parts, errs = [], []
         for sym in syms:
             try:
@@ -497,7 +502,10 @@ class Telegram:
                     errs.append(f"📊 {sym}: no data now, try again.")
                     continue
                 rr_ = self.rr_of(chat_id, sym) if rr is None else rr
-                tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD", rr=rr_)
+                tr = replay_trades(sym, trig, struct, htf, ltf, sessions=sym != "BTCUSD", rr=rr_,
+                                   keep=frames is not None)
+                if frames is not None:
+                    frames[sym] = trig
                 tr = [x for x in tr if self.wants(chat_id, sym, x["t"], x["session"])]   # فقط ساعت‌های این چت
                 first = max(trig.index[0], struct.index[min(50, len(struct) - 1)] + pd.Timedelta(minutes=htf))
                 parts.append((sym, tr, first, rr_))
@@ -523,6 +531,42 @@ class Telegram:
                                   "SL = −1R, TP = +risk:reward R (no spread). "
                                   "Recomputed from the candles with the same rules.\n"
                                   "Another risk : reward for both: tap below or write /statement 1.47", reply_markup=kb)
+        threading.Thread(target=run, daemon=True).start()
+
+    def pdf_menu(self, chat_id):
+        """📄 choose a symbol → PDF of every trade this week."""
+        p = self.pref(chat_id)
+        syms = [x for x in BIAS_SYMS if x in p["syms"]] or list(BIAS_SYMS)
+        kb = types.InlineKeyboardMarkup()
+        kb.row(*[types.InlineKeyboardButton(SYM_LABEL.get(x, x), callback_data=f"pdf:{x}") for x in syms])
+        self.bot.send_message(chat_id, "📄 Which one? A PDF of every trade this week (since Monday 00:00 Tehran): "
+                              "summary, table, and one picture per trade — with your hours and risk : reward.",
+                              reply_markup=kb)
+
+    def trades_pdf(self, chat_id, sym):
+        def run():
+            from .bias_alerts import trades_pdf, NAMES
+            try:
+                self.bot.send_message(chat_id, f"⏳ {NAMES.get(sym, sym)} PDF… (1–3 minutes)")
+            except Exception:
+                pass
+            frames = {}
+            try:
+                parts, errs, htf, ltf, now = self.week_trades(chat_id, syms=[sym], frames=frames)
+                if not parts:
+                    self.bot.send_message(chat_id, "\n".join(errs) or "No data now, try again.")
+                    return
+                _, tr, first, rr_ = parts[0]
+                data = trades_pdf(sym, tr, frames[sym], now, rr_, self.pref(chat_id)["hours"].get(sym), htf, ltf, first)
+                bio = io.BytesIO(data)
+                bio.name = f"{NAMES.get(sym, sym).replace(' ', '_')}_week_{now.tz_convert('Asia/Tehran'):%Y-%m-%d}.pdf"
+                self.bot.send_document(chat_id, bio, caption=f"📄 {NAMES.get(sym, sym)} · all trades this week")
+            except Exception as e:
+                print("pdf error:", sym, e)
+                try:
+                    self.bot.send_message(chat_id, "⚠️ PDF error, try again.")
+                except Exception:
+                    pass
         threading.Thread(target=run, daemon=True).start()
 
     @staticmethod
@@ -1273,6 +1317,15 @@ class Telegram:
                 return
             self.account(m.chat.id, r, amt)
 
+        @bot.message_handler(commands=["pdf"])
+        def on_pdf(m):                                           # /pdf · /pdf gold
+            xs = (m.text or "").split()[1:]
+            sym = SYM_ALIASES.get(xs[0].lower()) if xs else None
+            if sym:
+                self.trades_pdf(m.chat.id, sym)
+            else:
+                self.pdf_menu(m.chat.id)
+
         @bot.message_handler(commands=["settings"])
         def on_settings(m):
             self.show_settings(m.chat.id, m.text or "")
@@ -1321,7 +1374,7 @@ class Telegram:
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if ONLY_BIAS:
                 txt = (m.text or "").strip()
-                if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS, MENU_ACCOUNT) and self.take_typed(m.chat.id, txt):
+                if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS, MENU_ACCOUNT, MENU_PDF) and self.take_typed(m.chat.id, txt):
                     return
                 self.awaiting.pop(m.chat.id, None)
                 if (m.text or "").strip() == MENU_STATEMENT:
@@ -1329,6 +1382,9 @@ class Telegram:
                     return
                 if (m.text or "").strip() == MENU_ACCOUNT:
                     self.account(m.chat.id)
+                    return
+                if (m.text or "").strip() == MENU_PDF:
+                    self.pdf_menu(m.chat.id)
                     return
                 if (m.text or "").strip() == MENU_SETTINGS:
                     self.show_settings(m.chat.id)
@@ -1360,6 +1416,11 @@ class Telegram:
             if c.data.startswith("set:"):
                 self.on_settings_button(c)
                 return
+            if c.data.startswith("pdf:"):
+                bot.answer_callback_query(c.id, "⏳")
+                if c.data[4:] in BIAS_SYMS:
+                    self.trades_pdf(c.message.chat.id, c.data[4:])
+                return
             if c.data.startswith("ac:"):
                 bot.answer_callback_query(c.id, "⏳")
                 self.account(c.message.chat.id, float(c.data[3:]))
@@ -1386,6 +1447,7 @@ class Telegram:
                                       types.BotCommand("tf", "⏱ Structure and trigger timeframes"),
                                       types.BotCommand("statement", "📊 TP / SL today and this week"),
                                       types.BotCommand("account", "💰 Your amount since Monday, e.g. /account 5000 2"),
+                                      types.BotCommand("pdf", "📄 PDF of every trade this week, e.g. /pdf gold"),
                                       types.BotCommand("settings", "⚙️ Pairs, hours, risk : reward"),
                                       types.BotCommand("hours", "🕒 Signal hours (Tehran), e.g. gold 15:30-17:30"),
                                       types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47")

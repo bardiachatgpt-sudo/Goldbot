@@ -281,7 +281,8 @@ class BiasGapWatch:
         return (f"{NAMES.get(self.sym, self.sym)} {'BUY' if g['side'] > 0 else 'SELL'}\n"
                 f"({g['t_entry'].tz_convert(TEHRAN):%H:%M} Tehran)")
 
-    def picture(self, g, sessions=None):
+    def picture(self, g, sessions=None, pdf=None):
+        """PNG bytes; با pdf (PdfPages) همان شکل یک صفحه‌ی PDF می‌شود و None برمی‌گردد (📄 PDF معامله‌ها)."""
         import matplotlib
         matplotlib.use("Agg")
         import matplotlib.patches as patches
@@ -344,10 +345,16 @@ class BiasGapWatch:
         head = (f"SL hit {rr_txt(g.get('rr', 1))} · " if hit is not None and g.get("kind") == "sl" else
                 f"TP touched {rr_txt(g.get('rr', 1))} · " if hit is not None else
                 f"RR {rr_txt(g.get('rr', 1))} · ")
+        if g.get("num"):
+            head = f"{g['num']} · {head}"
         ax.set_title(f"{head}{self.sym} {self.L} · {'BUY' if s > 0 else 'SELL'} · "
                      f"{(hit if hit is not None else g['t_entry']).tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
                      loc="left", fontweight="bold")
         plt.tight_layout()
+        if pdf is not None:
+            pdf.savefig(fig, facecolor=BG)
+            plt.close(fig)
+            return None
         buf = io.BytesIO()
         fig.savefig(buf, format="png", facecolor=BG)
         plt.close(fig)
@@ -614,7 +621,7 @@ def period_starts(now):
     return day.tz_convert("UTC"), week.tz_convert("UTC")
 
 
-def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True, rr=1.0):
+def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True, rr=1.0, keep=False):
     """همان قوانین سیگنال زنده، روی کندل‌های بسته‌شده از اول تا آخر: هر ورود و نتیجه‌اش
     (اولین کندل بعد از کندل ورود که به TP یا SL رسید؛ کندلی که هر دو را زد = SL؛ هنوز هیچ = باز)."""
     w = BiasGapWatch(sym, sessions=sessions, htf=htf, ltf=ltf)
@@ -636,8 +643,11 @@ def replay_trades(sym, trig, struct, htf=5, ltf=1, sessions=True, rr=1.0):
             if sl_hit or tp_hit:
                 res, at = ("SL" if sl_hit else "TP"), t[j]
                 break
-        out.append(dict(side=g["side"], t=g["t_entry"], entry=g["entry"], sl=g["sl"], tp=g["tp"], res=res, at=at,
-                        session=g["session"]))
+        x = dict(side=g["side"], t=g["t_entry"], entry=g["entry"], sl=g["sl"], tp=g["tp"], res=res, at=at,
+                 session=g["session"])
+        if keep:                                         # برای 📄 PDF: سیگنال کامل + اندیس کندل ورود / خروج
+            x.update(g=g, i=i, j=j if at is not None else None)
+        out.append(x)
     return out
 
 
@@ -661,6 +671,107 @@ def statement_text(sym, trades, first_t, now, rr=1.0, hours=None):
     return (f"{head}\n"
             f"{block('Today (since 00:00 Tehran)', day)}\n"
             f"{block('This week (since Monday 00:00 Tehran)', week)}")
+
+
+# ------------------------------------------------------------ 📄 PDF معامله‌های این هفته (کاربر، ۲۰ دسامبر)
+def trades_pdf(sym, trades, trig, now, rr=1.0, hours=None, htf=5, ltf=1, first_t=None):
+    """trades = replay_trades(..., keep=True) (فقط ساعت‌های چت) → bytes of a PDF: summary + table pages, then one
+    page per trade (the same picture as the bot: RR box, TP touched / SL hit, small structure chart for SL).
+    Built page by page (PdfPages) so memory stays small."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    _, week = period_starts(now)
+    trades = [x for x in trades if x["t"] >= week]
+    w = BiasGapWatch(sym, htf=htf, ltf=ltf)
+    name = NAMES.get(sym, sym)
+    tp = sum(x["res"] == "TP" for x in trades)
+    sl = sum(x["res"] == "SL" for x in trades)
+    op = len(trades) - tp - sl
+    tot = tp * rr - sl
+    hrs = f"hours {', '.join(hours)} Tehran" if hours else "every session except Off"
+    t_idx = trig.index
+    buf = io.BytesIO()
+    rows = []
+    for k, x in enumerate(trades, 1):
+        r = "+%g" % rr if x["res"] == "TP" else "-1" if x["res"] == "SL" else "0"
+        rows.append([str(k), x["t"].tz_convert(TEHRAN).strftime("%a %d %b %H:%M"), "BUY" if x["side"] > 0 else "SELL",
+                     w._fmt(x["entry"]), w._fmt(x["sl"]), w._fmt(x["tp"]),
+                     {"TP": "TP ✓", "SL": "SL ✗"}.get(x["res"], "open"),
+                     (x["at"].tz_convert(TEHRAN).strftime("%H:%M" if x["at"].tz_convert(TEHRAN).date() ==
+                                                          x["t"].tz_convert(TEHRAN).date() else "%a %H:%M")
+                      if x["at"] is not None else "-"), r])
+    per = 34
+    with PdfPages(buf) as pdf:
+        pages = max(1, -(-len(rows) // per))
+        for pg in range(pages):
+            fig = plt.figure(figsize=(8.27, 11.69), dpi=100)        # A4
+            fig.patch.set_facecolor("white")
+            y = 0.95
+            if pg == 0:
+                fig.text(0.06, y, f"{name} · all trades this week", fontsize=18, fontweight="bold")
+                y -= 0.03
+                fig.text(0.06, y, f"Since Monday {week.tz_convert(TEHRAN):%d %b} 00:00 Tehran → "
+                                  f"{now.tz_convert(TEHRAN):%a %d %b %H:%M} Tehran", fontsize=10, color="#374151")
+                y -= 0.022
+                fig.text(0.06, y, f"Risk : reward {rr_txt(rr)} · {hrs} · {tf_name(htf)} structure · "
+                                  f"{tf_name(ltf)} gaps", fontsize=10, color="#374151")
+                y -= 0.035
+                fig.text(0.06, y, f"{len(trades)} trades   TP ✓ {tp}   SL ✗ {sl}" + (f"   open {op}" if op else "") +
+                         f"   →   {tot:+.2f}R".replace(".00R", "R"), fontsize=13, fontweight="bold",
+                         color="#15803D" if tot >= 0 else "#B91C1C")
+                y -= 0.022
+                fig.text(0.06, y, "SL = −1R, TP = +risk:reward R · no spread, no commission · a candle hitting both = SL",
+                         fontsize=8.5, color="#6B7280")
+                if first_t is not None and first_t > week + pd.Timedelta(minutes=30):
+                    y -= 0.018
+                    fig.text(0.06, y, f"Note: data only from {first_t.tz_convert(TEHRAN):%a %H:%M} Tehran",
+                             fontsize=8.5, color="#B45309")
+                y -= 0.02
+            else:
+                fig.text(0.06, y, f"{name} · trades (page {pg + 1}/{pages})", fontsize=12, fontweight="bold")
+                y -= 0.02
+            part = rows[pg * per:(pg + 1) * per]
+            if part:
+                ax = fig.add_axes([0.04, 0.04, 0.92, y - 0.05])
+                ax.axis("off")
+                tb = ax.table(cellText=part, colLabels=["#", "Entry (Tehran)", "Side", "Entry", "SL", "TP", "Result",
+                                                        "Exit", "R"], loc="upper center", cellLoc="center")
+                tb.auto_set_font_size(False)
+                tb.set_fontsize(8.5)
+                tb.scale(1, 1.32)
+                widths = [0.05, 0.19, 0.07, 0.115, 0.115, 0.115, 0.09, 0.12, 0.07]
+                for (ri, ci), cell in tb.get_celld().items():
+                    cell.set_edgecolor("#D1D5DB")
+                    cell.set_width(widths[ci])
+                    if ri == 0:
+                        cell.set_facecolor("#E8F2FD")
+                        cell.set_text_props(fontweight="bold")
+                    else:
+                        res = part[ri - 1][6]
+                        if ci in (6, 8):
+                            cell.set_facecolor("#DCFCE7" if res.startswith("TP") else "#FEE2E2" if res.startswith("SL")
+                                               else "#F3F4F6")
+            else:
+                fig.text(0.06, y - 0.03, "No trades this week (with your hours).", fontsize=11)
+            pdf.savefig(fig)
+            plt.close(fig)
+        for k, x in enumerate(trades, 1):                # یک صفحه برای هر معامله
+            g = dict(x["g"], num=f"#{k}")
+            ie = x["i"]
+            if x["j"] is not None:
+                j = x["j"]
+                a = max(0, min(ie - 10, j + 1 - PICTURE_BARS))
+                g.update(window=trig.iloc[a:j + 1], hit_t=t_idx[j], kind="sl" if x["res"] == "SL" else "tp",
+                         full=trig.iloc[:j + 1])
+            else:
+                g["window"] = trig.iloc[max(0, ie + 1 - PICTURE_BARS):ie + 1]   # still open: like the entry picture
+            try:
+                w.picture(g, pdf=pdf)
+            except Exception as e:
+                print("pdf picture error:", sym, k, e)
+    return buf.getvalue()
 
 
 # ------------------------------------------------------------ 💰 حساب ۱۰۰۰ دلاری (کاربر، ۱۹ دسامبر)

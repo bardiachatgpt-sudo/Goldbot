@@ -791,6 +791,15 @@ say" → only remember it.
   `_fmt` 5 decimals (EUR/GBP) / 3 (JPY). TradingView replay 17–18 Dec: ~100 signals a day per pair, stops ~1.2–1.6
   pips (spread will matter a lot). Not backtested; old broker test of the M1 gap on EURUSD = no edge. **REMOVED the same
   day (user: "ok, I understood, now remove them"; revert of 538ff5f, deployed 20 Dec) → bot = gold, Dow, Nasdaq again.**
+- **📄 Trades PDF (20 Dec, user: "a PDF of all trades, wins and losses, for whichever one I want"; answers: THIS WEEK
+  only, table + one picture per trade; NOT deployed yet):** bottom button **📄 Trades PDF** (next to 💰) / `/pdf [gold|dow|nasdaq]`
+  → inline symbol buttons (chat's symbols, `pdf:<sym>`) → `Telegram.trades_pdf` (thread) → `week_trades(syms=[sym],
+  frames={})` (replay with `keep=True` = full signal + entry / exit candle index) → `bias_alerts.trades_pdf`: A4 page 1 =
+  summary (trades, TP, SL, open, ±R, RR, hours, TFs) + table (# · entry Tehran · side · entry · SL · TP · result · exit ·
+  R, 34 rows a page), then one page per trade = the same `picture()` (title "#n · TP touched / SL hit …", SL pages with
+  the small structure chart; open trades = entry picture), drawn straight into `PdfPages` (`picture(..., pdf=)`).
+  Chat's hours + per-symbol RR, since Monday 00:00 Tehran. TradingView week 14–20 Dec gold, no hours: 489 trades,
+  4 MB, ~130 s here; with 16:00–18:00 hours 40 trades, 0.4 MB.
 - **NN research plan + range-breakout ML test (20 Dec, `research/breakout_nn.py`):** no edge (AUC ≈ 0.5; GOLD_FINDINGS).
   torch not installable here (download.pytorch.org not allowed); sklearn MLP used as the neural net.
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by

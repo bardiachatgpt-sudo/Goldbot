@@ -136,7 +136,7 @@ class TestStructureBot(unittest.TestCase):
         self.assertEqual([b.callback_data for row in kb.keyboard for b in row],
                          ["sxp:XAUUSD", "sxp:USDJPY", "sxp:EURUSD"])
         self.assertEqual([b["text"] for row in tg.menu().keyboard for b in row],
-                         ["🧭 M5 structure gap signals", "📊 Statement", "⚙️ Settings", "💰 My account this week"])   # 🧭 + 📊 (کاربر، ۱۴ دسامبر)
+                         ["🧭 M5 structure gap signals", "📊 Statement", "⚙️ Settings", "💰 My account this week", "📄 Trades PDF"])   # 🧭 + 📊 (کاربر، ۱۴ دسامبر)
 
     def test_every_timeframe_can_be_chosen(self):
         tfs = [b.callback_data for row in make_bot().structure_tf_keyboard("US30").keyboard for b in row]
