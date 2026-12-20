@@ -786,6 +786,11 @@ say" → only remember it.
 - **User's ICT_Model_EA.mq5 (sent 18 Dec, ICT 2022 / Silver Bullet on M5; NOT in the repo, copying it was blocked):**
   logic ported to `research/ict_ea.py`, tested on gold 19 Dec: default 5 trades in 10.5 months (−3.5R); all
   filters off 28 trades ≈ +2R → too rare to judge (GOLD_FINDINGS).
+- **💱 EURUSD, GBPUSD, USDJPY on 🧭 (20 Dec, user: "put them on the bot, deploy now, remove them whenever I say"; Deployed 20 Dec):**
+  added to `BIAS_SYMS` (ON by default like Nasdaq; ⚙️ rows, statement, 💰), aliases eur/یورو, gbp/پوند, jpy/ین,
+  `_fmt` 5 decimals (EUR/GBP) / 3 (JPY). TradingView replay 17–18 Dec: ~100 signals a day per pair, stops ~1.2–1.6
+  pips (spread will matter a lot). Not backtested; old broker test of the M1 gap on EURUSD = no edge. To remove: take
+  them out of `BIAS_SYMS`.
 - **NN research plan + range-breakout ML test (20 Dec, `research/breakout_nn.py`):** no edge (AUC ≈ 0.5; GOLD_FINDINGS).
   torch not installable here (download.pytorch.org not allowed); sklearn MLP used as the neural net.
 - Old notes — differences to the bot's `bias_state` (before coding): the bot goes WAIT when the inducement is taken by

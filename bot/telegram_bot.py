@@ -27,13 +27,17 @@ MENU_STATEMENT = "📊 Statement"
 MENU_SETTINGS = "⚙️ Settings"
 MENU_ACCOUNT = "💰 My account this week"
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
-BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
+BIAS_SYMS = ("XAUUSD", "US30", "NAS100", "EURUSD", "GBPUSD", "USDJPY")   # طلا، داوجونز، نزدک (۱۶ دسامبر)؛ یورو، پوند، ین (کاربر ۲۰ دسامبر: «هر موقع گفتم برشون»)
 DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
 SYM_ALIASES = {"gold": "XAUUSD", "xauusd": "XAUUSD", "xau": "XAUUSD", "طلا": "XAUUSD", "گلد": "XAUUSD",
                "dow": "US30", "us30": "US30", "dj": "US30", "dowjones": "US30", "داو": "US30", "داوجونز": "US30",
                "nasdaq": "NAS100", "nas100": "NAS100", "nas": "NAS100", "us100": "NAS100", "ndx": "NAS100",
-               "نزدک": "NAS100", "نسدک": "NAS100"}
-SYM_LABEL = {"XAUUSD": "🥇 Gold", "US30": "📊 Dow Jones", "NAS100": "💻 Nasdaq"}
+               "نزدک": "NAS100", "نسدک": "NAS100",
+               "eurusd": "EURUSD", "eur": "EURUSD", "euro": "EURUSD", "یورو": "EURUSD",
+               "gbpusd": "GBPUSD", "gbp": "GBPUSD", "pound": "GBPUSD", "cable": "GBPUSD", "پوند": "GBPUSD",
+               "usdjpy": "USDJPY", "jpy": "USDJPY", "yen": "USDJPY", "ین": "USDJPY"}
+SYM_LABEL = {"XAUUSD": "🥇 Gold", "US30": "📊 Dow Jones", "NAS100": "💻 Nasdaq",
+             "EURUSD": "🇪🇺 EURUSD", "GBPUSD": "🇬🇧 GBPUSD", "USDJPY": "🇯🇵 USDJPY"}
 CLOSE_FILE = "close_subs.json"           # چت‌هایی که «فقط کلوز» را انتخاب کرده‌اند (با دیپلوی پاک می‌شود)
 TF_FILE = "tf.json"                      # تایم ساختار / تریگر هر چت (با دیپلوی پاک می‌شود → M5 / M1)
 DEFAULT_TF = (5, 1)
