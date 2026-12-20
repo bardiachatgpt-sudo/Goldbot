@@ -73,8 +73,7 @@ SKIP_CHAINS = False              # کاربر ۱۵ دسامبر: «هرچی تو
 SL_PICS = True                   # کاربر ۱۷ دسامبر: استاپ‌ها هم عکس می‌شوند (با ۵ دقیقه‌ی کوچک)
 
 
-NAMES = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ", "BTCUSD": "BITCOIN",
-         "EURUSD": "EURUSD", "GBPUSD": "GBPUSD", "USDJPY": "USDJPY"}   # کپشن (کاربر، ۱۴ دسامبر: «گلد سل یا بای»)
+NAMES = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ", "BTCUSD": "BITCOIN"}   # کپشن (کاربر، ۱۴ دسامبر: «گلد سل یا بای»)
 
 
 def with_rr(g, rr):
@@ -122,8 +121,7 @@ class BiasGapWatch:
         self.open = []               # سیگنال‌های واردشده، منتظر TP یا SL (کاربر، ۱۲ دسامبر: «تیپی خورد → عکس»)
 
     def _fmt(self, x):
-        d = 5 if self.pp < 1e-4 else 3 if self.pp < 0.005 else 2      # یورو/پوند ۵ رقم، ین ۳، بقیه ۲
-        return f"{x:.{d}f}"
+        return f"{x:.2f}"
 
     def state_at(self, m5, t):
         """موتور ساختار کاربر (engine.py) روی کندل‌های ساختار که تا زمان t بسته شده بودند (۱۰۰۰ تای آخر)."""
