@@ -792,7 +792,7 @@ say" → only remember it.
   pips (spread will matter a lot). Not backtested; old broker test of the M1 gap on EURUSD = no edge. **REMOVED the same
   day (user: "ok, I understood, now remove them"; revert of 538ff5f, deployed 20 Dec) → bot = gold, Dow, Nasdaq again.**
 - **📄 Trades PDF (20 Dec, user: "a PDF of all trades, wins and losses, for whichever one I want"; answers: THIS WEEK
-  only, table + one picture per trade; NOT deployed yet):** bottom button **📄 Trades PDF** (next to 💰) / `/pdf [gold|dow|nasdaq]`
+  only, table + one picture per trade; Deployed 20 Dec):** bottom button **📄 Trades PDF** (next to 💰) / `/pdf [gold|dow|nasdaq]`
   → inline symbol buttons (chat's symbols, `pdf:<sym>`) → `Telegram.trades_pdf` (thread) → `week_trades(syms=[sym],
   frames={})` (replay with `keep=True` = full signal + entry / exit candle index) → `bias_alerts.trades_pdf`: A4 page 1 =
   summary (trades, TP, SL, open, ±R, RR, hours, TFs) + table (# · entry Tehran · side · entry · SL · TP · result · exit ·
