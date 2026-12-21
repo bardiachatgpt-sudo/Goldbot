@@ -349,3 +349,9 @@ buy below / sell above the 50% of the last 5 M5 candles = 17 SL / 2 TP on the 5 
 11 months (`research/sltp/exp.py`), 18–24 Tehran: expanding 916 / 33.3% (base 32.9%); expanding + bad side of the
 50% line 309 / 32.4% / −9R; after 20:00 225 / 32.9%. M5 structure WITH 34.0%, AGAINST 33.4%, contracting 32.5% → all
 ≈ the base rate. No rule.
+**3rd/4th outside reports (21 Dec): 18–20 Tehran + "ATR (Wilder 14) down > 10% vs 15 min earlier" + one position per
+symbol (claimed 25 trades / 68% / +23.5R, every day +), "≥ 3 of 4 confirmations" (M5 structure WITH, M5 close beyond the
+previous M5 candle, ATR drop, stop ≥ 3 ATR; claimed 19 TP / 4 SL).** Gold 11 months, 18–20 weekdays, RR 2
+(`research/sltp/atr.py`): all 1,982 / 31.8% / −92R; one position 776 / 30.9% / −56R; ATR drop 761 / 30.5% / −65R; ATR
+drop + one position 510 / 29.6% / −57R (2/11 months +); ≥ 3 of 4 207 / 30.9% / −15R; all 4 21 / 38% / +3R; ≥ 3 of 4 +
+one position 158 / 32.9% / −2R. → nothing beats the base rate; the ATR filter is slightly WORSE on gold.
