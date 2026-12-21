@@ -332,3 +332,15 @@ broker M1 Jan–Nov 2026, the bot's exact 🧭 rules via `replay_trades`, RR 2, 
 −906R before spread; Tehran 18–20 1,982 / 31.8% / −92R (−138R after spread), positive in 4/11 months; NY 09:30–11:30
 (DST-aware) −109R. Best hours over 11 months are different (21–23 Tehran +121R, 07–09 +71R) and change month to month
 → the 18–20 week was luck on gold. Dow / Nasdaq could not be checked (no long M1 data; TradingView gives ~1 week).
+
+## Outside "SL / TP patterns" report (21 Dec) — checked on 11 months of gold
+An outside report (SL_TP_Patterns_FA.pdf + CSV, 398 trades of 14–18 Dec, 18:00–24:00 Tehran, RR 2, gold + Nasdaq + Dow,
+~11,000 combinations searched) claimed 3 SL patterns (S1 re-entry against price ≤ 15 min after a same-side signal + last
+M5 range ≥ 1.5× the previous one: 15/15 SL; S2 ≥ 2 same-side trades open + buy below / sell above SMA15 M1: 22 SL / 2 TP;
+S3 after 22:00 + last same-side M1 FVG ≥ 0.5 ATR: 31 / 6) and 3 TP patterns (T1 18:30–19:30 + aligned M1 body ≥ 1.5 ATR
+in 15 min: 14 / 1; T2 15-min efficiency ≥ 0.5 + stop ≥ 3 ATR: 22 / 10; T3 18:30–19:30 + ATR up ≥ 10% in 15 min: 5 / 0).
+Re-built on the gold broker CSV (Jan–Nov, bot replay RR 2, weekdays, `research/sltp/pat.py`, `ev.py`), 18–24 Tehran
+(6,109 trades, 32.9% win): S1 192 / 32.8% / −3R, S2 575 / 34.3% / +16R, S3 710 / 31.7% / −35R, T1 294 / 28.6% / −42R,
+T2 360 / 34.7% / +15R, T3 230 / 30.4% / −20R → every pattern ≈ the base rate (the "SL" ones do not lose more, the "TP"
+ones do not win more). Removing all S trades: 4,751 / −47R vs −82R before spread, −198R vs −283R after → still negative.
+Classic data-mining on 5 days; no rule.
