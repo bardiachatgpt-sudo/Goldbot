@@ -344,3 +344,8 @@ Re-built on the gold broker CSV (Jan–Nov, bot replay RR 2, weekdays, `research
 T2 360 / 34.7% / +15R, T3 230 / 30.4% / −20R → every pattern ≈ the base rate (the "SL" ones do not lose more, the "TP"
 ones do not win more). Removing all S trades: 4,751 / −47R vs −82R before spread, −198R vs −283R after → still negative.
 Classic data-mining on 5 days; no rule.
+**2nd outside report (21 Dec): "expanding M5 range" (HH + LL among the 3-candle fractals of the last 15 M5 candles) +
+buy below / sell above the 50% of the last 5 M5 candles = 17 SL / 2 TP on the 5 days (after 20:00 13 / 0).** Gold
+11 months (`research/sltp/exp.py`), 18–24 Tehran: expanding 916 / 33.3% (base 32.9%); expanding + bad side of the
+50% line 309 / 32.4% / −9R; after 20:00 225 / 32.9%. M5 structure WITH 34.0%, AGAINST 33.4%, contracting 32.5% → all
+≈ the base rate. No rule.
