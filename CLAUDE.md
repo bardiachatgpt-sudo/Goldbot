@@ -810,6 +810,16 @@ say" → only remember it.
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
   is new.
 
+## FLAG (22 Dec, being designed with the user — DISCUSSION ONLY, no code yet)
+User wants a flag structure on the bot (channel AND triangle flags). User's sketch (both bearish): (1) strong down
+pole → flag = a RISING parallel channel (lower line starts AT the pole's low, 2–3 swings) → break down through the
+lower line; (2) strong down pole → TRIANGLE: upper line ~flat from the first bounce high, lower line rising from the
+pole's low, converging → break down. Breakout = in the pole's direction. My proposed design (answer pending): pole =
+fast move ≥ 3 ATR in ≤ ~12 M5 candles; flag = candles after the pole extreme, lines from the last 2 swing highs / 2
+swing lows (3-candle fractals), retrace ≤ 50% of the pole, 4–30 candles; type from the slopes/width (parallel against
+the pole = channel, ~flat both = rectangle, converging = triangle, widening = not a flag); break / fail only by a
+candle CLOSE. Open questions: 50% or 61.8%, M5 or M15, sample pictures first or straight into the bot.
+
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
 back while highest high − lowest low ≤ 3 × ATR14; ≥ 15 candles; height ≥ 1 ATR; price visited the top 20% and the
