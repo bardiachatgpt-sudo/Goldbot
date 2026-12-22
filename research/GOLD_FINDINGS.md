@@ -358,3 +358,13 @@ one position 158 / 32.9% / −2R. → nothing beats the base rate; the ATR filte
 **Compass Gap EA / 🧭 rules, gold 18–20 Tehran by month (22 Dec, user asked; broker CSV Jan 2 – Nov 17, weekdays,
 `research/sltp/month_18_20.py`, no v1.50 M1 fake filter):** RR 1: 1,982 / 48.5% / −60R, −106R after spread, 3/11
 months + (Mar +16, Jul +7, Nov +1; Apr −38, Sep −28). RR 2: 31.8% / −92R, −138R after spread, 4/11 months +.
+
+## "Reverse the loser" check (22 Dec, user: "anywhere with ~1:1 and > 60% SL? then reverse it")
+Only candidate in all tests: the FVG-retrace trade (fvg3.py, limit at the gap edge / 50%, stop beyond the gap, 1:1)
+= 23–33% win. Reversed (sell stop at the same level as price falls into the gap, TP = beyond the whole gap, SL = 1R
+above), `research/fvg_reverse.py` with the TF-candle path guess: M15 edge 2,570 / 67% / +472R after spread, 11/11
+months — FALSE: re-checked on real M1 paths (`research/fvg_reverse_m1.py`, both-in-one-minute = loss): M15 edge 56% /
++324R before spread / −72R after, mid 62% / −128R; M5 edge 59% / −442R, mid 67% / −811R (0–3/11 months +). The high
+win rate exists only for tiny stops (median $0.7–2.3, spread eats it): risk ≥ $2 → 49–53% (≈ coin flip), e.g. M15 mid
+risk ≥ $3 388 / 53% / +13R (noise). Lesson: the coarse-candle path guess inflates results; a reversed loser pays the
+spread too. Nothing else in all tests had < 40% win at 1:1 (most 47–52%).
