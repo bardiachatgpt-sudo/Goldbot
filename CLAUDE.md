@@ -818,7 +818,14 @@ pole's low, converging → break down. Breakout = in the pole's direction. My pr
 fast move ≥ 3 ATR in ≤ ~12 M5 candles; flag = candles after the pole extreme, lines from the last 2 swing highs / 2
 swing lows (3-candle fractals), retrace ≤ 50% of the pole, 4–30 candles; type from the slopes/width (parallel against
 the pole = channel, ~flat both = rectangle, converging = triangle, widening = not a flag); break / fail only by a
-candle CLOSE. User 22 Dec: NO retracement-% limit ("the percent does not matter, the flag matters"); lines anchored at the pole extreme (sketch). Open: M5 or M15, sample pictures first or straight into the bot.
+candle CLOSE. User 22 Dec: NO retracement-% limit ("the percent does not matter, the flag matters"); lines anchored at the pole extreme (sketch). User: M5, sample pictures first. `research/flag.py` (detector, past-only;
+pole = highest high of the last 12 M5 bars → lowest low, ≥ 3 ATR, ≥ 50% bearish candles; flag needs ≥ 2 swing highs +
+≥ 1 swing low after the pole extreme, ≥ 4 bars, no close outside the lines; upper line = widest-span line over the
+swing highs with none above it; lower line = from the pole low through the swing low with the smallest slope; type by
+width ratio < 0.6 triangle, both slopes ≤ 0.05 ATR/bar rectangle, else channel; widening > 1.5 or both lines with the
+pole = not a flag), `flag_run.py` + `flag_pics.py <seed>` (8 pictures: pole purple, upper red, lower green, blue dotted
+"flag seen", end dot). Gold 11 months: ~8.5 flags/day (triangle 1216, channel 482, rectangle 138); 1044 break with the
+pole, 677 fail on the other line, 114 beyond the pole start. Sent 8 pictures (seed 5) 22 Dec — waiting for the user's eye.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
