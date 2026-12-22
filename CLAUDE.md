@@ -825,7 +825,15 @@ swing highs with none above it; lower line = from the pole low through the swing
 width ratio < 0.6 triangle, both slopes ≤ 0.05 ATR/bar rectangle, else channel; widening > 1.5 or both lines with the
 pole = not a flag), `flag_run.py` + `flag_pics.py <seed>` (8 pictures: pole purple, upper red, lower green, blue dotted
 "flag seen", end dot). Gold 11 months: ~8.5 flags/day (triangle 1216, channel 482, rectangle 138); 1044 break with the
-pole, 677 fail on the other line, 114 beyond the pole start. Sent 8 pictures (seed 5) 22 Dec — waiting for the user's eye.
+pole, 677 fail on the other line, 114 beyond the pole start. Sent 8 pictures (seed 5) 22 Dec.
+User's markup (22 Dec, 3 pictures, no text): 7 Jan = a falling PARALLEL channel (upper line from the pole high through
+the highs, lower line parallel), the flag went on to ~21:50 and broke UP (my version said "failed" at 21:20); 24 Jul
+and 14 Jul = the with-pole line from the pole extreme must be STEEPER, through the nearer swing high (mine was flat).
+v2 rules (flag.py): with-pole line = from the pole extreme through the STEEPEST swing with no close beyond it (wicks may
+poke); other line = hull line over its swings only if it converges AND is flat / opposite (triangle), else a PARALLEL
+through its most extreme swing (channel / rectangle); break / fail need a close ≥ 0.25 ATR beyond the line (`BRK`);
+lines use bars before the current one. Now 8.1/day (channel 851, triangle 714, rectangle 182). Sent the 3 redone
+pictures + 8 new random ones (`flag_pics.py u "<Tehran time>" …` picks the flag nearest a time).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
