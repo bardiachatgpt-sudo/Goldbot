@@ -355,3 +355,6 @@ previous M5 candle, ATR drop, stop ≥ 3 ATR; claimed 19 TP / 4 SL).** Gold 11 m
 (`research/sltp/atr.py`): all 1,982 / 31.8% / −92R; one position 776 / 30.9% / −56R; ATR drop 761 / 30.5% / −65R; ATR
 drop + one position 510 / 29.6% / −57R (2/11 months +); ≥ 3 of 4 207 / 30.9% / −15R; all 4 21 / 38% / +3R; ≥ 3 of 4 +
 one position 158 / 32.9% / −2R. → nothing beats the base rate; the ATR filter is slightly WORSE on gold.
+**Compass Gap EA / 🧭 rules, gold 18–20 Tehran by month (22 Dec, user asked; broker CSV Jan 2 – Nov 17, weekdays,
+`research/sltp/month_18_20.py`, no v1.50 M1 fake filter):** RR 1: 1,982 / 48.5% / −60R, −106R after spread, 3/11
+months + (Mar +16, Jul +7, Nov +1; Apr −38, Sep −28). RR 2: 31.8% / −92R, −138R after spread, 4/11 months +.
