@@ -818,7 +818,7 @@ pole's low, converging → break down. Breakout = in the pole's direction. My pr
 fast move ≥ 3 ATR in ≤ ~12 M5 candles; flag = candles after the pole extreme, lines from the last 2 swing highs / 2
 swing lows (3-candle fractals), retrace ≤ 50% of the pole, 4–30 candles; type from the slopes/width (parallel against
 the pole = channel, ~flat both = rectangle, converging = triangle, widening = not a flag); break / fail only by a
-candle CLOSE. Open questions: 50% or 61.8%, M5 or M15, sample pictures first or straight into the bot.
+candle CLOSE. User 22 Dec: NO retracement-% limit ("the percent does not matter, the flag matters"); lines anchored at the pole extreme (sketch). Open: M5 or M15, sample pictures first or straight into the bot.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
