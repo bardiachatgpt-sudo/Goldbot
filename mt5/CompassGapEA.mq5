@@ -27,10 +27,13 @@
 //| WITHOUT SL and TP; the EA keeps the levels in the terminal and    |
 //| closes the trade itself at market when price reaches them (buy:   |
 //| Bid, sell: Ask, like a broker stop). MT5 must stay ON.            |
+//| v2.00: ONE chart trades SEVERAL symbols (InpSymbols, like the    |
+//| bot's settings): each symbol has its own structure, gaps, hours   |
+//| and risk:reward (InpSymHours / InpSymRR).                         |
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.61"
+#property version   "2.00"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -43,6 +46,8 @@ enum ENUM_SIDES { SIDES_BOTH = 0,    // Buy and sell
                   SIDES_BUY = 1,     // Only BUY
                   SIDES_SELL = 2 };  // Only SELL
 
+input group      "Symbols"
+input string     InpSymbols      = "XAUUSD, US30";   // Symbols to trade from THIS chart (broker names, comma); empty = only this chart's symbol
 input group      "Trade"
 input double     InpRiskPct      = 1.0;              // Risk per trade (% of balance)
 input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1, 1.47 = 1:1.47)
@@ -77,6 +82,14 @@ input int        InpDeviation    = 30;               // Max slippage (points)
 
 CTrade trade;
 double pp;
+string gSym = "";                      // the symbol being processed now
+int    gK = 0, gN = 0, gAskK = -1;     // its slot, number of symbols, slot of the TAKE/SKIP question
+string sSym[];
+double sPP[];
+datetime sLastBar[], sLastStruct[], sT1[], sT3[];
+bool   sPend[], sAppr[];
+int    sSide[];
+string sLine[];                        // chart comment line per symbol
 int    gNY = 7; bool gUTC = false; int gUTCoff = 0;
 datetime lastBar = 0, lastStructBar = 0;
 int    tradeNo = 0;
@@ -92,6 +105,19 @@ bool     gConfirm = false;               // CONFIRM mode on (chart button; never
 #define ASKT "CGA_ask_text"
 #define ASKY "CGA_ask_take"
 #define ASKN "CGA_ask_skip"
+
+void Load(int k)
+{
+   gK = k; gSym = sSym[k]; pp = sPP[k]; lastBar = sLastBar[k]; lastStructBar = sLastStruct[k];
+   pend = sPend[k]; pSide = sSide[k]; pT1 = sT1[k]; pT3 = sT3[k]; pApproved = sAppr[k];
+}
+void Save()
+{
+   int k = gK;
+   sLastBar[k] = lastBar; sLastStruct[k] = lastStructBar;
+   sPend[k] = pend; sSide[k] = pSide; sT1[k] = pT1; sT3[k] = pT3; sAppr[k] = pApproved;
+}
+int Dg() { return (int)SymbolInfoInteger(gSym, SYMBOL_DIGITS); }
 
 // engine
 double eH[], eL[], eC[], eMx[], eMn[];
@@ -229,7 +255,7 @@ bool InWindows(datetime server, string list)
 // Broker names differ (XAUUSDm, GOLD.r, US30.cash, DJ30 ...), so GOLD/XAU and DOW/US30/DJ/WS30 are the same.
 bool KeyIsThisSymbol(string key)
 {
-   string s = _Symbol; StringToUpper(s);
+   string s = gSym; StringToUpper(s);
    StringTrimLeft(key); StringTrimRight(key); StringToUpper(key);
    if(key == "") return false;
    bool gold = StringFind(s, "XAU") >= 0 || StringFind(s, "GOLD") >= 0;
@@ -368,7 +394,7 @@ int BiasAt(datetime t)
    int P = PeriodSeconds(stf);
    MqlRates r[];
    ArraySetAsSeries(r, false);
-   int got = CopyRates(_Symbol, stf, 0, STRUCT_BARS + 5, r);
+   int got = CopyRates(gSym, stf, 0, STRUCT_BARS + 5, r);
    if(got <= 0) return -99;
    int last = got - 1;
    while(last >= 0 && r[last].time + P > t) last--;               // only candles closed by t
@@ -386,7 +412,7 @@ int BiasAt(datetime t)
    bool hasP = false; double pMax = 0, pMin = 0;
    MqlRates m[];
    ArraySetAsSeries(m, false);
-   int gm = CopyRates(_Symbol, PERIOD_M1, 0, M1_BARS, m);
+   int gm = CopyRates(gSym, PERIOD_M1, 0, M1_BARS, m);
    datetime w0 = r[first].time, wEnd = r[last].time + P;
    int k = 0;
    for(int x = 0; x < gm; x++)
@@ -416,7 +442,7 @@ int TrigBias(datetime t)
    MqlRates r[];
    ArraySetAsSeries(r, false);
    int P = PeriodSeconds(TTF());
-   int got = CopyRates(_Symbol, TTF(), 0, STRUCT_BARS + 5, r);
+   int got = CopyRates(gSym, TTF(), 0, STRUCT_BARS + 5, r);
    if(got <= 0) return -99;
    int last = got - 1;
    while(last >= 0 && r[last].time + P > t) last--;               // closed by t
@@ -462,7 +488,7 @@ double SwingSL(int side, double E)
    int n = 1000;
    double h[], l[];
    ArraySetAsSeries(h, true); ArraySetAsSeries(l, true);
-   int gh = CopyHigh(_Symbol, TTF(), 0, n, h), gl = CopyLow(_Symbol, TTF(), 0, n, l);
+   int gh = CopyHigh(gSym, TTF(), 0, n, h), gl = CopyLow(gSym, TTF(), 0, n, l);
    n = MathMin(gh, gl);
    for(int j = 2; j < n - 1; j++)
    {
@@ -483,7 +509,7 @@ void HideLines(ulong tk)
 
 void DrawHidden(ulong tk, double sl, double tp)
 {
-   if(!InpDraw) return;
+   if(!InpDraw || !PositionSelectByTicket(tk) || PositionGetString(POSITION_SYMBOL) != _Symbol) return;
    string b = "CGA_H" + IntegerToString((long)tk) + "_";
    ObjectCreate(0, b + "sl", OBJ_HLINE, 0, 0, sl); ObjectSetInteger(0, b + "sl", OBJPROP_COLOR, clrRed);
    ObjectSetInteger(0, b + "sl", OBJPROP_STYLE, STYLE_DOT);
@@ -497,11 +523,13 @@ void CheckHidden()
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       ulong tk = PositionGetTicket(i);
-      if(tk == 0 || PositionGetString(POSITION_SYMBOL) != _Symbol || PositionGetInteger(POSITION_MAGIC) != InpMagic) continue;
+      if(tk == 0 || PositionGetInteger(POSITION_MAGIC) != InpMagic) continue;
+      string ps = PositionGetString(POSITION_SYMBOL);
+      int pd = (int)SymbolInfoInteger(ps, SYMBOL_DIGITS);
       if(!GlobalVariableCheck(HName(tk, "sl")) || !GlobalVariableCheck(HName(tk, "tp"))) continue;
       double sl = GlobalVariableGet(HName(tk, "sl")), tp = GlobalVariableGet(HName(tk, "tp"));
       bool buy = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY;
-      double px = buy ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      double px = buy ? SymbolInfoDouble(ps, SYMBOL_BID) : SymbolInfoDouble(ps, SYMBOL_ASK);
       if(px <= 0) continue;
       string what = "";
       if(buy)  { if(px <= sl) what = "SL"; else if(px >= tp) what = "TP"; }
@@ -509,8 +537,8 @@ void CheckHidden()
       if(what == "") continue;
       if(trade.PositionClose(tk, InpDeviation))
       {
-         PrintFormat("hidden %s reached: position #%I64u closed at %s (level %s)", what, tk, DoubleToString(px, _Digits),
-                     DoubleToString(what == "SL" ? sl : tp, _Digits));
+         PrintFormat("hidden %s reached: %s position #%I64u closed at %s (level %s)", what, ps, tk, DoubleToString(px, pd),
+                     DoubleToString(what == "SL" ? sl : tp, pd));
          GlobalVariableDel(HName(tk, "sl")); GlobalVariableDel(HName(tk, "tp")); HideLines(tk);
       }
       else
@@ -540,7 +568,7 @@ bool HasPosition()
    for(int i = PositionsTotal() - 1; i >= 0; i--)
    {
       ulong t = PositionGetTicket(i);
-      if(t > 0 && PositionGetString(POSITION_SYMBOL) == _Symbol && PositionGetInteger(POSITION_MAGIC) == InpMagic)
+      if(t > 0 && PositionGetString(POSITION_SYMBOL) == gSym && PositionGetInteger(POSITION_MAGIC) == InpMagic)
          return true;
    }
    return false;
@@ -551,10 +579,13 @@ void ShowBias()
    if(!InpDraw) return;
    int b = BiasAt(TimeCurrent());
    string hrs = HoursText();
-   Comment(StringFormat("Compass Gap · %s · RR 1:%s · %s\nstructure %s: %s (%s) · gaps %s · %s", _Symbol,
+   sLine[gK] = StringFormat("%s · RR 1:%s · %s · structure %s: %s (%s) · gaps %s · %s", gSym,
                         DoubleToString(RR(), 2), hrs,
                         TfName(STF()), b == -99 ? "not enough candles" : SideName(b), gWhy, TfName(TTF()),
-                        pend ? StringFormat("waiting %s gap %s", SideName(pSide), TimeToString(pT1, TIME_MINUTES)) : "no waiting gap"));
+                        pend ? StringFormat("waiting %s gap %s", SideName(pSide), TimeToString(pT1, TIME_MINUTES)) : "no waiting gap");
+   string all = "Compass Gap";
+   for(int k = 0; k < gN; k++) all += "\n" + sLine[k];
+   Comment(all);
 }
 
 //+------------------------------------------------------------------+
@@ -622,9 +653,12 @@ void HideAsk()
    ObjectDelete(0, ASKT); ObjectDelete(0, ASKY); ObjectDelete(0, ASKN);
    ChartRedraw();
 }
+void HideMine() { if(gAskK == gK) { HideAsk(); gAskK = -1; } }
 void AskGap()
 {
-   string msg = StringFormat("%s %s gap %s · take it?", _Symbol, SideName(pSide),
+   if(gAskK >= 0 && gAskK != gK) PrintFormat("%s: the TAKE/SKIP question now shows %s (the earlier one was not answered)", sSym[gAskK], gSym);
+   gAskK = gK;
+   string msg = StringFormat("%s %s gap %s · take it?", gSym, SideName(pSide),
                              TimeToString(pT3 + PeriodSeconds(TTF()), TIME_MINUTES));
    int wb = BtnW("TAKE", 80);
    UiButton(ASKY, Px(8), Row(1), wb, BtnH(), "TAKE", clrLimeGreen);                 // row above the Confirm button
@@ -646,13 +680,19 @@ void AskGap()
 bool Pressed(string name) { return ObjectFind(0, name) >= 0 && ObjectGetInteger(0, name, OBJPROP_STATE) != 0; }
 void HandleClick(string name)
 {
-   if(name == ASKY) { if(pend) { pApproved = true; Print("gap accepted: waiting for the entry"); } HideAsk(); }
-   if(name == ASKN) { if(pend) { pend = false; Print("gap skipped by me"); } HideAsk(); }
+   if((name == ASKY || name == ASKN) && gAskK >= 0)
+   {
+      Load(gAskK);
+      if(name == ASKY && pend) { pApproved = true; PrintFormat("%s gap accepted: waiting for the entry", gSym); }
+      if(name == ASKN && pend) { pend = false; PrintFormat("%s gap skipped by me", gSym); }
+      Save(); HideAsk(); gAskK = -1;
+   }
+   else if(name == ASKY || name == ASKN) HideAsk();
    if(name == CBTN)
    {
       gConfirm = !gConfirm;
-      if(!gConfirm) { pApproved = true; HideAsk(); }
-      else if(pend) { pApproved = false; AskGap(); }
+      if(!gConfirm) { for(int k = 0; k < gN; k++) sAppr[k] = true; HideAsk(); gAskK = -1; }
+      else for(int k = 0; k < gN; k++) if(sPend[k]) { Load(k); pApproved = false; Save(); AskGap(); }
       GlobalVariableSet(GvName("confirm"), gConfirm);
       PrintFormat("entry: %s", gConfirm ? "CONFIRM each gap (TAKE / SKIP)" : "AUTO");
       DrawConfirmButton();
@@ -671,20 +711,42 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
    HandleClick(sparam);
 }
-void OnTimer() { PollButtons(); CheckHidden(); }
+void OnTimer() { Run(); }
 
 //+------------------------------------------------------------------+
 int OnInit()
 {
-   pp = InpPipette;
-   if(pp <= 0)
+   // symbols of this chart (user, 22 Dec: "choose the symbols in the expert, give RR and hours like the bot, it takes them itself")
+   string list = InpSymbols; StringReplace(list, ";", ",");
+   string parts[]; int np = StringSplit(list, ',', parts);
+   gN = 0;
+   ArrayResize(sSym, 0);
+   for(int i = 0; i < np; i++)
    {
-      string s = _Symbol;
-      StringToUpper(s);
-      if(StringFind(s, "XAU") >= 0 || StringFind(s, "GOLD") >= 0) pp = 0.01;
-      else if(StringFind(s, "US30") >= 0 || StringFind(s, "WS30") >= 0 || StringFind(s, "DJ") >= 0 || StringFind(s, "DOW") >= 0) pp = 0.1;
-      else pp = _Point;
+      string x = parts[i]; StringTrimLeft(x); StringTrimRight(x);
+      if(x == "") continue;
+      if(!SymbolSelect(x, true)) { PrintFormat("WARNING: symbol %s not found at this broker (check the exact name in Market Watch) - skipped", x); continue; }
+      bool dup = false; for(int k = 0; k < gN; k++) if(sSym[k] == x) dup = true;
+      if(dup) continue;
+      ArrayResize(sSym, gN + 1); sSym[gN] = x; gN++;
    }
+   if(gN == 0) { ArrayResize(sSym, 1); sSym[0] = _Symbol; gN = 1; }
+   ArrayResize(sPP, gN); ArrayResize(sLastBar, gN); ArrayResize(sLastStruct, gN); ArrayResize(sT1, gN); ArrayResize(sT3, gN);
+   ArrayResize(sPend, gN); ArrayResize(sAppr, gN); ArrayResize(sSide, gN); ArrayResize(sLine, gN);
+   for(int k = 0; k < gN; k++)
+   {
+      string s = sSym[k]; StringToUpper(s);
+      double q = InpPipette;
+      if(q <= 0)
+      {
+         if(StringFind(s, "XAU") >= 0 || StringFind(s, "GOLD") >= 0) q = 0.01;
+         else if(StringFind(s, "US30") >= 0 || StringFind(s, "WS30") >= 0 || StringFind(s, "DJ") >= 0 || StringFind(s, "DOW") >= 0) q = 0.1;
+         else q = SymbolInfoDouble(sSym[k], SYMBOL_POINT);
+      }
+      sPP[k] = q; sLastBar[k] = 0; sLastStruct[k] = 0; sT1[k] = 0; sT3[k] = 0;
+      sPend[k] = false; sAppr[k] = true; sSide[k] = 0; sLine[k] = sSym[k];
+   }
+   if(gN > 1 && InpPipette > 0) Print("WARNING: one Pipette value is used for ALL symbols; set it to 0 (auto) when trading several symbols.");
    if(PeriodSeconds(STF()) <= PeriodSeconds(TTF()))
       Print("WARNING: the structure timeframe should be HIGHER than the trigger timeframe.");
    if(InpEveryTrade && AccountInfoInteger(ACCOUNT_MARGIN_MODE) != ACCOUNT_MARGIN_MODE_RETAIL_HEDGING)
@@ -706,14 +768,19 @@ int OnInit()
    if(!Live()) gConfirm = false;                       // nobody to ask in the Strategy Tester
    if(Live()) { GlobalVariableSet(GvName("confirm"), gConfirm); GlobalVariableSet(GvName("confirm_in"), InpConfirm); }
    DrawConfirmButton();
-   if(Live()) EventSetTimer(1);
+   EventSetTimer(1);                                     // the other symbols are checked every second (ticks only come from this chart)
    CleanHidden();
    if(InpHiddenSLTP) Print("HIDDEN SL/TP is ON: orders go to the broker without SL/TP; keep MT5 running, otherwise the trades have no stop.");
-   lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
-   PrintFormat("CompassGapEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
-               DoubleToString(pp, 5), DoubleToString(RR(), 2));
-   PrintFormat("CompassGapEA %s: risk:reward 1:%s · hours (Tehran) %s", _Symbol, DoubleToString(RR(), 2), HoursText());
-   ShowBias();
+   PrintFormat("CompassGapEA: structure %s · gaps %s · %d symbol(s) from this chart", TfName(STF()), TfName(TTF()), gN);
+   for(int k = 0; k < gN; k++)
+   {
+      Load(k);
+      lastBar = iTime(gSym, TTF(), 0);                  // like the bot: start with the next closed candle
+      PrintFormat("CompassGapEA %s: pipette %s · risk:reward 1:%s · hours (Tehran) %s", gSym, DoubleToString(pp, 5),
+                  DoubleToString(RR(), 2), HoursText());
+      ShowBias();
+      Save();
+   }
    return(INIT_SUCCEEDED);
 }
 
@@ -730,9 +797,9 @@ void OnNewBar()
 {
    int n = 10;
    double o[], h[], l[], c[]; datetime t[];
-   if(CopyOpen(_Symbol, TTF(), 1, n, o) != n || CopyHigh(_Symbol, TTF(), 1, n, h) != n ||
-      CopyLow(_Symbol, TTF(), 1, n, l) != n || CopyClose(_Symbol, TTF(), 1, n, c) != n ||
-      CopyTime(_Symbol, TTF(), 1, n, t) != n)
+   if(CopyOpen(gSym, TTF(), 1, n, o) != n || CopyHigh(gSym, TTF(), 1, n, h) != n ||
+      CopyLow(gSym, TTF(), 1, n, l) != n || CopyClose(gSym, TTF(), 1, n, c) != n ||
+      CopyTime(gSym, TTF(), 1, n, t) != n)
       return;
    int i = n - 1;
    int side = FindGap(o, h, l, c, i);
@@ -741,14 +808,14 @@ void OnNewBar()
    int b = BiasAt(t[i] + PeriodSeconds(TTF()));
    if(b == -99 || b != side)                         // WAIT or the other side: ignored (the waiting gap stays)
    {
-      PrintFormat("gap %s %s ignored: structure %s is %s", TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), SideName(side),
+      PrintFormat("%s gap %s %s ignored: structure %s is %s", gSym, TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), SideName(side),
                   TfName(STF()), b == -99 ? "unknown" : SideName(b));
       return;
    }
    int fb = FakeBlock(side, t[i] + PeriodSeconds(TTF()));
    if(fb != 0)
    {
-      PrintFormat("gap %s %s ignored: %s fake breakout, %s structure still %s (waiting for it to turn %s)",
+      PrintFormat("%s gap %s %s ignored: %s fake breakout, %s structure still %s (waiting for it to turn %s)", gSym,
                   TimeToString(t[i-2], TIME_DATE | TIME_MINUTES), SideName(side), TfName(STF()), TfName(TTF()),
                   BlockText(fb), SideName(side));
       return;
@@ -758,29 +825,40 @@ void OnNewBar()
    if(gConfirm)
    {
       if(HoursOk(t[i] + PeriodSeconds(TTF())) && SideOk(side)) AskGap();   // outside my hours: not asked, never traded
-      else HideAsk();
+      else HideMine();
    }
-   PrintFormat("gap %s %s · waiting for the entry: price 1 pipette %s the previous candle (max %d candles)",
+   PrintFormat("%s gap %s %s · waiting for the entry: price 1 pipette %s the previous candle (max %d candles)", gSym,
                TimeToString(pT1, TIME_DATE | TIME_MINUTES), SideName(side), side > 0 ? "BELOW the low of" : "ABOVE the high of", MAX_WAIT);
 }
 
-void OnTick()
+void OnTick() { Run(); }
+bool gBusy = false;
+void Run()
 {
+   if(gBusy) return;
+   gBusy = true;
    PollButtons();
    CheckHidden();
-   datetime bar = iTime(_Symbol, TTF(), 0);
+   for(int k = 0; k < gN; k++) { Load(k); Process(); Save(); }
+   gBusy = false;
+}
+
+void Process()
+{
+   datetime bar = iTime(gSym, TTF(), 0);
+   if(bar == 0) return;                                 // no data for this symbol yet
    if(bar != lastBar) { lastBar = bar; OnNewBar(); }
-   datetime sb = iTime(_Symbol, STF(), 0);
+   datetime sb = iTime(gSym, STF(), 0);
    if(sb != lastStructBar) { lastStructBar = sb; ShowBias(); }
-   if(!pend) { HideAsk(); return; }
+   if(!pend) { HideMine(); return; }
    if(bar <= pT3) return;
-   int since = iBarShift(_Symbol, TTF(), pT3, false);          // candles after candle 3 (the forming one = since)
-   if(since > MAX_WAIT) { pend = false; HideAsk(); PrintFormat("gap %s: no entry in %d candles, dropped", TimeToString(pT1, TIME_MINUTES), MAX_WAIT); return; }
+   int since = iBarShift(gSym, TTF(), pT3, false);          // candles after candle 3 (the forming one = since)
+   if(since > MAX_WAIT) { pend = false; HideMine(); PrintFormat("%s gap %s: no entry in %d candles, dropped", gSym, TimeToString(pT1, TIME_MINUTES), MAX_WAIT); return; }
    if(!pApproved) return;                                       // CONFIRM mode: waiting for my TAKE
    if(!InpEveryTrade && HasPosition()) return;
 
-   double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID), ask = SymbolInfoDouble(_Symbol, SYMBOL_ASK);
-   double E = R8(pSide > 0 ? iLow(_Symbol, TTF(), 1) - pp : iHigh(_Symbol, TTF(), 1) + pp);
+   double bid = SymbolInfoDouble(gSym, SYMBOL_BID), ask = SymbolInfoDouble(gSym, SYMBOL_ASK);
+   double E = R8(pSide > 0 ? iLow(gSym, TTF(), 1) - pp : iHigh(gSym, TTF(), 1) + pp);
    bool hit = pSide > 0 ? (bid <= E) : (bid >= E);
    if(!hit) return;
    pend = false;                                                // the gap is used, whatever happens next (bot)
@@ -798,25 +876,25 @@ void OnTick()
       sl = SwingSL(side, E);
       if(sl == 0) why = "no swing for the stop";
    }
-   if(why != "") { PrintFormat("gap %s %s triggered but skipped: %s", TimeToString(pT1, TIME_MINUTES), SideName(side), why); return; }
+   if(why != "") { PrintFormat("%s gap %s %s triggered but skipped: %s", gSym, TimeToString(pT1, TIME_MINUTES), SideName(side), why); return; }
 
    double risk = MathAbs(E - sl);
    double tp = R8(E + side * RR() * risk);                     // bot: TP from the entry level
    if(InpSLAddSpread) sl = R8(sl - side * (ask - bid));
    double entry = side > 0 ? ask : bid;
    if((side > 0 && (entry <= sl || entry >= tp)) || (side < 0 && (entry >= sl || entry <= tp)))
-   { PrintFormat("gap %s: price %s already beyond SL/TP, skipped", TimeToString(pT1, TIME_MINUTES), DoubleToString(entry, _Digits)); return; }
+   { PrintFormat("%s gap %s: price %s already beyond SL/TP, skipped", gSym, TimeToString(pT1, TIME_MINUTES), DoubleToString(entry, Dg())); return; }
 
    double loss1;
-   if(!OrderCalcProfit(side < 0 ? ORDER_TYPE_SELL : ORDER_TYPE_BUY, _Symbol, 1.0, entry, sl, loss1) || loss1 >= 0)
-   { Print("skipped: could not compute the lot (OrderCalcProfit failed)"); return; }
+   if(!OrderCalcProfit(side < 0 ? ORDER_TYPE_SELL : ORDER_TYPE_BUY, gSym, 1.0, entry, sl, loss1) || loss1 >= 0)
+   { Print(gSym, " skipped: could not compute the lot (OrderCalcProfit failed)"); return; }
    double money = AccountInfoDouble(ACCOUNT_BALANCE) * InpRiskPct / 100.0;
-   double step = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_STEP);
-   double vmin = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MIN), vmax = SymbolInfoDouble(_Symbol, SYMBOL_VOLUME_MAX);
+   double step = SymbolInfoDouble(gSym, SYMBOL_VOLUME_STEP);
+   double vmin = SymbolInfoDouble(gSym, SYMBOL_VOLUME_MIN), vmax = SymbolInfoDouble(gSym, SYMBOL_VOLUME_MAX);
    double lots = MathFloor(money / -loss1 / step) * step;
-   if(lots < vmin) { Print("lot below the minimum, skipped"); return; }
+   if(lots < vmin) { Print(gSym, " lot below the minimum, skipped"); return; }
    lots = MathMin(lots, vmax);
-   int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
+   int digits = (int)SymbolInfoInteger(gSym, SYMBOL_DIGITS);
    sl = NormalizeDouble(sl, digits); tp = NormalizeDouble(tp, digits);
    string cmt = "";                                            // user, 16 Dec: nothing about the strategy on the order
    double bsl = sl, btp = tp;                                  // what the broker sees
@@ -825,8 +903,8 @@ void OnTick()
       btp = 0;
       bsl = InpSafetyStop > 0 ? NormalizeDouble(entry - side * InpSafetyStop * MathAbs(entry - sl), digits) : 0;
    }
-   bool ok = side < 0 ? trade.Sell(lots, _Symbol, 0, bsl, btp, cmt) : trade.Buy(lots, _Symbol, 0, bsl, btp, cmt);
-   if(!ok) { Print("order FAILED: ", trade.ResultRetcode(), " ", trade.ResultComment(), " (Algo Trading on? market open? lot ", DoubleToString(lots, 2), ")"); return; }
+   bool ok = side < 0 ? trade.Sell(lots, gSym, 0, bsl, btp, cmt) : trade.Buy(lots, gSym, 0, bsl, btp, cmt);
+   if(!ok) { Print(gSym, " order FAILED: ", trade.ResultRetcode(), " ", trade.ResultComment(), " (Algo Trading on? market open? lot ", DoubleToString(lots, 2), ")"); return; }
    if(InpHiddenSLTP)
    {
       ulong tk = 0;
@@ -837,11 +915,11 @@ void OnTick()
       GlobalVariableSet(HName(tk, "tp"), tp);
       DrawHidden(tk, sl, tp);
    }
-   PrintFormat("ENTRY %s %.2f lot · level %s · SL %s · TP %s%s (structure %s: %s)", SideName(side), lots,
-               DoubleToString(E, _Digits), DoubleToString(sl, _Digits), DoubleToString(tp, _Digits),
+   PrintFormat("%s ENTRY %s %.2f lot · level %s · SL %s · TP %s%s (structure %s: %s)", gSym, SideName(side), lots,
+               DoubleToString(E, Dg()), DoubleToString(sl, Dg()), DoubleToString(tp, Dg()),
                InpHiddenSLTP ? " HIDDEN (not sent to the broker)" : "", TfName(STF()), gWhy);
    tradeNo++;
-   if(InpDraw)
+   if(InpDraw && gSym == _Symbol)
    {
       string nm = "CGA_" + IntegerToString(tradeNo);
       ObjectCreate(0, nm, side < 0 ? OBJ_ARROW_SELL : OBJ_ARROW_BUY, 0, TimeCurrent(), entry);
