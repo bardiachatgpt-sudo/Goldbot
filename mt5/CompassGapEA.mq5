@@ -30,7 +30,7 @@
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.60"
+#property version   "1.61"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -682,7 +682,7 @@ int OnInit()
       string s = _Symbol;
       StringToUpper(s);
       if(StringFind(s, "XAU") >= 0 || StringFind(s, "GOLD") >= 0) pp = 0.01;
-      else if(StringFind(s, "US30") >= 0 || StringFind(s, "DJ") >= 0 || StringFind(s, "DOW") >= 0) pp = 0.1;
+      else if(StringFind(s, "US30") >= 0 || StringFind(s, "WS30") >= 0 || StringFind(s, "DJ") >= 0 || StringFind(s, "DOW") >= 0) pp = 0.1;
       else pp = _Point;
    }
    if(PeriodSeconds(STF()) <= PeriodSeconds(TTF()))
