@@ -23,10 +23,14 @@
 //| Any chart / symbol: each chart has its OWN inputs (RR, hours ...). |
 //| Hours: like the bot's defaults (every session except Off) or your |
 //| own Tehran windows. Every signal is taken (hedging account).      |
+//| v1.60: HIDDEN SL/TP (default ON): the order goes to the broker    |
+//| WITHOUT SL and TP; the EA keeps the levels in the terminal and    |
+//| closes the trade itself at market when price reaches them (buy:   |
+//| Bid, sell: Ask, like a broker stop). MT5 must stay ON.            |
 //| Not compiled in the cloud: send MetaEditor errors to fix them.    |
 //+------------------------------------------------------------------+
 #property copyright "Goldbot"
-#property version   "1.50"
+#property version   "1.60"
 #property description "Compass Gap: structure direction + gap entries. Put it on ANY chart; every chart has its own risk:reward and hours."
 #property strict
 
@@ -44,6 +48,8 @@ input double     InpRiskPct      = 1.0;              // Risk per trade (% of bal
 input double     InpRR           = 1.0;              // Reward : risk (1 = 1:1, 1.47 = 1:1.47)
 input bool       InpEveryTrade   = true;             // Take EVERY signal (many open at once, like the bot); false = one at a time
 input bool       InpSLAddSpread  = true;             // Stop = swing + 1 pipette + the spread at entry (TP stays; lot follows the wider stop)
+input bool       InpHiddenSLTP   = true;             // HIDE SL/TP from the broker: the EA closes the trade itself at SL / TP (MT5 must stay on!)
+input double     InpSafetyStop   = 0;                // Hidden mode: real broker stop N x the stop distance as a safety net (0 = none, nothing at the broker)
 input ENUM_SIDES InpSide         = SIDES_BOTH;       // Which signals
 input bool       InpConfirm      = false;            // CONFIRM mode at start (then the chart button decides): ask TAKE / SKIP for each gap
 input bool       InpPush         = true;             // Confirm: also a push notification to my phone (MetaQuotes ID in MT5 options)
@@ -466,6 +472,69 @@ double SwingSL(int side, double E)
    return 0;
 }
 
+//--- hidden SL/TP (v1.60): levels kept in terminal global variables (never sent to the broker, survive a restart)
+string HName(ulong tk, string k) { return "CGH_" + IntegerToString((long)tk) + "_" + k; }
+
+void HideLines(ulong tk)
+{
+   ObjectDelete(0, "CGA_H" + IntegerToString((long)tk) + "_sl");
+   ObjectDelete(0, "CGA_H" + IntegerToString((long)tk) + "_tp");
+}
+
+void DrawHidden(ulong tk, double sl, double tp)
+{
+   if(!InpDraw) return;
+   string b = "CGA_H" + IntegerToString((long)tk) + "_";
+   ObjectCreate(0, b + "sl", OBJ_HLINE, 0, 0, sl); ObjectSetInteger(0, b + "sl", OBJPROP_COLOR, clrRed);
+   ObjectSetInteger(0, b + "sl", OBJPROP_STYLE, STYLE_DOT);
+   ObjectCreate(0, b + "tp", OBJ_HLINE, 0, 0, tp); ObjectSetInteger(0, b + "tp", OBJPROP_COLOR, clrGreen);
+   ObjectSetInteger(0, b + "tp", OBJPROP_STYLE, STYLE_DOT);
+}
+
+// every tick (and every second): close our positions whose hidden SL or TP is reached
+void CheckHidden()
+{
+   for(int i = PositionsTotal() - 1; i >= 0; i--)
+   {
+      ulong tk = PositionGetTicket(i);
+      if(tk == 0 || PositionGetString(POSITION_SYMBOL) != _Symbol || PositionGetInteger(POSITION_MAGIC) != InpMagic) continue;
+      if(!GlobalVariableCheck(HName(tk, "sl")) || !GlobalVariableCheck(HName(tk, "tp"))) continue;
+      double sl = GlobalVariableGet(HName(tk, "sl")), tp = GlobalVariableGet(HName(tk, "tp"));
+      bool buy = PositionGetInteger(POSITION_TYPE) == POSITION_TYPE_BUY;
+      double px = buy ? SymbolInfoDouble(_Symbol, SYMBOL_BID) : SymbolInfoDouble(_Symbol, SYMBOL_ASK);
+      if(px <= 0) continue;
+      string what = "";
+      if(buy)  { if(px <= sl) what = "SL"; else if(px >= tp) what = "TP"; }
+      else     { if(px >= sl) what = "SL"; else if(px <= tp) what = "TP"; }
+      if(what == "") continue;
+      if(trade.PositionClose(tk, InpDeviation))
+      {
+         PrintFormat("hidden %s reached: position #%I64u closed at %s (level %s)", what, tk, DoubleToString(px, _Digits),
+                     DoubleToString(what == "SL" ? sl : tp, _Digits));
+         GlobalVariableDel(HName(tk, "sl")); GlobalVariableDel(HName(tk, "tp")); HideLines(tk);
+      }
+      else
+         PrintFormat("hidden %s reached but closing #%I64u FAILED: %d %s (will retry)", what, tk, trade.ResultRetcode(), trade.ResultComment());
+   }
+}
+
+// levels of positions that are no longer open are removed
+void CleanHidden()
+{
+   for(int g = GlobalVariablesTotal() - 1; g >= 0; g--)
+   {
+      string nm = GlobalVariableName(g);
+      if(StringFind(nm, "CGH_") != 0) continue;
+      string rest = StringSubstr(nm, 4);
+      int u = StringFind(rest, "_");
+      if(u <= 0) continue;
+      ulong tk = (ulong)StringToInteger(StringSubstr(rest, 0, u));
+      if(!PositionSelectByTicket(tk)) GlobalVariableDel(nm);
+      else if(PositionGetString(POSITION_SYMBOL) == _Symbol && StringFind(nm, "_sl") > 0)
+         DrawHidden(tk, GlobalVariableGet(nm), GlobalVariableGet(HName(tk, "tp")));
+   }
+}
+
 bool HasPosition()
 {
    for(int i = PositionsTotal() - 1; i >= 0; i--)
@@ -602,7 +671,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    ObjectSetInteger(0, sparam, OBJPROP_STATE, false);
    HandleClick(sparam);
 }
-void OnTimer() { PollButtons(); }
+void OnTimer() { PollButtons(); CheckHidden(); }
 
 //+------------------------------------------------------------------+
 int OnInit()
@@ -638,6 +707,8 @@ int OnInit()
    if(Live()) { GlobalVariableSet(GvName("confirm"), gConfirm); GlobalVariableSet(GvName("confirm_in"), InpConfirm); }
    DrawConfirmButton();
    if(Live()) EventSetTimer(1);
+   CleanHidden();
+   if(InpHiddenSLTP) Print("HIDDEN SL/TP is ON: orders go to the broker without SL/TP; keep MT5 running, otherwise the trades have no stop.");
    lastBar = iTime(_Symbol, TTF(), 0);                  // like the bot: start with the next closed candle
    PrintFormat("CompassGapEA: structure %s · gaps %s · pipette %s · RR 1:%s", TfName(STF()), TfName(TTF()),
                DoubleToString(pp, 5), DoubleToString(RR(), 2));
@@ -696,6 +767,7 @@ void OnNewBar()
 void OnTick()
 {
    PollButtons();
+   CheckHidden();
    datetime bar = iTime(_Symbol, TTF(), 0);
    if(bar != lastBar) { lastBar = bar; OnNewBar(); }
    datetime sb = iTime(_Symbol, STF(), 0);
@@ -747,10 +819,27 @@ void OnTick()
    int digits = (int)SymbolInfoInteger(_Symbol, SYMBOL_DIGITS);
    sl = NormalizeDouble(sl, digits); tp = NormalizeDouble(tp, digits);
    string cmt = "";                                            // user, 16 Dec: nothing about the strategy on the order
-   bool ok = side < 0 ? trade.Sell(lots, _Symbol, 0, sl, tp, cmt) : trade.Buy(lots, _Symbol, 0, sl, tp, cmt);
+   double bsl = sl, btp = tp;                                  // what the broker sees
+   if(InpHiddenSLTP)
+   {
+      btp = 0;
+      bsl = InpSafetyStop > 0 ? NormalizeDouble(entry - side * InpSafetyStop * MathAbs(entry - sl), digits) : 0;
+   }
+   bool ok = side < 0 ? trade.Sell(lots, _Symbol, 0, bsl, btp, cmt) : trade.Buy(lots, _Symbol, 0, bsl, btp, cmt);
    if(!ok) { Print("order FAILED: ", trade.ResultRetcode(), " ", trade.ResultComment(), " (Algo Trading on? market open? lot ", DoubleToString(lots, 2), ")"); return; }
-   PrintFormat("ENTRY %s %.2f lot · level %s · SL %s · TP %s (structure %s: %s)", SideName(side), lots,
-               DoubleToString(E, _Digits), DoubleToString(sl, _Digits), DoubleToString(tp, _Digits), TfName(STF()), gWhy);
+   if(InpHiddenSLTP)
+   {
+      ulong tk = 0;
+      ulong deal = trade.ResultDeal();
+      if(deal > 0 && HistoryDealSelect(deal)) tk = (ulong)HistoryDealGetInteger(deal, DEAL_POSITION_ID);
+      if(tk == 0) tk = trade.ResultOrder();                    // MT5: position ticket = the order that opened it
+      GlobalVariableSet(HName(tk, "sl"), sl);
+      GlobalVariableSet(HName(tk, "tp"), tp);
+      DrawHidden(tk, sl, tp);
+   }
+   PrintFormat("ENTRY %s %.2f lot · level %s · SL %s · TP %s%s (structure %s: %s)", SideName(side), lots,
+               DoubleToString(E, _Digits), DoubleToString(sl, _Digits), DoubleToString(tp, _Digits),
+               InpHiddenSLTP ? " HIDDEN (not sent to the broker)" : "", TfName(STF()), gWhy);
    tradeNo++;
    if(InpDraw)
    {
