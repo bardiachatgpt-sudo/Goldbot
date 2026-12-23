@@ -1,63 +1,84 @@
-"""User's own rules (22–23 Dec), no BOS/CHoCH. Downtrend shown, uptrend mirror.
-SELL while the trend is down. Watched level = the last M5 swing high (3-candle) before the lowest low (moves with each
-new lowest low). An M5 candle CLOSES above it -> go to M1: top = highest M1 high from the lowest low to the M5 break (fixed); WAIT while price pulls back in a small M1 channel; an M1 candle CLOSES above the top -> BUY (trend
-up from the lowest low); an M1 candle CLOSES below the channel's lower line (through the last two M1 swing lows, or
-flat through one) -> SELL again. The M5 structure keeps updating every closed M5 candle and has priority."""
+"""User's own rules (22–23 Dec). Downtrend shown, uptrend = mirror. No other rules.
+SELL while the trend is down. Watched level = the last M5 swing high (3-candle) before the lowest low.
+An M5 candle CLOSES above it -> WAIT (think nothing). On M1:
+  top    = the highest high since the lowest low; if the move is still going at the break, it grows until the
+           first M1 candle with a lower high
+  middle = the last M5 swing low formed after the lowest low (between the lowest low and the top)
+  M1 close above the top                       -> BUY (trend flips)
+  M1 close below the middle low                -> SELL
+  M1 close below the falling M1 channel (line through its last two, lower, M1 swing lows) -> SELL
+  M1 close below the lowest low                -> SELL
+The M5 picture keeps updating every closed M5 candle."""
 import numpy as np, pandas as pd
 
+
 def run(m5, m1):
-    """m5 / m1: DataFrames (High, Low, Close) with a tz-aware index (bar open time). Returns a list of
-    (time, state, why, level) changes, state in SELL / BUY / WAIT, evaluated at bar closes."""
-    t5 = m5.index; t1 = m1.index
-    H5, L5, C5 = (m5[k].values for k in ("High", "Low", "Close"))
-    H1, L1, C1 = (m1[k].values for k in ("High", "Low", "Close"))
-    out = []; side = -1 if C5[20] < C5[0] else 1
-    def co5(d): return (H5, L5, C5) if d < 0 else (-L5, -H5, -C5)       # "down" coords: trend down = side -1
-    def co1(d): return (H1, L1, C1) if d < 0 else (-L1, -H1, -C1)
-    H, L, C = co5(side); h, l, c = co1(side)
-    b = int(np.argmin(L[:21])); mode = "trend"; w = None; lvl = None   # lvl = top of a failed attempt
-    j1 = 0                                                              # next M1 bar to process
-    for i in range(21, len(C5)):
+    """m5 / m1: High/Low/Close with a tz-aware index (bar open time). Returns [(time, state, why, level, extra)]."""
+    t5, t1 = m5.index, m1.index
+    R5 = [m5[k].values.astype(float) for k in ("High", "Low", "Close")]
+    R1 = [m1[k].values.astype(float) for k in ("High", "Low", "Close")]
+    side = -1 if R5[2][20] < R5[2][0] else 1
+
+    def co(R, d):                       # "down" coordinates: the trend we look at is always down
+        return (R[0], R[1], R[2]) if d < 0 else (-R[1], -R[0], -R[2])
+    H, L, C = co(R5, side); h, l, c = co(R1, side)
+    real = (lambda x: x) if side < 0 else (lambda x: -x)
+    out, mode, w, lvl = [], "trend", None, None
+    b = int(np.argmin(L[:21]))
+    k_done = 0
+    for i in range(21, len(C)):
         end5 = t5[i] + pd.Timedelta(minutes=5)
-        # M1 bars that closed inside this M5 bar (while watching)
         k_end = int(np.searchsorted(t1, end5))
         if mode == "watch":
-            for k in range(max(j1, w["k0"]), k_end):
-                # top = fixed: the highest M1 high from the lowest low to the M5 break (user's sketch: the C line)
-                if k - 1 > w["k0"] and l[k - 1] < l[k - 2] and l[k - 1] < l[k]:
+            # middle low = last M5 swing low after the lowest low, confirmed by closed M5 bars (<= i-1)
+            mids = [j for j in range(b + 1, i - 1) if L[j] < L[j - 1] and L[j] < L[j + 1] and L[j] > L[b]]
+            mid = L[mids[-1]] if mids else None
+            for k in range(max(k_done, w["k0"]), k_end):
+                if w["peak"] is None:
+                    w["top"] = max(w["top"], h[k])
+                    if h[k] >= w["top"] - 1e-9:
+                        pass
+                    elif h[k] < w["top"]:
+                        w["peak"] = int(np.argmax(h[w["k0"] - 1:k])) + w["k0"] - 1
+                elif k - 2 >= w["peak"] and l[k - 1] < l[k - 2] and l[k - 1] < l[k]:
                     w["lows"].append(k - 1)
-                if c[k] > w["top"]:
-                    side = -side; H, L, C = co5(side); h, l, c = co1(side)
-                    b = int(np.argmin(L[w["b"]:i + 1])) + w["b"]       # extreme of the new trend so far
-                    out.append((t1[k] + pd.Timedelta(minutes=1), "BUY" if side > 0 else "SELL",
-                                "M1 closed beyond the top", float(w["topr"](w["top"]))))
-                    mode = "trend"; w = None; lvl = None; break
+                tk = t1[k] + pd.Timedelta(minutes=1)
+                why = None
+                if w["peak"] is not None and c[k] > w["top"]:
+                    out.append((tk, "BUY" if side < 0 else "SELL", "M1 closed beyond the top", real(w["top"]), None))
+                    side = -side; H, L, C = co(R5, side); h, l, c = co(R1, side)
+                    real = (lambda x: x) if side < 0 else (lambda x: -x)
+                    b = int(np.argmin(L[w["b"]:i])) + w["b"] if i > w["b"] else w["b"]
+                    mode, w, lvl = "trend", None, None
+                    break
                 lo = w["lows"]
-                if len(lo) >= 2:                                       # a channel needs two M1 swing lows
+                line = None
+                if len(lo) >= 2 and l[lo[-1]] < l[lo[-2]]:          # a FALLING M1 channel (lower lows)
                     a = (l[lo[-1]] - l[lo[-2]]) / (lo[-1] - lo[-2]); line = l[lo[-1]] + a * (k - lo[-1])
-                    if c[k] < line:
-                        w["fail"] = w["top"]
-                        out.append((t1[k] + pd.Timedelta(minutes=1), "SELL" if side < 0 else "BUY",
-                                    "M1 broke the channel", float(w["topr"](line))))
-                        mode = "trend"; lvl = w["top"]; w = None; break
-        j1 = k_end
-        # M5 update (priority)
+                if c[k] < L[b]:
+                    why, lv = "M1 closed beyond the lowest low", L[b]
+                elif mid is not None and c[k] < mid:
+                    why, lv = "M1 closed beyond the middle low", mid
+                elif line is not None and c[k] < line:
+                    why, lv = "M1 broke the channel", line
+                if why:
+                    out.append((tk, "SELL" if side < 0 else "BUY", why, real(lv), None))
+                    mode, lvl, w = "trend", w["top"], None
+                    break
+        k_done = k_end
         if L[i] < L[b]:
-            b = i; lvl = None
-            if mode == "watch":
-                out.append((end5, "SELL" if side < 0 else "BUY", "M5 new extreme", float(w["topr"](L[i]))))
-                mode = "trend"; w = None
-        if mode == "trend":
-            sw = [j for j in range(max(1, b - 60), b) if H[j] > H[j - 1] and H[j] > H[j + 1]]
-            need = H[sw[-1]] if sw else None
-            if need is not None and lvl is not None: need = max(need, lvl)
-            if sw and C[i] > need and i > b:
-                lvl = None
-                k0 = int(np.searchsorted(t1, t5[b]))
-                top = h[k0:int(np.searchsorted(t1, end5))].max()
-                topr = (lambda x: x) if side < 0 else (lambda x: -x)
-                w = dict(k0=int(np.searchsorted(t1, end5)), top=top, peak=None, lows=[], b=b, topr=topr)
-                mode = "watch"
-                out.append((end5, "WAIT", f"M5 closed beyond the last swing before the extreme ({topr(H[sw[-1]]):.2f})",
-                            float(topr(top))))
+            b, lvl = i, None
+        if mode == "trend" and i > b:
+            sw = [j for j in range(max(1, b - 80), b) if H[j] > H[j - 1] and H[j] > H[j + 1]]
+            if sw:
+                need = H[sw[-1]] if lvl is None else max(H[sw[-1]], lvl)
+                if C[i] > need:
+                    k0 = int(np.searchsorted(t1, t5[b]))
+                    j = k0 + int(np.argmax(h[k0:k_end]))
+                    top = h[j]
+                    peak = j if j < k_end - 1 else None     # pullback already started -> top fixed; else it grows
+                    w = dict(k0=k_end, top=top, peak=peak, lows=[], b=b)
+                    mode = "watch"
+                    out.append((end5, "WAIT", "M5 closed beyond the last swing before the extreme", real(top),
+                                real(H[sw[-1]])))
     return out

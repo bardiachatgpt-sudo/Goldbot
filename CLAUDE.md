@@ -849,13 +849,17 @@ engine keeps running every closed M5 candle and has PRIORITY; an M5 change (clos
 the running M1 watch and starts again with the new levels.
 User 23 Dec (angry): "I don't care about BOS / CHoCH at all, this nonsense keeps going wrong — name it whatever, these
 are MY rules" → no extra rule (no "close beyond the trend start"), no letters in what the user sees.
-**Coded as research only (`research/engine2.py` `run(m5, m1)`, `engine2_pic.py <from> <to> <out.png>`), NOT in the bot:**
-watched level = last M5 swing (3-candle) before the extreme; M5 CLOSE beyond it → WAIT, top = highest M1 high from the
-extreme to the end of that M5 candle (FIXED, the C line); M1 close above the top → BUY (trend flips, extreme = since the
-old extreme); M1 swing lows after the break, ≥ 2 of them make the channel's lower line, M1 close below it → SELL, then a
-new attempt needs an M5 close above max(swing, failed top); M5 new extreme during WAIT → SELL. TradingView 17–23 Dec:
-84 changes (42 WAIT; 34 ended by a close beyond the top, 7 by a channel break, 1 by an M5 new extreme). 22 Dec: WAIT
-17:55, BUY 17:58 (old engine 17:55). Sent pictures 22 Dec 15:30–18:30 and 18 Dec 13:50–15:10 (channel break → SELL).
+**Coded as research only (`research/engine2.py` `run(m5, m1)`, `engine2_pic.py <from> <to> <out> <prefix> <name>`),
+NOT in the bot (v2, 23 Dec, after the user's sketch with the "middle low" D and "channel broken with a close → SELL, at
+least never BUY"):** downtrend → watched = last M5 swing high before the lowest low; M5 CLOSE above it → WAIT (think
+nothing). top = highest M1 high since the lowest low (fixed if an M1 lower high already came, else it grows until the
+first lower high). In WAIT, on every closed M1 candle: close above the top → BUY (trend flips); close below the MIDDLE
+LOW (last M5 swing low after the lowest low, above it) → SELL; close below the line through the last two M1 swing lows
+after the top, only if the second is LOWER (a falling channel) → SELL; close below the lowest low → SELL. After a SELL
+a new WAIT needs an M5 close above max(swing, failed top). Uptrend = mirror (user: same both ways). TradingView 17–23 Dec
+gold: 86 changes (43 WAIT; 30 top, 6 middle low, 5 channel, 2 lowest low). 22 Dec gold WAIT 17:55 → BUY 17:58 ✓; Dow
+22 Dec WAIT 18:45 → SELL 19:05 channel broken (the bot's 19:36 BUY would not have come) ✓.
+Not yet in the bot; the user also chose the "M1 structure against → no signal" filter (earlier answer "both").
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
