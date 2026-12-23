@@ -16,6 +16,9 @@ import numpy as np
 import pandas as pd
 
 from .engine import bias_name, engine_state
+from . import engine2
+
+ENGINE2 = True        # کاربر، ۲۳ دسامبر: شکست ۵ دقیقه → WAIT → تأیید ۱ دقیقه (سقف / کف وسط / کانال)
 from .config import TEHRAN, session_of
 from .gap import _r, find_gap, pip
 
@@ -123,7 +126,24 @@ class BiasGapWatch:
     def _fmt(self, x):
         return f"{x:.2f}"
 
+    def timeline(self, m5):
+        """قانون‌های تازه‌ی کاربر (۲۳ دسامبر، bot/engine2.py): تغییرهای جهت روی M5 + تأیید ۱ دقیقه. یک بار برای هر
+        داده (کش)، بعد جهت هر لحظه با جستجو."""
+        m1 = self.m1
+        key = (len(m5), m5.index[-1], len(m1), m1.index[-1])
+        if getattr(self, "_e2", None) is None or self._e2[0] != key:
+            ev, first = engine2.run(m5, m1, self.htf)
+            self._e2 = (key, ev, first)
+        return self._e2[1], self._e2[2]
+
     def state_at(self, m5, t):
+        if ENGINE2 and m5 is not None and len(m5) and self.m1 is not None and len(self.m1):
+            ev, first = self.timeline(m5)
+            b = engine2.bias_at(ev, first, t)
+            return {"bias": b, "side": b, "engine2": True}
+        return self.state_old(m5, t)
+
+    def state_old(self, m5, t):
         """موتور ساختار کاربر (engine.py) روی کندل‌های ساختار که تا زمان t بسته شده بودند (۱۰۰۰ تای آخر)."""
         if m5 is None or not len(m5):
             return None
@@ -532,7 +552,7 @@ class BiasGapWatch:
     def change_of(st):
         """اگر روی آخرین کندل بسته‌ی ساختار تغییری شروع شده: (کلید یکتا، توضیح). وگرنه None.
         C = بسته شدن پشت آخرین سوینگ معتبر (A) → «می‌خواهد برگردد»؛ CHoCH = بسته شدن پشت شروع روند → «برگشت»."""
-        if not st or st["at_t"] != st["last_t"]:
+        if not st or st.get("engine2") or st["at_t"] != st["last_t"]:
             return None
         if st["why"] == "C closed beyond A" and st.get("A"):
             return (("C", st["at_t"]), st["A_t"], st["A"][1], -st["side"], "C")
@@ -602,6 +622,66 @@ class BiasGapWatch:
         when = (st["at_t"] + pd.Timedelta(minutes=self.htf)).tz_convert(TEHRAN)
         ax.set_title(f"⚠ {NAMES.get(self.sym, self.sym)} {self.H} structure · {head}"
                      f" · {when:%a %d %b %H:%M} Tehran", loc="left", fontweight="bold")
+        plt.tight_layout()
+        buf = io.BytesIO()
+        fig.savefig(buf, format="png", facecolor=CHANGE_BG)
+        plt.close(fig)
+        return buf.getvalue()
+
+    def change2_picture(self, ev, bars=90):
+        """قانون‌های تازه (۲۳ دسامبر): WAIT / BUY / SELL روی کندل‌های ۱ دقیقه، پس‌زمینه‌ی کرمی، اسم نماد درشت."""
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.patches as patches
+        import matplotlib.pyplot as plt
+        t, state, why, lev, sw = ev
+        w = self.m1[self.m1.index + pd.Timedelta(minutes=1) <= t].tail(bars)
+        o, h, l, c = (w[k].values.astype(float) for k in ("Open", "High", "Low", "Close"))
+        n = len(w)
+        vals = [lev] + ([sw] if sw is not None else [])
+        lo, hi = min(l.min(), *vals), max(h.max(), *vals)
+        pad = (hi - lo) * 0.07 or 1.0
+        hi += (hi - lo) * 0.55
+        fig, ax = plt.subplots(figsize=(13, 7), dpi=100)
+        fig.patch.set_facecolor(CHANGE_BG)
+        ax.set_facecolor(CHANGE_BG)
+        for i in range(n):
+            up = c[i] >= o[i]
+            ax.vlines(i, l[i], h[i], color="#1F2937", lw=1, zorder=5)
+            ax.add_patch(patches.Rectangle((i - 0.33, min(o[i], c[i])), 0.66, max(abs(c[i] - o[i]), 1e-6),
+                                           facecolor="white" if up else "#1F2937", edgecolor="#1F2937", lw=0.9, zorder=5))
+        col = {"BUY": "#16A34A", "SELL": "#DC2626", "WAIT": "#7C3AED"}[state]
+        x1 = n - 1
+        if state == "WAIT":
+            ax.hlines(sw, max(0, x1 - 40), x1, color=col, lw=2, ls=(0, (6, 4)), zorder=6)
+            ax.text(max(0, x1 - 40), sw, f"{self.H} last swing {self._fmt(sw)}", color=col, fontsize=9.5, va="bottom")
+            ax.hlines(lev, x1 - 3, x1 + 6, color="#111827", lw=2, zorder=6)
+            ax.text(x1 + 6.3, lev, f"top {self._fmt(lev)}", fontsize=9.5, va="center", fontweight="bold")
+            what = (f"WAIT: a {self.H} candle closed beyond the last swing {self._fmt(sw)} → think nothing; "
+                    f"watch the {self.L} candles")
+        else:
+            ax.hlines(lev, max(0, x1 - 8), x1 + 6, color=col, lw=2, zorder=6)
+            ax.text(x1 + 6.3, lev, self._fmt(lev), color=col, fontsize=9.5, va="center", fontweight="bold")
+            txt = {"M1 closed beyond the top": f"a {self.L} candle closed beyond the top",
+                   "M1 closed beyond the middle low": f"a {self.L} candle closed beyond the {self.H} middle swing",
+                   "M1 broke the channel": f"the {self.L} channel was broken (close)",
+                   "M1 closed beyond the lowest low": f"a {self.L} candle closed beyond the extreme"}.get(why, why)
+            what = f"{state}: {txt} {self._fmt(lev)}"
+        ax.axvline(x1, color=col, ls=":", lw=1.3)
+        ax.text(0.01, 0.97, what, transform=ax.transAxes, color=col, fontsize=11, fontweight="bold", va="top",
+                ha="left", zorder=10, bbox=dict(facecolor="white", edgecolor=col, boxstyle="round,pad=0.4"))
+        ax.text(0.985, 0.97, NAMES.get(self.sym, self.sym), transform=ax.transAxes, color="#C93636", fontsize=54,
+                fontweight="bold", ha="right", va="top", zorder=11)
+        step = max(1, n // 10)
+        ax.set_xticks(range(0, n, step))
+        ax.set_xticklabels([x.strftime("%H:%M") for x in w.index.tz_convert(TEHRAN)[::step]], fontsize=9)
+        ax.set_xlim(-1, n + 14)
+        ax.set_ylim(lo - pad, hi + pad)
+        ax.grid(color="#EDE3B8")
+        for spn in ax.spines.values():
+            spn.set_color("#D9CB8C")
+        ax.set_title(f"⚠ {NAMES.get(self.sym, self.sym)} · {state} · {t.tz_convert(TEHRAN):%a %d %b %H:%M} Tehran",
+                     loc="left", fontweight="bold")
         plt.tight_layout()
         buf = io.BytesIO()
         fig.savefig(buf, format="png", facecolor=CHANGE_BG)

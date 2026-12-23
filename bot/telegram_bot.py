@@ -208,7 +208,23 @@ class Telegram:
                 g = with_rr(ev, rr)
                 self._send_pic(lambda g=g: watch.picture(g), watch.caption(g), "bias",
                                [c for c, r in to.items() if r == rr])
-        if STRUCT_CHANGE_PICS and cache.get("chg_m5") is not m5:   # ⚠️ ساختار عوض می‌شود → عکس (کاربر، ۱۶ دسامبر)
+        from .bias_alerts import ENGINE2
+        if STRUCT_CHANGE_PICS and ENGINE2 and watch.m1 is not None and len(watch.m1):   # قانون‌های تازه (۲۳ دسامبر)
+            evs, _ = watch.timeline(m5)
+            last = cache.get("e2_last")
+            if last is None:
+                cache["e2_last"] = evs[-1][0] if evs else now
+            else:
+                from .config import session_of
+                for ev in [e for e in evs if e[0] > last]:
+                    cache["e2_last"] = ev[0]
+                    if now - ev[0] > pd.Timedelta(minutes=10):
+                        continue
+                    print("bias engine2", watch.sym, ev[0], ev[1], ev[2], ev[3], flush=True)
+                    sess = session_of(ev[0]) if watch.sessions else "Weekend"
+                    to = [c for c in chats if self.wants(c, watch.sym, ev[0], sess)]
+                    self._send_pic(lambda ev=ev: watch.change2_picture(ev), watch.change_caption(), "bias change", to)
+        elif STRUCT_CHANGE_PICS and cache.get("chg_m5") is not m5:   # ⚠️ ساختار عوض می‌شود → عکس (کاربر، ۱۶ دسامبر)
             cache["chg_m5"] = m5
             st = watch.state_at(m5, now)
             ch = watch.change_of(st)

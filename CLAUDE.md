@@ -835,7 +835,7 @@ through its most extreme swing (channel / rectangle); break / fail need a close 
 lines use bars before the current one. Now 8.1/day (channel 851, triangle 714, rectangle 182). Sent the 3 redone
 pictures + 8 new random ones (`flag_pics.py u "<Tehran time>" …` picks the flag nearest a time).
 
-## USER'S NEW CONFIRMATION RULE after the M5 break (22–23 Dec, discussion, NOT coded yet)
+## USER'S NEW CONFIRMATION RULE after the M5 break (22–23 Dec) — IN THE BOT since 23 Dec (`bot/engine2.py`)
 User's complaint (22 Dec CHoCH picture): the picture drew the downtrend START (14:45 3595.24) instead of the last swing
 high before the lowest low (15:55 3592.01 — the engine HAD it as A; only the picture showed the start), and the engine
 thought BUY late (wick took it 17:35, close 17:50, BUY 17:55). User does NOT want A/B/C talk. Rule (sketch 23 Dec, 5min |
@@ -859,7 +859,17 @@ after the top, only if the second is LOWER (a falling channel) → SELL; close b
 a new WAIT needs an M5 close above max(swing, failed top). Uptrend = mirror (user: same both ways). TradingView 17–23 Dec
 gold: 86 changes (43 WAIT; 30 top, 6 middle low, 5 channel, 2 lowest low). 22 Dec gold WAIT 17:55 → BUY 17:58 ✓; Dow
 22 Dec WAIT 18:45 → SELL 19:05 channel broken (the bot's 19:36 BUY would not have come) ✓.
-Not yet in the bot; the user also chose the "M1 structure against → no signal" filter (earlier answer "both").
+**IN THE BOT since 23 Dec (user: "build what I said so far and deploy, I want to backtest"; DEPLOYED 23 Dec):**
+`bot/engine2.py` (`run(m5, m1, htf)` → events + first side; `bias_at`), `bias_alerts.ENGINE2 = True`:
+`BiasGapWatch.state_at` → `timeline(m5)` (cached per data) → bias +1 / −1 / 0 (WAIT) at time t; old engine kept as
+`state_old` (used when no M1 history, e.g. /tf with a trigger TF other than M1; ENGINE2 = False brings it back).
+Signals, 📊 statement, 💰, 📄 PDF all use it (replay ≈ 0.3 s instead of 4 s). ⚠️ pictures now come from the engine2
+events (`change2_picture`: last 90 M1 candles, cream background, WAIT = dashed last swing + top line, BUY/SELL = the
+level and the reason; to the chats that want the symbol at that time; only events ≤ 10 min old; the old C / CHoCH
+pictures are off while ENGINE2). TradingView week to 23 Dec: gold 344 signals (old 366), Dow 424 (old 432); Dow 22 Dec
+19:17 / 19:36 BUYs gone (SELLs instead), gold 22 Dec BUY 17:59 added.
+NOT done (user chose it earlier, then the new rules covered the Dow case): the "M1 structure against → no signal" filter.
+Open (user 23 Dec, "later"): where the stop goes after a WAIT (the M1 swing before it?).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
