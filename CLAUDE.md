@@ -844,6 +844,9 @@ horizontal line; price pulls back in a small falling M1 CHANNEL (= a flag) → W
 high → BUY; price BREAKS THE CHANNEL DOWN (close below the channel's lower, slanted line — user: "when it breaks the
 channel") → SELL (trend continues toward B). Uptrend = mirror. Replaces the fixed 5-min fake check. 22 Dec example:
 C high 17:46 3596.18, M1 swing low 17:49 3590.36, first M1 close above 3596.18 at 17:57 → BUY.
+User 23 Dec: "at the same time I watch that the M5 structure does not change again — we must keep updating": the M5
+engine keeps running every closed M5 candle and has PRIORITY; an M5 change (close below B, a new break, CHoCH) cancels
+the running M1 watch and starts again with the new levels.
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
