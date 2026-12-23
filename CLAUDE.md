@@ -847,6 +847,15 @@ C high 17:46 3596.18, M1 swing low 17:49 3590.36, first M1 close above 3596.18 a
 User 23 Dec: "at the same time I watch that the M5 structure does not change again — we must keep updating": the M5
 engine keeps running every closed M5 candle and has PRIORITY; an M5 change (close below B, a new break, CHoCH) cancels
 the running M1 watch and starts again with the new levels.
+User 23 Dec (angry): "I don't care about BOS / CHoCH at all, this nonsense keeps going wrong — name it whatever, these
+are MY rules" → no extra rule (no "close beyond the trend start"), no letters in what the user sees.
+**Coded as research only (`research/engine2.py` `run(m5, m1)`, `engine2_pic.py <from> <to> <out.png>`), NOT in the bot:**
+watched level = last M5 swing (3-candle) before the extreme; M5 CLOSE beyond it → WAIT, top = highest M1 high from the
+extreme to the end of that M5 candle (FIXED, the C line); M1 close above the top → BUY (trend flips, extreme = since the
+old extreme); M1 swing lows after the break, ≥ 2 of them make the channel's lower line, M1 close below it → SELL, then a
+new attempt needs an M5 close above max(swing, failed top); M5 new extreme during WAIT → SELL. TradingView 17–23 Dec:
+84 changes (42 WAIT; 34 ended by a close beyond the top, 7 by a channel break, 1 by an M5 new extreme). 22 Dec: WAIT
+17:55, BUY 17:58 (old engine 17:55). Sent pictures 22 Dec 15:30–18:30 and 18 Dec 13:50–15:10 (channel break → SELL).
 
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
