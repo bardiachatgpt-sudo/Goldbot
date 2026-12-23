@@ -835,6 +835,16 @@ through its most extreme swing (channel / rectangle); break / fail need a close 
 lines use bars before the current one. Now 8.1/day (channel 851, triangle 714, rectangle 182). Sent the 3 redone
 pictures + 8 new random ones (`flag_pics.py u "<Tehran time>" …` picks the flag nearest a time).
 
+## USER'S NEW CONFIRMATION RULE after the M5 break (22–23 Dec, discussion, NOT coded yet)
+User's complaint (22 Dec CHoCH picture): the picture drew the downtrend START (14:45 3595.24) instead of the last swing
+high before the lowest low (15:55 3592.01 — the engine HAD it as A; only the picture showed the start), and the engine
+thought BUY late (wick took it 17:35, close 17:50, BUY 17:55). User does NOT want A/B/C talk. Rule (sketch 23 Dec, 5min |
+1min): M5 downtrend, a candle breaks the last swing high before the lowest low (= C) → go to M1: the HIGH made at C =
+horizontal line; price pulls back in a small falling M1 CHANNEL (= a flag) → WAIT; an M1 candle CLOSES above the C
+high → BUY; price BREAKS THE CHANNEL DOWN (close below the channel's lower, slanted line — user: "when it breaks the
+channel") → SELL (trend continues toward B). Uptrend = mirror. Replaces the fixed 5-min fake check. 22 Dec example:
+C high 17:46 3596.18, M1 swing low 17:49 3590.36, first M1 close above 3596.18 at 17:57 → BUY.
+
 ## ATR-box range detector (research, 30 Nov) — the user LIKED it ("this structure is excellent")
 Not in the bot yet (details + numbers in HYPOTHESES.md, script scratchpad `range_m1_nice.py`). From each candle walk
 back while highest high − lowest low ≤ 3 × ATR14; ≥ 15 candles; height ≥ 1 ATR; price visited the top 20% and the
