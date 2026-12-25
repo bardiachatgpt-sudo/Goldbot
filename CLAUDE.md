@@ -816,6 +816,11 @@ now also runs in the ONLY_BIAS loop when `ote_chats` is not empty; Bitcoin OTE n
 (`/otestat`, `Telegram.ote_week` → `ote_alerts.week_text`: today + since Monday 00:00 Tehran, setups / entries / TP / SL /
 ±R at 1:1 + one line per trade; M15 800 + M1 8000 bars from TradingView; `today_trades(..., start=)`). /ote works again.
 TradingView week to Thu 24 Dec: 37 setups, 17 entries, 10 TP / 7 SL, +3R (no spread). **Deployed 25 Dec.**
+**Same day (user: "Dow Jones and Nasdaq too, and I want 1:2"):** `OTE_SYMS` = gold, US30, NAS100 (one `OteWatch` each,
+pipette per symbol via `gap.pip`, `scan(..., pip=)`); every signal shows TP 1:1 AND TP 1:2 (`tp2`); the statement
+shows today / week at 1:1 and 1:2 per symbol and each trade "✅ / ❌" for both. Week to Thu 24 Dec (TradingView, no
+spread): gold 17 entries 1:1 +3R / 1:2 −2R; Dow 15, +9R / +15R; Nasdaq 14, 0R / −5R. OTE was only ever backtested on
+gold (11 months); Dow / Nasdaq not tested. **On the branch, NOT deployed yet** (no explicit "deploy" in that message).
 Also 23–25 Dec (research only, NOT in the bot): `research/engine3.py` = engine2 + correction/range WAIT + guard + sweep;
 11-month test in GOLD_FINDINGS (all negative; the M1 gap trigger is the problem).
 
