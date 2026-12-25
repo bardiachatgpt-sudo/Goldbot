@@ -396,3 +396,7 @@ Totals of 4 weeks (trades · 1:1 · 1:2 · half at 1R + rest BE→2R):
 | D = C and M15 in correction | 108 · +20 · +3 · +14 | 92 · +26 · +34 · +28.5 | 95 · +13 · +19 · +15 |
 Weeks: gold B −6/−8/+21/−5 (one good week), C +5/−3/+14/+2, A +6/+1/+3/+1. All positive except plain M5 on gold.
 Spread not included: M5 stops are ~1/2 of M15 → spread costs ~2× more per trade.
+**Account sim (user 25 Dec: Dow/Nasdaq have no spread; gold spread 0.2–0.3$; $1000, 0.5% risk, compounding, 30 Nov → 24 Dec):**
+best mix on this month (in-sample choice!) = gold A+C at 1:1, Dow A+C at 1:2, Nasdaq A+C at 1:2: 630 trades → $1,735
+(gold spread 0.2) / $1,680 (0.3), max DD ~8%, weeks $1,225 → 1,335 → 1,447 → 1,735. Gold A only (+ Dow/Nasdaq A+C 1:2):
+493 trades → $1,661 / $1,649. Gold C at 1:2 loses after spread; gold all M5 (A+B+C) loses after spread.
