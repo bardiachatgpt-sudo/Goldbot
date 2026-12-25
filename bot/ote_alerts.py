@@ -48,7 +48,7 @@ def _geo(d, t, h, L0, H, li, fi, hk):
                 high_t=t[hk], leg_high=round(d * H, 2))
 
 
-def scan(m15, max_bars=MAX_BARS, sessions=True):
+def scan(m15, max_bars=MAX_BARS, sessions=True, pip=PIP):
     """کندل‌های بسته‌شده‌ی M15 (ستون‌های Open/High/Low/Close، اندیس = شروع کندل، UTC) → برای هر سمت، ستاپ در انتظار
     یا None، و لیست ستاپ‌های لغوشده با دلیل. فقط گذشته: تصمیم هر کندل فقط با کندل‌های بسته‌شده تا خودش."""
     out, cancelled, filled = {}, [], []
@@ -72,9 +72,9 @@ def scan(m15, max_bars=MAX_BARS, sessions=True):
                     cancelled.append(dict(side=d, mss=t[k0], why=f"not filled within {max_bars} candles"))
                     pend = None
                 elif l[k] <= H - OTE * (H - L0) and not off[k]:      # پر شد (مثل بک‌تست)؛ این سمت آزاد می‌شود
-                    E = H - OTE * (H - L0); R = E - (L0 - PIP)
+                    E = H - OTE * (H - L0); R = E - (L0 - pip)
                     filled.append(dict(side=d, mss=t[k0], bars=k - k0, last=t[k - 1], entry=round(d * E, 2),
-                                       sl=round(d * (L0 - PIP), 2), tp=round(d * (E + R), 2), risk=round(R, 2),
+                                       sl=round(d * (L0 - pip), 2), tp=round(d * (E + R), 2), tp2=round(d * (E + 2 * R), 2), risk=round(R, 2),
                                        **_geo(d, t, h, L0, H, li, fi, hk)))
                     pend = None
                 else:
@@ -89,10 +89,10 @@ def scan(m15, max_bars=MAX_BARS, sessions=True):
         if pend is not None:
             L0, H, k0, li, fi, hk = pend
             E = H - OTE * (H - L0)
-            S = L0 - PIP
+            S = L0 - pip
             R = E - S
             out[d] = dict(side=d, mss=t[k0], bars=n - 1 - k0, last=t[-1],
-                          entry=round(d * E, 2), sl=round(d * S, 2), tp=round(d * (E + R), 2), risk=round(R, 2),
+                          entry=round(d * E, 2), sl=round(d * S, 2), tp=round(d * (E + R), 2), tp2=round(d * (E + 2 * R), 2), risk=round(R, 2),
                           expires=t[k0] + pd.Timedelta(minutes=15 * (max_bars + 1)),
                           **_geo(d, t, h, L0, H, li, fi, hk))
     return out, cancelled, filled
@@ -103,6 +103,8 @@ class OteWatch:
 
     def __init__(self, sym="XAUUSD", sessions=True, persist=True):
         self.sym = sym
+        from .gap import pip as _pip
+        self.pip = _pip(sym)
         self.sessions = sessions         # False = بدون فیلتر سشن (بیت‌کوین، کاربر ۶ دسامبر)
         self.state = {}                  # (side, mss) → {"entry": سطح اعلام‌شده، "done": پر شد/لغو}
         self.started = False
@@ -115,7 +117,7 @@ class OteWatch:
         events = []
         if m15 is None or len(m15) < 10:
             return events
-        armed, cancelled, filled = scan(m15, sessions=self.sessions)
+        armed, cancelled, filled = scan(m15, sessions=self.sessions, pip=self.pip)
         for fx in filled:                # پر شدن روی کندل ۱۵ دقیقه‌ی بسته که با M1 دیده نشده بود
             st = self.state.get((fx["side"], fx["mss"]))
             if st and not st["done"]:
@@ -160,7 +162,7 @@ class OteWatch:
                     _save_seen(self.sym, self.seen, now)
                 events.append(("ready", s))
             elif abs(s["entry"] - st["entry"]) >= max(1.0, 0.25 * st["risk"]):   # فقط جابه‌جایی محسوس (کم‌حرفی)
-                self.state[key].update(entry=s["entry"], sl=s["sl"], tp=s["tp"], risk=s["risk"])
+                self.state[key].update(entry=s["entry"], sl=s["sl"], tp=s["tp"], tp2=s["tp2"], risk=s["risk"])
                 events.append(("moved", s))
         self.started = True
         for kind, ev in events:                                   # لاگ Render برای عیب‌یابی (کاربر ۷ دسامبر: ۲۰ آماده‌باش در ۲ دقیقه)
@@ -172,21 +174,22 @@ class OteWatch:
     def caption(self, kind, ev, now=None):
         now = now or pd.Timestamp.now(tz="UTC")
         side = "🟢 BUY" if ev["side"] > 0 else "🔴 SELL"
+        sym = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(self.sym, self.sym)
         tm = f"{now.tz_convert(TEHRAN):%a %d %b %H:%M} Tehran"
         if kind == "cancel":
-            return (f"❌ OTE · CANCELLED · {side} · {self.sym} M15 (entry was {ev['entry']:.2f})\n"
+            return (f"❌ OTE · CANCELLED · {side} · {sym} M15 (entry was {ev['entry']:.2f})\n"
                     f"Reason: {ev['why']}.\n🕒 {tm}")
         lvl = f"📍 Entry ({'buy' if ev['side'] > 0 else 'sell'} limit): {ev['entry']:.2f}\n" \
-              f"🛑 SL: {ev['sl']:.2f}\n🎯 TP (1:1): {ev['tp']:.2f}   (risk ${ev['risk']:.2f})"
+              f"🛑 SL: {ev['sl']:.2f}\n🎯 TP 1:1: {ev['tp']:.2f}   ·   TP 1:2: {ev['tp2']:.2f}   (risk {ev['risk']:.2f})"
         if kind == "ready":
-            return (f"⏳ OTE · GET READY · {side} · {self.sym} M15\n{lvl}\n"
+            return (f"⏳ OTE · GET READY · {side} · {sym} M15\n{lvl}\n"
                     f"⌛ Valid until {ev['expires'].tz_convert(TEHRAN):%H:%M} Tehran; the entry moves "
                     f"{'up' if ev['side'] > 0 else 'down'} if price makes a new {'high' if ev['side'] > 0 else 'low'}.\n"
                     f"🕒 {tm}")
         if kind == "moved":
-            return f"🔄 OTE · LEVEL MOVED · {side} · {self.sym} M15\n{lvl}\n🕒 {tm}"
+            return f"🔄 OTE · LEVEL MOVED · {side} · {sym} M15\n{lvl}\n🕒 {tm}"
         if kind == "entry":
-            return f"✅ OTE · ENTRY · {side} · {self.sym} M15\nPrice reached the entry.\n{lvl}\n🕒 {tm}"
+            return f"✅ OTE · ENTRY · {side} · {sym} M15\nPrice reached the entry.\n{lvl}\n🕒 {tm}"
         return f"OTE · {side}\n{lvl}"
 
 
@@ -269,14 +272,14 @@ def picture(m15, ev, title, m1=None, end=None, marks=()):
     return buf.getvalue()
 
 
-def today_trades(m15, m1, now=None, start=None):
+def today_trades(m15, m1, now=None, start=None, pip=PIP):
     """OTE طلا از ساعت ۰۰:۰۰ تهران امروز تا الان (کاربر، ۷ دسامبر: «یک دکمه که بگوید امروز چند ورود، چند TP، چند SL»).
     از روی کندل‌ها دوباره حساب می‌شود (نه از پیام‌های فرستاده‌شده)، پس با ری‌استارت ربات هم درست است.
     ورود = لمس سطح روی M1 (مثل پیام ✅)؛ بعد از ورود اولین برخورد به TP یا SL روی M1؛ کندلی که هر دو را بزند = SL؛
     در دقیقه‌ی ورود فقط SL حساب می‌شود. همه‌ی ستاپ‌ها (مثل پیام‌های ربات)، نه «یک معامله در هر زمان»."""
     now = now or pd.Timestamp.now(tz="UTC")
     day0 = start if start is not None else now.tz_convert(TEHRAN).normalize().tz_convert("UTC")
-    armed, cancelled, filled = scan(m15)
+    armed, cancelled, filled = scan(m15, pip=pip)
     setups = {(x["side"], x["mss"]) for x in list(filled) + list(cancelled) + list(armed.values()) if x["mss"] >= day0
               and session_of(x["mss"] + pd.Timedelta(minutes=15)) != "Off"}   # مثل ربات: در Off اعلام نمی‌شود
     trades = []
@@ -291,17 +294,20 @@ def today_trades(m15, m1, now=None, start=None):
         t0 = hit.index[0]
         if t0 < day0:
             continue
-        res, t1 = "open", None
-        for t, r in m1[m1.index >= t0].iterrows():
-            sl = r.Low <= s["sl"] if d > 0 else r.High >= s["sl"]
-            tp = r.High >= s["tp"] if d > 0 else r.Low <= s["tp"]
-            if sl:
-                res, t1 = "SL", t
-                break
-            if tp and t > t0:
-                res, t1 = "TP", t
-                break
-        trades.append(dict(s, entry_t=t0, result=res, exit_t=t1))
+        out = {}
+        for key, tpv in (("", s["tp"]), ("2", s["tp2"])):
+            res, t1 = "open", None
+            for t, r in m1[m1.index >= t0].iterrows():
+                sl = r.Low <= s["sl"] if d > 0 else r.High >= s["sl"]
+                tp = r.High >= tpv if d > 0 else r.Low <= tpv
+                if sl:
+                    res, t1 = "SL", t
+                    break
+                if tp and t > t0:
+                    res, t1 = "TP", t
+                    break
+            out["result" + key], out["exit_t" + key] = res, t1
+        trades.append(dict(s, entry_t=t0, **out))
     trades.sort(key=lambda x: x["entry_t"])
     return setups, trades
 
@@ -327,31 +333,35 @@ def today_text(m15, m1, sym="XAUUSD", now=None):
 
 
 def week_text(m15, m1, sym="XAUUSD", now=None):
-    """📊 OTE statement (user 25 Dec): today since 00:00 Tehran and this week since Monday 00:00 Tehran, 1:1,
+    """📊 OTE statement (user 25 Dec): today since 00:00 Tehran and this week since Monday 00:00 Tehran, at 1:1 AND 1:2,
     recomputed from the candles with the same rules as the live OTE signals (research/ote2.py, MAX_BARS 10)."""
+    from .gap import pip as _pip
     now = now or pd.Timestamp.now(tz="UTC")
     loc = now.tz_convert(TEHRAN).normalize()
     day0 = loc.tz_convert("UTC")
     week0 = (loc - pd.Timedelta(days=loc.weekday())).tz_convert("UTC")
     first = max(m1.index[0], m15.index[min(30, len(m15) - 1)])
-    out = [f"📊 OTE statement · {sym} M15 · TP 1:1 · no spread"]
-    for name, t0 in (("Today (since 00:00 Tehran)", day0), ("This week (since Monday 00:00 Tehran)", week0)):
-        setups, trades = today_trades(m15, m1, now, start=t0)
-        n_tp = sum(t["result"] == "TP" for t in trades)
-        n_sl = sum(t["result"] == "SL" for t in trades)
-        n_op = sum(t["result"] == "open" for t in trades)
-        out += ["", f"🗓 {name}", f"⏳ Setups: {len(setups)}   📍 Entries: {len(trades)}",
-                f"✅ TP: {n_tp}   ❌ SL: {n_sl}   ⏸ Open: {n_op}   💰 {n_tp - n_sl:+d}R"]
+    name = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(sym, sym)
+    nd = 2
+    out = [f"📊 OTE statement · {name} M15 · no spread"]
+    trades_w = []
+    for lab, t0 in (("Today (since 00:00 Tehran)", day0), ("This week (since Monday 00:00 Tehran)", week0)):
+        setups, trades = today_trades(m15, m1, now, start=t0, pip=_pip(sym))
+        trades_w = trades
+        out += ["", f"🗓 {lab}", f"⏳ Setups: {len(setups)}   📍 Entries: {len(trades)}"]
+        for key, rr in (("", 1), ("2", 2)):
+            tp = sum(t["result" + key] == "TP" for t in trades)
+            sl = sum(t["result" + key] == "SL" for t in trades)
+            op = sum(t["result" + key] == "open" for t in trades)
+            out.append(f"1:{rr} → ✅ TP {tp}   ❌ SL {sl}   ⏸ open {op}   💰 {rr * tp - sl:+d}R")
         if t0 < first:
             out.append(f"(data only from {first.tz_convert(TEHRAN):%a %d %b %H:%M} Tehran)")
-    setups, trades = today_trades(m15, m1, now, start=week0)
-    if trades:
-        out += ["", "Trades this week (Tehran):"]
-        for t in trades:
-            mark = {"TP": "✅ TP", "SL": "❌ SL", "open": "⏸ open"}[t["result"]]
-            ex = f" {t['exit_t'].tz_convert(TEHRAN):%H:%M}" if t["exit_t"] is not None else ""
+    mk = {"TP": "✅", "SL": "❌", "open": "⏸"}
+    if trades_w:
+        out += ["", "Trades this week (Tehran) · result at 1:1 / 1:2:"]
+        for t in trades_w:
             out.append(f"{t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M} {'BUY ' if t['side'] > 0 else 'SELL'} "
-                       f"{t['entry']:.2f} SL {t['sl']:.2f} TP {t['tp']:.2f} → {mark}{ex}")
+                       f"{t['entry']:.{nd}f} SL {t['sl']:.{nd}f} → {mk[t['result']]} / {mk[t['result2']]}")
     out.append("(all signals counted, also overlapping ones; not in the Off session; TP/SL from 1-min candles, "
                "a candle touching both = SL)")
     return "\n".join(out)
