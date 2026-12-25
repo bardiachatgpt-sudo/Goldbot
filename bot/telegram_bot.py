@@ -29,7 +29,13 @@ MENU_SETTINGS = "⚙️ Settings"
 MENU_ACCOUNT = "💰 My account this week"
 MENU_PDF = "📄 Trades PDF"
 MENU_OTE_STAT = "📊 OTE statement"
+MENU_OTE_PDF = "📄 OTE PDF"
 OTE_SYMS = ("XAUUSD", "US30", "NAS100")
+
+
+def pd_now():
+    import pandas as pd
+    return pd.Timestamp.now(tz="Asia/Tehran")
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
 DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
@@ -76,7 +82,8 @@ BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction
              "📄 Trades PDF — every trade of this week for one pair: table + one picture per trade.\n"
              "💰 My account this week — what your amount (default $1000, send any number) on Monday would be now: each pair alone and all together.\n"
              "🎯 OTE signals — gold, Dow, Nasdaq 15-min OTE (limit at 70.5% of the leg, SL beyond the leg, TP 1:1 and 1:2): get ready / entry / cancelled, text only.\n"
-             "📊 OTE statement — OTE setups, entries, TP and SL today and since Monday, at 1:1 and 1:2, for each pair.")
+             "📊 OTE statement — OTE setups, entries, TP and SL today and since Monday, at 1:1 and 1:2, for each pair.\n"
+             "📄 OTE PDF — every OTE trade of this week for one pair: table + one picture per trade.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -119,7 +126,8 @@ class Telegram:
             kb.add(types.KeyboardButton(MENU_BIAS))
             kb.row(types.KeyboardButton(MENU_STATEMENT), types.KeyboardButton(MENU_SETTINGS))
             kb.row(types.KeyboardButton(MENU_ACCOUNT), types.KeyboardButton(MENU_PDF))
-            kb.row(types.KeyboardButton(MENU_OTE), types.KeyboardButton(MENU_OTE_STAT))   # OTE M15 طلا (کاربر، ۲۵ دسامبر)
+            kb.row(types.KeyboardButton(MENU_OTE), types.KeyboardButton(MENU_OTE_STAT),   # OTE (کاربر، ۲۵ دسامبر)
+                   types.KeyboardButton(MENU_OTE_PDF))
             return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
@@ -776,6 +784,35 @@ class Telegram:
                     txt = txt[cut:].lstrip("\n")
         threading.Thread(target=run, daemon=True).start()
 
+    def ote_pdf_menu(self, chat_id):
+        kb = types.InlineKeyboardMarkup()
+        kb.row(*[types.InlineKeyboardButton(SYM_LABEL.get(x, x), callback_data=f"otepdf:{x}") for x in OTE_SYMS])
+        self.bot.send_message(chat_id, "📄 OTE PDF — which one? Every OTE trade since Monday 00:00 Tehran (wins and "
+                              "losses): table with 1:1 and 1:2 results + one picture per trade.", reply_markup=kb)
+
+    def ote_pdf(self, chat_id, sym):
+        def run():
+            from .data import get_closed_candles
+            from .ote_alerts import week_pdf
+            name = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(sym, sym)
+            try:
+                self.bot.send_message(chat_id, f"⏳ {name} OTE PDF… (about a minute)")
+                m15 = get_closed_candles(sym, 800, 50, interval="15", timeout=30)
+                m1 = get_closed_candles(sym, 8000, 100, interval="1", timeout=60)
+                if m15 is None or m1 is None:
+                    raise RuntimeError("no data")
+                data, n = week_pdf(m15, m1, sym)
+                bio = io.BytesIO(data)
+                bio.name = f"OTE_{name.replace(' ', '_')}_week_{pd_now():%Y-%m-%d}.pdf"
+                self.bot.send_document(chat_id, bio, caption=f"📄 OTE · {name} · {n} trades this week")
+            except Exception as e:
+                print("ote pdf error:", sym, e)
+                try:
+                    self.bot.send_message(chat_id, "⚠️ OTE PDF error, try again in a minute.")
+                except Exception:
+                    pass
+        threading.Thread(target=run, daemon=True).start()
+
     def ote_tick(self, watch, cache, m1=None):
         """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""
         """OTE ۱۵ دقیقه: کندل‌های M15 فقط وقتی کندل تازه‌ای بسته شده (یا هر ۲ دقیقه تا برسد) گرفته می‌شوند."""
@@ -1404,6 +1441,10 @@ class Telegram:
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["otepdf"])
+        def on_otepdf(m):
+            self.ote_pdf_menu(m.chat.id)
+
         @bot.message_handler(commands=["otestat"])
         def on_otestat(m):
             self.ote_week(m.chat.id)
@@ -1430,7 +1471,11 @@ class Telegram:
             if ONLY_BIAS:
                 txt = (m.text or "").strip()
                 if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS, MENU_ACCOUNT, MENU_PDF, MENU_OTE,
-                               MENU_OTE_STAT) and self.take_typed(m.chat.id, txt):
+                               MENU_OTE_STAT, MENU_OTE_PDF) and self.take_typed(m.chat.id, txt):
+                    return
+                if txt == MENU_OTE_PDF:
+                    self.awaiting.pop(m.chat.id, None)
+                    self.ote_pdf_menu(m.chat.id)
                     return
                 self.awaiting.pop(m.chat.id, None)
                 if txt == MENU_OTE:
@@ -1478,6 +1523,11 @@ class Telegram:
             if c.data.startswith("set:"):
                 self.on_settings_button(c)
                 return
+            if c.data.startswith("otepdf:"):
+                bot.answer_callback_query(c.id, "⏳")
+                if c.data[7:] in OTE_SYMS:
+                    self.ote_pdf(c.message.chat.id, c.data[7:])
+                return
             if c.data.startswith("pdf:"):
                 bot.answer_callback_query(c.id, "⏳")
                 if c.data[4:] in BIAS_SYMS:
@@ -1514,7 +1564,8 @@ class Telegram:
                                       types.BotCommand("hours", "🕒 Signal hours (Tehran), e.g. gold 15:30-17:30"),
                                       types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47"),
                                       types.BotCommand("ote", "🎯 OTE signals on/off (gold, Dow, Nasdaq)"),
-                                      types.BotCommand("otestat", "📊 OTE statement: today + this week")
+                                      types.BotCommand("otestat", "📊 OTE statement: today + this week"),
+                                      types.BotCommand("otepdf", "📄 OTE PDF of this week")
                                       ] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),

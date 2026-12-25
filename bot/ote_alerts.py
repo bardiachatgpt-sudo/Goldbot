@@ -196,7 +196,7 @@ class OteWatch:
 BG, UP_FACE, DOWN_FACE, EDGE = "#F4F6F9", "#FFFFFF", "#111111", "#111111"
 
 
-def picture(m15, ev, title, m1=None, end=None, marks=()):
+def picture(m15, ev, title, m1=None, end=None, marks=(), tp_label="TP 1:1"):
     """عکس OTE روی کندل‌های ۱۵ دقیقه (کاربر، ۶ دسامبر: «توی ربات باید عکس بده»): سوئینگ (سقف فرکتال) و کندل MSS،
     خط لِگ از کف تا سقف، و سطح‌های ورود ۷۰.۵٪ / استاپ / تارگت. کندل در حال تشکیل از M1 ساخته می‌شود (اگر باشد)."""
     import io
@@ -246,7 +246,7 @@ def picture(m15, ev, title, m1=None, end=None, marks=()):
     ax.annotate(f"leg {'high' if buy else 'low'}", (xh, ev["leg_high"]), xytext=(0, 10 if buy else -14),
                 textcoords="offset points", ha="center", fontsize=8.5, color="#9333EA", zorder=8)
     for y, col, lab in ((ev["leg_high"], "#C4C9D2", ""), (ev["entry"], "#2563EB", f"Entry 70.5%  {ev['entry']:.2f}"),
-                        (ev["sl"], "#DC2626", f"SL  {ev['sl']:.2f}"), (ev["tp"], "#16A34A", f"TP 1:1  {ev['tp']:.2f}")):
+                        (ev["sl"], "#DC2626", f"SL  {ev['sl']:.2f}"), (ev["tp"], "#16A34A", f"{tp_label}  {ev['tp']:.2f}")):
         strong = bool(lab)
         ax.plot([min(xl, xh), right], [y, y], color=col, lw=1.8 if strong else 0.9, zorder=4)
         if strong:
@@ -365,6 +365,89 @@ def week_text(m15, m1, sym="XAUUSD", now=None):
     out.append("(all signals counted, also overlapping ones; not in the Off session; TP/SL from 1-min candles, "
                "a candle touching both = SL)")
     return "\n".join(out)
+
+
+OTE_RR = {"XAUUSD": 1, "US30": 2, "NAS100": 2}       # gold 1:1, Dow / Nasdaq 1:2 (best in the tests, 25 Dec)
+
+
+def week_pdf(m15, m1, sym="XAUUSD", now=None):
+    """📄 OTE PDF (user 25 Dec): every OTE trade since Monday 00:00 Tehran, wins and losses: page 1 = summary + table
+    (1:1 and 1:2 results), then one page per trade (M15 picture with entry / SL / TP at the symbol's RR and the exit)."""
+    import io
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    from .gap import pip as _pip
+    now = now or pd.Timestamp.now(tz="UTC")
+    loc = now.tz_convert(TEHRAN).normalize()
+    week0 = (loc - pd.Timedelta(days=loc.weekday())).tz_convert("UTC")
+    setups, trades = today_trades(m15, m1, now, start=week0, pip=_pip(sym))
+    name = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(sym, sym)
+    rr = OTE_RR.get(sym, 1)
+    key = "" if rr == 1 else "2"
+    nd = 2
+    def stats(k, r):
+        tp = sum(t["result" + k] == "TP" for t in trades); sl = sum(t["result" + k] == "SL" for t in trades)
+        return tp, sl, sum(t["result" + k] == "open" for t in trades), r * tp - sl
+    buf = io.BytesIO()
+    with PdfPages(buf) as pdf:
+        rows = [[str(i), f"{t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M}", "BUY" if t["side"] > 0 else "SELL",
+                 f"{t['entry']:.{nd}f}", f"{t['sl']:.{nd}f}", f"{t['tp']:.{nd}f}", f"{t['tp2']:.{nd}f}",
+                 t["result"], t["result2"]] for i, t in enumerate(trades, 1)]
+        per = 34
+        for p0 in range(0, max(1, len(rows)), per):
+            fig = plt.figure(figsize=(8.27, 11.69))
+            if p0 == 0:
+                a1, a2 = stats("", 1), stats("2", 2)
+                txt = (f"OTE M15 · {name} · since Monday {week0.tz_convert(TEHRAN):%d %b} 00:00 Tehran → "
+                       f"{now.tz_convert(TEHRAN):%a %d %b %H:%M}\n"
+                       f"Setups {len(setups)} · entries {len(trades)} · no spread\n"
+                       f"1:1 → TP {a1[0]} · SL {a1[1]} · open {a1[2]} · {a1[3]:+d}R\n"
+                       f"1:2 → TP {a2[0]} · SL {a2[1]} · open {a2[2]} · {a2[3]:+d}R\n"
+                       f"Pictures below use 1:{rr} ({'gold' if rr == 1 else 'index'} default)")
+                fig.text(0.06, 0.95, txt, va="top", fontsize=10, family="monospace")
+                top = 0.80
+            else:
+                top = 0.95
+            chunk = rows[p0:p0 + per]
+            if chunk:
+                ax = fig.add_axes([0.04, 0.03, 0.92, top - 0.03]); ax.axis("off")
+                tb = ax.table(cellText=chunk, colLabels=["#", "entry (Tehran)", "side", "entry", "SL", "TP 1:1",
+                                                         "TP 1:2", "1:1", "1:2"], loc="upper center", cellLoc="center")
+                tb.auto_set_font_size(False); tb.set_fontsize(7.5); tb.scale(1, 1.25)
+                for (r_, c_), cell in tb.get_celld().items():
+                    if r_ > 0 and c_ >= 7:
+                        v = cell.get_text().get_text()
+                        cell.set_facecolor({"TP": "#DCFCE7", "SL": "#FEE2E2"}.get(v, "#F3F4F6"))
+            elif p0 == 0:
+                fig.text(0.06, 0.7, "No OTE trades this week yet.", fontsize=12)
+            pdf.savefig(fig); plt.close(fig)
+        for i, t in enumerate(trades, 1):
+            res, xt = t["result" + key], t["exit_t" + key]
+            ev = dict(t, tp=t["tp" if rr == 1 else "tp2"])
+            side = "BUY" if t["side"] > 0 else "SELL"
+            lab = {"TP": "TP hit ✓", "SL": "SL hit ✗", "open": "open"}[res]
+            marks = [(t["entry_t"], t["entry"], "#2563EB", "entry")]
+            if xt is not None:
+                marks.append((xt, ev["tp"] if res == "TP" else t["sl"], "#16A34A" if res == "TP" else "#DC2626", lab))
+            try:
+                png = picture(m15, ev, f"#{i} · {name} M15 · {side} · {t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M} "
+                              f"Tehran · 1:{rr} {res}", m1, end=xt if xt is not None else now, marks=marks,
+                              tp_label=f"TP 1:{rr}")
+                from PIL import Image
+                im = Image.open(io.BytesIO(png)).convert("RGB")
+                im = im.resize((im.width * 2 // 3, im.height * 2 // 3), Image.LANCZOS)
+                import numpy as _np
+                img = _np.asarray(im)
+                fig = plt.figure(figsize=(11.69, 8.27))
+                ax = fig.add_axes([0, 0.06, 1, 0.94]); ax.imshow(img); ax.axis("off")
+                fig.text(0.03, 0.02, f"#{i} {side} · entry {t['entry']:.{nd}f} · SL {t['sl']:.{nd}f} · TP 1:{rr} "
+                         f"{ev['tp']:.{nd}f} · result 1:1 {t['result']} / 1:2 {t['result2']}", fontsize=10)
+                pdf.savefig(fig); plt.close(fig)
+            except Exception as e:
+                print("ote pdf picture error:", e)
+    return buf.getvalue(), len(trades)
 
 
 def loser_pictures(m15, m1, trades):
