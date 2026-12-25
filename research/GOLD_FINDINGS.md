@@ -433,3 +433,8 @@ Nasdaq (88): leg high / 2R / 1.5R ≈ $1,100–1,110 vs 1R $1,082. No clear winn
 | live: gaps after the spike is known (next M5 bar) | 16 · 38% · −4R / +2R | 31 · 32% · −11R / −9R | 19 · 47% · −1R / −1R |
 The spike is only known after 2+ strong M5 bars closed; the gaps that make money are inside those bars → look-ahead.
 Once the spike is visible, the next gaps lose (the move is mostly done). No edge live.
+**What comes before an M5 spike (`research/spike_pre.py`, gold 11 months broker, 1,551 spikes = 7.2/day, base 2.5% of M5 bars start one):**
+time (Tehran) 03:30 / 04:30 / 09:00 ≈ 2.5× base, 15:30–16:00 (US data) 1.6–1.8×; previous hour's range / ATR in the
+tightest fifth 1.44× (widest 0.8×); low ATR vs the day 1.17×; the start bar breaks the 2-hour range in 37% of spikes
+(vs 21% of all bars). After the spike ends, the next 30 min go AGAINST it 59% (median −0.4 ATR). Even the best signs
+give only ~3.6% vs 2.5% → a spike cannot be predicted well; tightness + session open is the only clear hint.
