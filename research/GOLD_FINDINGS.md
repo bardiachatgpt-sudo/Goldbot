@@ -426,3 +426,10 @@ fib −62%, each also with SL → entry after 1R. Gold, $1000 at 0.5%:
   fib −62% (≈4.5R) +235R 23% win $3,042 (10/11); 0.75R +205R; 0.5R +159R. → keep 1:1 on gold (same money, steadiest).
 Dow (81 trades): best fib 88.6% stop + leg-high target + BE ($1,154) vs now 1R $1,110 — too few trades to choose.
 Nasdaq (88): leg high / 2R / 1.5R ≈ $1,100–1,110 vs 1R $1,082. No clear winner on the indices.
+
+## 25 Dec: M1 gap inside an M5 SPIKE (`research/spike_gap.py`, `bot/phases.spikes` on M5 from M1, TradingView 21–24 Dec, bot gap entry + M1 swing stop, no Off, no spread)
+| | gold 1:1 / 1:2 | Dow | Nasdaq |
+| hindsight: gap inside the spike bars, same side | 30 · 63% · +8R / +21R | 50 · 66% · +16R / +12R | 28 · 75% · +14R / +18R |
+| live: gaps after the spike is known (next M5 bar) | 16 · 38% · −4R / +2R | 31 · 32% · −11R / −9R | 19 · 47% · −1R / −1R |
+The spike is only known after 2+ strong M5 bars closed; the gaps that make money are inside those bars → look-ahead.
+Once the spike is visible, the next gaps lose (the move is mostly done). No edge live.
