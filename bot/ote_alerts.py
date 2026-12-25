@@ -273,7 +273,7 @@ def picture(m15, ev, title, m1=None, end=None, marks=(), tp_label="TP 1:1"):
     return buf.getvalue()
 
 
-def today_trades(m15, m1, now=None, start=None, pip=PIP, rrs=(1, 2)):
+def today_trades(m15, m1, now=None, start=None, pip=PIP, rrs=(1, 2), tf=15):
     """OTE طلا از ساعت ۰۰:۰۰ تهران امروز تا الان (کاربر، ۷ دسامبر: «یک دکمه که بگوید امروز چند ورود، چند TP، چند SL»).
     از روی کندل‌ها دوباره حساب می‌شود (نه از پیام‌های فرستاده‌شده)، پس با ری‌استارت ربات هم درست است.
     ورود = لمس سطح روی M1 (مثل پیام ✅)؛ بعد از ورود اولین برخورد به TP یا SL روی M1؛ کندلی که هر دو را بزند = SL؛
@@ -282,10 +282,10 @@ def today_trades(m15, m1, now=None, start=None, pip=PIP, rrs=(1, 2)):
     day0 = start if start is not None else now.tz_convert(TEHRAN).normalize().tz_convert("UTC")
     armed, cancelled, filled = scan(m15, pip=pip)
     setups = {(x["side"], x["mss"]) for x in list(filled) + list(cancelled) + list(armed.values()) if x["mss"] >= day0
-              and session_of(x["mss"] + pd.Timedelta(minutes=15)) != "Off"}   # مثل ربات: در Off اعلام نمی‌شود
+              and session_of(x["mss"] + pd.Timedelta(minutes=tf)) != "Off"}   # مثل ربات: در Off اعلام نمی‌شود
     trades = []
-    cands = [(fx, fx["last"] + pd.Timedelta(minutes=15), fx["last"] + pd.Timedelta(minutes=30)) for fx in filled]
-    cands += [(s, s["last"] + pd.Timedelta(minutes=15), now) for s in armed.values()]
+    cands = [(fx, fx["last"] + pd.Timedelta(minutes=tf), fx["last"] + pd.Timedelta(minutes=2 * tf)) for fx in filled]
+    cands += [(s, s["last"] + pd.Timedelta(minutes=tf), now) for s in armed.values()]
     for s, a, b in cands:
         d = s["side"]
         w = m1[(m1.index >= a) & (m1.index < b)]

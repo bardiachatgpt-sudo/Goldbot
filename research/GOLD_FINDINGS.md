@@ -452,3 +452,16 @@ rounded prices to 2 decimals (all FX trades had stop 0) → now 6 decimals (gold
 User 25 Dec: real spread on these is 4–5 pipettes (0.4–0.5 pip). Recomputed (same 4 weeks, 4p / 5p): EURUSD 1:1 +15 / +11R,
 1:2 −6 / −10R, 1:3 −2 / −6R; GBPUSD 1:1 +9 / +7R, 1:2 +5 / +3R, 1:3 −3 / −5R; USDJPY 1:1 +9 / +7R, 1:2 +12 / +10R,
 1:3 +3 / +1R. → 1:1 stays positive on all three (JPY best at 1:2); 1:3 ≈ 0. Still only 4 weeks.
+
+## OTE on M5 signals vs M15 (25 Dec, user: "what if we run the same signal system on 5 minutes?")
+`today_trades(..., tf=5)`, this week only (21–25 Dec, TradingView, M1 exits, every signal, spread gold 0.2, FX 5p,
+indices 0). 1:1 / 1:2 / 1:3 after spread:
+| sym | M15 entries · R | M5 entries · R |
+| gold | 17 · +2 / −3 / +2 | 51 · −5 / −10 / −11 |
+| Dow | 13 · +9 / +14 / +7 | 52 · +8 / +20 / +20 |
+| Nasdaq | 12 · 0 / −6 / −4 | 32 · −2 / +4 / +13 |
+| EURUSD | 20 · +6 / +1 / +5 | 63 · −12 / −13 / −15 |
+| GBPUSD | 19 · +1 / +6 / +3 | 47 · −1 / +6 / +3 |
+| USDJPY | 16 · +4 / +9 / +2 | 64 · −11 / −9 / −9 |
+M5 = ~3× the signals, half the stop, lower win rate; worse on gold / EUR / JPY this week, better on Dow (and Nasdaq at
+1:3). Gold 11 months (broker, earlier): M5 +134R on 2,391 vs M15 +127R on 815 → M5 per trade about half of M15.
