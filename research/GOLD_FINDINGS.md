@@ -404,3 +404,12 @@ best mix on this month (in-sample choice!) = gold A+C at 1:1, Dow A+C at 1:2, Na
 M15 bars = pessimistic: since 30 Nov M15-exit gives Dow 1:2 +12R vs +18R with M5 exits):** $1000, 0.5%, no spread:
 Dow 1:1 $1,119 / 1:2 $1,122 (weeks −9…+13R, 4 of 9 weeks negative at 1:2, low $955); Nasdaq 1:1 $1,130 / 1:2 $1,277
 (only 1 negative week at 1:2). The M5 part (C) cannot be tested before 30 Nov on TradingView.
+
+## 25 Dec: OTE M15 + sweep-reversal together, gold 11 months broker data (`research/ote_sweep_combo.py`, needs `ict.py 20 lh` pkl)
+OTE = bot rules (MAX_BARS 10, touch fill on M1, every signal, overlaps allowed), sweep = SW 20 lh, mid-of-FVG entry,
+only WITH the M15 fractal trend; spread from the broker file; $1000, 0.5% risk, compounding:
+| | trades | 1:1 | 1:2 |
+| OTE | 965 | +217R → $2,925, DD 4.3%, 11/11 months | +199R → $2,635, DD 9.1%, 10/11 |
+| sweep | 77 | +13R → $1,067 | +35R → $1,190, 10/11 |
+| both | 1,042 | +230R → $3,123, DD 4.1%, 11/11 | +234R → $3,135, DD 8.5% |
+Monthly correlation 0.1 (independent) but the sweep is rare (~1.7/week) → adds only ~+7% to the account.
