@@ -386,3 +386,13 @@ The problem is the trigger (M1 gap + M1 swing stop), as in every earlier test.
 | 21 Dec (to Thu, M1) | 17, +3R | −2R | 15, +9R | +15R | 14, 0R | −5R |
 | total | +14R | +12R | +20R | +21R | +16R | +21R |
 Dow / Nasdaq: first look only (4 weeks); spread not included (index stops ~15 points).
+
+## 25 Dec: OTE variants, last 4 weeks week by week (`research/ote_4weeks.py`, TradingView, exits on M5 bars, a bar touching both = SL, no Off, NO spread)
+Totals of 4 weeks (trades · 1:1 · 1:2 · half at 1R + rest BE→2R):
+| variant | gold | Dow | Nasdaq |
+| A OTE M15 (bot) | 73 · +11 · +11 · +13 | 76 · +18 · +20 · +18.5 | 84 · +16 · +21 · +15 |
+| B OTE M5 all | 264 · +2 · −9 · +7.5 | 241 · +19 · +23 · +22 | 251 · +37 · +31 · +37 |
+| C OTE M5 WITH M15 trend (user's structure) | 136 · +18 · +2 · +14.5 | 118 · +24 · +35 · +25.5 | 137 · +17 · +19 · +18.5 |
+| D = C and M15 in correction | 108 · +20 · +3 · +14 | 92 · +26 · +34 · +28.5 | 95 · +13 · +19 · +15 |
+Weeks: gold B −6/−8/+21/−5 (one good week), C +5/−3/+14/+2, A +6/+1/+3/+1. All positive except plain M5 on gold.
+Spread not included: M5 stops are ~1/2 of M15 → spread costs ~2× more per trade.
