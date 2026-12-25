@@ -820,13 +820,13 @@ TradingView week to Thu 24 Dec: 37 setups, 17 entries, 10 TP / 7 SL, +3R (no spr
 pipette per symbol via `gap.pip`, `scan(..., pip=)`); every signal shows TP 1:1 AND TP 1:2 (`tp2`); the statement
 shows today / week at 1:1 and 1:2 per symbol and each trade "✅ / ❌" for both. Week to Thu 24 Dec (TradingView, no
 spread): gold 17 entries 1:1 +3R / 1:2 −2R; Dow 15, +9R / +15R; Nasdaq 14, 0R / −5R. OTE was only ever backtested on
-gold (11 months); Dow / Nasdaq not tested. **On the branch, NOT deployed yet** (no explicit "deploy" in that message).
+gold (11 months); Dow / Nasdaq not tested. **Deployed 25 Dec.**
 **📄 OTE PDF (25 Dec, user: "a PDF of the OTE trades since the start of the week, any pair, wins and losses"):** 3rd
 button on the OTE row / `/otepdf` → inline Gold / Dow / Nasdaq (`otepdf:<sym>`) → `Telegram.ote_pdf` →
 `ote_alerts.week_pdf`: page 1 summary (setups, entries, TP/SL/open and ±R at 1:1 AND 1:2) + table (entry time,
 side, entry, SL, TP 1:1, TP 1:2, result 1:1, result 1:2; green/red cells), then one page per trade = `picture()` with
 TP at the symbol's default RR (`OTE_RR`: gold 1:1, Dow / Nasdaq 1:2), entry dot and TP/SL-hit dot. Dow week to 24 Dec:
-15 trades, 4.5 MB. Also on the branch, NOT deployed yet.
+15 trades, 4.5 MB. **Deployed 25 Dec.**
 Also 23–25 Dec (research only, NOT in the bot): `research/engine3.py` = engine2 + correction/range WAIT + guard + sweep;
 11-month test in GOLD_FINDINGS (all negative; the M1 gap trigger is the problem).
 
