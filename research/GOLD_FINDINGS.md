@@ -438,3 +438,14 @@ time (Tehran) 03:30 / 04:30 / 09:00 ≈ 2.5× base, 15:30–16:00 (US data) 1.6�
 tightest fifth 1.44× (widest 0.8×); low ATR vs the day 1.17×; the start bar breaks the 2-hour range in 37% of spikes
 (vs 21% of all bars). After the spike ends, the next 30 min go AGAINST it 59% (median −0.4 ATR). Even the best signs
 give only ~3.6% vs 2.5% → a spike cannot be predicted well; tightness + session open is the only clear hint.
+
+## OTE M15 on FX (25 Dec, user: "does it work on yen / euro / pound, e.g. this week?") — TradingView, no broker data
+Same bot rules (`ote_alerts.today_trades`), exits on M5 for 4 weeks (30 Nov → 25 Dec), on M1 for this week. Spread
+assumed EUR 0.5 / GBP 1.0 / JPY 0.8 pip (median stops 2.9 / 5 / 4 pips → spread ≈ 0.17 / 0.2 / 0.2 R a trade).
+| pair | entries | 1:1 | 1:2 | 1:3 | 1:1 after spread |
+| EURUSD | 102 | +28R | +7R | +11R | +11R |
+| GBPUSD | 82 | +18R | +14R | +6R | −3R |
+| USDJPY | 85 | +17R | +20R | +11R | +2R (1:2 +5R) |
+This week alone (M1): EUR 21 / +11R, GBP 20 / +4R, JPY 16 / +6R at 1:1. Positive before costs on all three, but the
+stops are tiny so the spread eats most of it → ≈ 0 after spread except EURUSD 1:1. Only 4 weeks. Fix found: scan
+rounded prices to 2 decimals (all FX trades had stop 0) → now 6 decimals (gold / indices unchanged).

@@ -44,8 +44,8 @@ PIP = 0.01
 
 def _geo(d, t, h, L0, H, li, fi, hk):
     """برای عکس: سقف فرکتال (سوئینگ)، کف و سقف لِگ با زمانشان (قیمت‌ها به جهت واقعی برگردانده می‌شوند)."""
-    return dict(swing_t=t[fi], swing=round(d * h[fi], 2), low_t=t[li], leg_low=round(d * L0, 2),
-                high_t=t[hk], leg_high=round(d * H, 2))
+    return dict(swing_t=t[fi], swing=round(d * h[fi], 6), low_t=t[li], leg_low=round(d * L0, 6),
+                high_t=t[hk], leg_high=round(d * H, 6))
 
 
 def scan(m15, max_bars=MAX_BARS, sessions=True, pip=PIP):
@@ -73,8 +73,8 @@ def scan(m15, max_bars=MAX_BARS, sessions=True, pip=PIP):
                     pend = None
                 elif l[k] <= H - OTE * (H - L0) and not off[k]:      # پر شد (مثل بک‌تست)؛ این سمت آزاد می‌شود
                     E = H - OTE * (H - L0); R = E - (L0 - pip)
-                    filled.append(dict(side=d, mss=t[k0], bars=k - k0, last=t[k - 1], entry=round(d * E, 2),
-                                       sl=round(d * (L0 - pip), 2), tp=round(d * (E + R), 2), tp2=round(d * (E + 2 * R), 2), risk=round(R, 2),
+                    filled.append(dict(side=d, mss=t[k0], bars=k - k0, last=t[k - 1], entry=round(d * E, 6),
+                                       sl=round(d * (L0 - pip), 6), tp=round(d * (E + R), 6), tp2=round(d * (E + 2 * R), 6), risk=round(R, 6),
                                        **_geo(d, t, h, L0, H, li, fi, hk)))
                     pend = None
                 else:
@@ -92,7 +92,7 @@ def scan(m15, max_bars=MAX_BARS, sessions=True, pip=PIP):
             S = L0 - pip
             R = E - S
             out[d] = dict(side=d, mss=t[k0], bars=n - 1 - k0, last=t[-1],
-                          entry=round(d * E, 2), sl=round(d * S, 2), tp=round(d * (E + R), 2), tp2=round(d * (E + 2 * R), 2), risk=round(R, 2),
+                          entry=round(d * E, 6), sl=round(d * S, 6), tp=round(d * (E + R), 6), tp2=round(d * (E + 2 * R), 6), risk=round(R, 6),
                           expires=t[k0] + pd.Timedelta(minutes=15 * (max_bars + 1)),
                           **_geo(d, t, h, L0, H, li, fi, hk))
     return out, cancelled, filled
@@ -297,7 +297,7 @@ def today_trades(m15, m1, now=None, start=None, pip=PIP, rrs=(1, 2)):
             continue
         out = {}
         R = abs(s["entry"] - s["sl"])
-        pairs = [("", s["tp"]), ("2", s["tp2"])] + [(f"_{rr:g}", round(s["entry"] + d * rr * R, 2)) for rr in rrs
+        pairs = [("", s["tp"]), ("2", s["tp2"])] + [(f"_{rr:g}", round(s["entry"] + d * rr * R, 6)) for rr in rrs
                                                      if rr not in (1, 2)]
         for key, tpv in pairs:
             out["tp" + key] = tpv
