@@ -810,6 +810,15 @@ say" → only remember it.
   after the higher low AND a close above C's high); BOS-up level = C's high, not the old valid level; fake-breakout rule
   is new.
 
+## 🎯 OTE back on the bot next to 🧭 (25 Dec, user: "put the profitable OTE on the bot, I want to backtest this week; deploy")
+Bottom bar (ONLY_BIAS) gets a 4th row: **🎯 OTE signals** (`toggle_ote`, gold M15 live text signals as before, `ote_tick`
+now also runs in the ONLY_BIAS loop when `ote_chats` is not empty; Bitcoin OTE not run) and **📊 OTE statement**
+(`/otestat`, `Telegram.ote_week` → `ote_alerts.week_text`: today + since Monday 00:00 Tehran, setups / entries / TP / SL /
+±R at 1:1 + one line per trade; M15 800 + M1 8000 bars from TradingView; `today_trades(..., start=)`). /ote works again.
+TradingView week to Thu 24 Dec: 37 setups, 17 entries, 10 TP / 7 SL, +3R (no spread). **Deployed 25 Dec.**
+Also 23–25 Dec (research only, NOT in the bot): `research/engine3.py` = engine2 + correction/range WAIT + guard + sweep;
+11-month test in GOLD_FINDINGS (all negative; the M1 gap trigger is the problem).
+
 ## FLAG (22 Dec, being designed with the user — DISCUSSION ONLY, no code yet)
 User wants a flag structure on the bot (channel AND triangle flags). User's sketch (both bearish): (1) strong down
 pole → flag = a RISING parallel channel (lower line starts AT the pole's low, 2–3 swings) → break down through the

@@ -28,6 +28,7 @@ MENU_STATEMENT = "📊 Statement"
 MENU_SETTINGS = "⚙️ Settings"
 MENU_ACCOUNT = "💰 My account this week"
 MENU_PDF = "📄 Trades PDF"
+MENU_OTE_STAT = "📊 OTE statement"
 PREFS_FILE = "prefs.json"                # تنظیمات هر چت: نمادها، ساعت‌ها، ریسک به ریوارد (با دیپلوی پاک می‌شود → پیش‌فرض)
 BIAS_SYMS = ("XAUUSD", "US30", "NAS100")     # طلا، داوجونز، نزدک (کاربر، ۱۶ دسامبر: «نزدک رو اضافه کن»)
 DEFAULT_PREFS = {"syms": list(BIAS_SYMS), "hours": {}, "rr": {}}   # rr = {نماد: عدد}؛ نبود = ۱
@@ -72,7 +73,9 @@ BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction
              "⚙️ Settings — choose Gold / Dow / Nasdaq, your signal hours (Tehran) for each, and risk : reward (e.g. 1.47).\n"
              "📊 Statement — TP and SL since 00:00 Tehran today and since Monday, with any risk : reward.\n"
              "📄 Trades PDF — every trade of this week for one pair: table + one picture per trade.\n"
-             "💰 My account this week — what your amount (default $1000, send any number) on Monday would be now: each pair alone and all together.")
+             "💰 My account this week — what your amount (default $1000, send any number) on Monday would be now: each pair alone and all together.\n"
+             "🎯 OTE signals — gold 15-min OTE (limit at 70.5% of the leg, SL beyond the leg, TP 1:1): get ready / entry / cancelled, text only.\n"
+             "📊 OTE statement — gold OTE setups, entries, TP and SL today and since Monday.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -115,6 +118,7 @@ class Telegram:
             kb.add(types.KeyboardButton(MENU_BIAS))
             kb.row(types.KeyboardButton(MENU_STATEMENT), types.KeyboardButton(MENU_SETTINGS))
             kb.row(types.KeyboardButton(MENU_ACCOUNT), types.KeyboardButton(MENU_PDF))
+            kb.row(types.KeyboardButton(MENU_OTE), types.KeyboardButton(MENU_OTE_STAT))   # OTE M15 طلا (کاربر، ۲۵ دسامبر)
             return kb
         kb.add(types.KeyboardButton(MENU_ALERTS))          # فقط هشدار گپ (کاربر، ۲۲ نوامبر: «هیچ چیز دیگری نباشد»)
         kb.add(types.KeyboardButton(MENU_RANGES))          # رنج‌ها در هشدار: روشن/خاموش (کاربر، ۱ دسامبر)
@@ -162,9 +166,9 @@ class Telegram:
         on = (chat_id not in self.ote_chats) if on is None else on
         (self.ote_chats.add if on else self.ote_chats.discard)(chat_id)
         self._save_alert_chats(OTE_FILE, self.ote_chats)
-        self.bot.send_message(chat_id, "🎯 OTE signals are ON (15-min, gold + Bitcoin): ⏳ get ready with entry / SL / TP, "
+        self.bot.send_message(chat_id, "🎯 OTE signals are ON (gold 15-min): ⏳ get ready with entry / SL / TP, "
                                        "🔄 when the level moves, ✅ when price reaches the entry, ❌ when cancelled. "
-                                       "Gold not in the Off session; Bitcoin only on Saturday and Sunday (Tehran). Tap again to turn off." if on else "🔕 OTE signals are OFF.")
+                                       "Not in the Off session. Tap again to turn off." if on else "🔕 OTE signals are OFF.")
 
     def toggle_bias(self, chat_id, on=None):
         on = (chat_id not in self.bias_chats) if on is None else on
@@ -745,6 +749,28 @@ class Telegram:
             return
         # عکس معامله‌های SL خورده دیگر فرستاده نمی‌شود (کاربر، ۱۱ دسامبر: «OTE دیگر عکس نفرست»)
 
+    def ote_week(self, chat_id):
+        """📊 OTE statement: today + this week (کاربر، ۲۵ دسامبر: «OTE را روی ربات بزن، بک‌تست این هفته»)."""
+        def run():
+            from .data import get_closed_candles
+            from .ote_alerts import week_text
+            try:
+                self.bot.send_message(chat_id, "⏳ OTE statement…")
+                m15 = get_closed_candles("XAUUSD", 800, 50, interval="15", timeout=30)
+                m1 = get_closed_candles("XAUUSD", 8000, 100, interval="1", timeout=60)
+                if m15 is None or m1 is None:
+                    raise RuntimeError("no data")
+                txt = week_text(m15, m1)
+            except Exception as e:
+                print("ote week error:", e)
+                self.bot.send_message(chat_id, "⚠️ Could not get gold candles right now, try again in a minute.")
+                return
+            while txt:
+                cut = txt[:3900].rfind("\n") if len(txt) > 3900 else len(txt)
+                self.bot.send_message(chat_id, txt[:cut])
+                txt = txt[cut:].lstrip("\n")
+        threading.Thread(target=run, daemon=True).start()
+
     def ote_tick(self, watch, cache, m1=None):
         """sym = watch.sym (طلا یا بیت‌کوین، کاربر ۶ دسامبر: «بیت‌کوین هم فقط همان ۱۵»)."""
         """OTE ۱۵ دقیقه: کندل‌های M15 فقط وقتی کندل تازه‌ای بسته شده (یا هر ۲ دقیقه تا برسد) گرفته می‌شوند."""
@@ -949,6 +975,11 @@ class Telegram:
                     self.bias_ticks(bias_state_)
                 except Exception as e:
                     print("bias alert error:", e)
+                if self.ote_chats:                           # 🎯 OTE طلا دوباره (کاربر، ۲۵ دسامبر)
+                    try:
+                        self.ote_tick(ote, ote_cache)
+                    except Exception as e:
+                        print("ote alert error:", e)
                 time.sleep(ALERT_POLL)
                 continue
             try:
@@ -1363,11 +1394,12 @@ class Telegram:
 
         @bot.message_handler(commands=["ote"])
         def on_ote(m):                                           # /ote · /ote on · /ote off
-            if ONLY_BIAS:
-                bot.send_message(m.chat.id, BIAS_HELP, reply_markup=self.menu())
-                return
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
+
+        @bot.message_handler(commands=["otestat"])
+        def on_otestat(m):
+            self.ote_week(m.chat.id)
 
         @bot.message_handler(commands=["close"])
         def on_close(m):
@@ -1390,9 +1422,16 @@ class Telegram:
         def on_text(m):                                          # دکمه‌ی پایین چت یا هر پیام دیگر
             if ONLY_BIAS:
                 txt = (m.text or "").strip()
-                if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS, MENU_ACCOUNT, MENU_PDF) and self.take_typed(m.chat.id, txt):
+                if txt not in (MENU_STATEMENT, MENU_SETTINGS, MENU_BIAS, MENU_ACCOUNT, MENU_PDF, MENU_OTE,
+                               MENU_OTE_STAT) and self.take_typed(m.chat.id, txt):
                     return
                 self.awaiting.pop(m.chat.id, None)
+                if txt == MENU_OTE:
+                    self.toggle_ote(m.chat.id)
+                    return
+                if txt == MENU_OTE_STAT:
+                    self.ote_week(m.chat.id)
+                    return
                 if (m.text or "").strip() == MENU_STATEMENT:
                     self.statement(m.chat.id)
                     return
@@ -1466,7 +1505,9 @@ class Telegram:
                                       types.BotCommand("pdf", "📄 PDF of every trade this week, e.g. /pdf gold"),
                                       types.BotCommand("settings", "⚙️ Pairs, hours, risk : reward"),
                                       types.BotCommand("hours", "🕒 Signal hours (Tehran), e.g. gold 15:30-17:30"),
-                                      types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47")
+                                      types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47"),
+                                      types.BotCommand("ote", "🎯 Gold OTE signals on/off"),
+                                      types.BotCommand("otestat", "📊 Gold OTE statement: today + this week")
                                       ] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),

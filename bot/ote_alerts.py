@@ -269,13 +269,13 @@ def picture(m15, ev, title, m1=None, end=None, marks=()):
     return buf.getvalue()
 
 
-def today_trades(m15, m1, now=None):
+def today_trades(m15, m1, now=None, start=None):
     """OTE طلا از ساعت ۰۰:۰۰ تهران امروز تا الان (کاربر، ۷ دسامبر: «یک دکمه که بگوید امروز چند ورود، چند TP، چند SL»).
     از روی کندل‌ها دوباره حساب می‌شود (نه از پیام‌های فرستاده‌شده)، پس با ری‌استارت ربات هم درست است.
     ورود = لمس سطح روی M1 (مثل پیام ✅)؛ بعد از ورود اولین برخورد به TP یا SL روی M1؛ کندلی که هر دو را بزند = SL؛
     در دقیقه‌ی ورود فقط SL حساب می‌شود. همه‌ی ستاپ‌ها (مثل پیام‌های ربات)، نه «یک معامله در هر زمان»."""
     now = now or pd.Timestamp.now(tz="UTC")
-    day0 = now.tz_convert(TEHRAN).normalize().tz_convert("UTC")
+    day0 = start if start is not None else now.tz_convert(TEHRAN).normalize().tz_convert("UTC")
     armed, cancelled, filled = scan(m15)
     setups = {(x["side"], x["mss"]) for x in list(filled) + list(cancelled) + list(armed.values()) if x["mss"] >= day0
               and session_of(x["mss"] + pd.Timedelta(minutes=15)) != "Off"}   # مثل ربات: در Off اعلام نمی‌شود
@@ -324,6 +324,37 @@ def today_text(m15, m1, sym="XAUUSD", now=None):
                      + (f" {tm(t['exit_t'])}" if t["exit_t"] is not None else ""))
     lines.append("(all signals counted, also ones that overlapped; TP/SL from 1-min candles)")
     return "\n".join(lines)
+
+
+def week_text(m15, m1, sym="XAUUSD", now=None):
+    """📊 OTE statement (user 25 Dec): today since 00:00 Tehran and this week since Monday 00:00 Tehran, 1:1,
+    recomputed from the candles with the same rules as the live OTE signals (research/ote2.py, MAX_BARS 10)."""
+    now = now or pd.Timestamp.now(tz="UTC")
+    loc = now.tz_convert(TEHRAN).normalize()
+    day0 = loc.tz_convert("UTC")
+    week0 = (loc - pd.Timedelta(days=loc.weekday())).tz_convert("UTC")
+    first = max(m1.index[0], m15.index[min(30, len(m15) - 1)])
+    out = [f"📊 OTE statement · {sym} M15 · TP 1:1 · no spread"]
+    for name, t0 in (("Today (since 00:00 Tehran)", day0), ("This week (since Monday 00:00 Tehran)", week0)):
+        setups, trades = today_trades(m15, m1, now, start=t0)
+        n_tp = sum(t["result"] == "TP" for t in trades)
+        n_sl = sum(t["result"] == "SL" for t in trades)
+        n_op = sum(t["result"] == "open" for t in trades)
+        out += ["", f"🗓 {name}", f"⏳ Setups: {len(setups)}   📍 Entries: {len(trades)}",
+                f"✅ TP: {n_tp}   ❌ SL: {n_sl}   ⏸ Open: {n_op}   💰 {n_tp - n_sl:+d}R"]
+        if t0 < first:
+            out.append(f"(data only from {first.tz_convert(TEHRAN):%a %d %b %H:%M} Tehran)")
+    setups, trades = today_trades(m15, m1, now, start=week0)
+    if trades:
+        out += ["", "Trades this week (Tehran):"]
+        for t in trades:
+            mark = {"TP": "✅ TP", "SL": "❌ SL", "open": "⏸ open"}[t["result"]]
+            ex = f" {t['exit_t'].tz_convert(TEHRAN):%H:%M}" if t["exit_t"] is not None else ""
+            out.append(f"{t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M} {'BUY ' if t['side'] > 0 else 'SELL'} "
+                       f"{t['entry']:.2f} SL {t['sl']:.2f} TP {t['tp']:.2f} → {mark}{ex}")
+    out.append("(all signals counted, also overlapping ones; not in the Off session; TP/SL from 1-min candles, "
+               "a candle touching both = SL)")
+    return "\n".join(out)
 
 
 def loser_pictures(m15, m1, trades):
