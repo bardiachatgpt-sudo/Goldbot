@@ -368,3 +368,12 @@ months — FALSE: re-checked on real M1 paths (`research/fvg_reverse_m1.py`, bot
 win rate exists only for tiny stops (median $0.7–2.3, spread eats it): risk ≥ $2 → 49–53% (≈ coin flip), e.g. M15 mid
 risk ≥ $3 388 / 53% / +13R (noise). Lesson: the coarse-candle path guess inflates results; a reversed loser pays the
 spread too. Nothing else in all tests had < 40% win at 1:1 (most 47–52%).
+
+## 23–25 Dec: user's structure engine (engine2) + correction/range + liquidity sweep, gold M1 11 months (`research/engine3.py`, `engine3_bt.py`)
+Every M1 gap with the engine's direction, M1 swing stop, no Off session; spread = broker SPREAD at entry.
+| variant | trades | win | R 1:1 | after spread | R 1:2 | after spread | months + |
+| bot now (engine2) | 23,217 | 47.7% | −1,083 | −2,013 | −760 | −1,690 | 0/11 |
+| + correction/range → WAIT | 15,429 | 47.4% | −799 | −1,370 | −622 | −1,193 | 0/11 |
+| + range + sweep (wick beyond the extreme, close back → WAIT) | 15,654 | 47.5% | −782 | −1,354 | −583 | −1,155 | 0–1/11 |
+Lesson: the direction filters only remove trades (fewer losses), the win rate never moves from ~47%; the sweep rule adds nothing.
+The problem is the trigger (M1 gap + M1 swing stop), as in every earlier test.
