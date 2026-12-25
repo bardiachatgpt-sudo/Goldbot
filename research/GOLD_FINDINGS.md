@@ -413,3 +413,7 @@ only WITH the M15 fractal trend; spread from the broker file; $1000, 0.5% risk, 
 | sweep | 77 | +13R → $1,067 | +35R → $1,190, 10/11 |
 | both | 1,042 | +230R → $3,123, DD 4.1%, 11/11 | +234R → $3,135, DD 8.5% |
 Monthly correlation 0.1 (independent) but the sweep is rare (~1.7/week) → adds only ~+7% to the account.
+**One account, OTE M15 only, gold 1:1 + Dow 1:2 + Nasdaq 1:2, 26 Oct → 24 Dec (TradingView, exits on M15 bars =
+pessimistic), $1000, 0.5%:** 567 trades → $1,488 with gold spread 0.2 ($1,462 at 0.3, $1,541 at 0), max DD ~6%, every
+week up except none below the start (weeks 1,060 → 1,087 → 1,125 → 1,171 → 1,231 → 1,301 → 1,418 → 1,459 → 1,488).
+Dow + Nasdaq alone (1:2): $1,432; gold alone added 179 trades, +15R before spread.
