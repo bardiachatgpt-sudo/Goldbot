@@ -400,3 +400,7 @@ Spread not included: M5 stops are ~1/2 of M15 → spread costs ~2× more per tra
 best mix on this month (in-sample choice!) = gold A+C at 1:1, Dow A+C at 1:2, Nasdaq A+C at 1:2: 630 trades → $1,735
 (gold spread 0.2) / $1,680 (0.3), max DD ~8%, weeks $1,225 → 1,335 → 1,447 → 1,735. Gold A only (+ Dow/Nasdaq A+C 1:2):
 493 trades → $1,661 / $1,649. Gold C at 1:2 loses after spread; gold all M5 (A+B+C) loses after spread.
+**Dow / Nasdaq OTE M15 only, 2 months (26 Oct → 24 Dec, TradingView M15 back to 1 Oct, M5 only from 30 Nov → exits on
+M15 bars = pessimistic: since 30 Nov M15-exit gives Dow 1:2 +12R vs +18R with M5 exits):** $1000, 0.5%, no spread:
+Dow 1:1 $1,119 / 1:2 $1,122 (weeks −9…+13R, 4 of 9 weeks negative at 1:2, low $955); Nasdaq 1:1 $1,130 / 1:2 $1,277
+(only 1 negative week at 1:2). The M5 part (C) cannot be tested before 30 Nov on TradingView.
