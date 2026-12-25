@@ -449,3 +449,6 @@ assumed EUR 0.5 / GBP 1.0 / JPY 0.8 pip (median stops 2.9 / 5 / 4 pips → sprea
 This week alone (M1): EUR 21 / +11R, GBP 20 / +4R, JPY 16 / +6R at 1:1. Positive before costs on all three, but the
 stops are tiny so the spread eats most of it → ≈ 0 after spread except EURUSD 1:1. Only 4 weeks. Fix found: scan
 rounded prices to 2 decimals (all FX trades had stop 0) → now 6 decimals (gold / indices unchanged).
+User 25 Dec: real spread on these is 4–5 pipettes (0.4–0.5 pip). Recomputed (same 4 weeks, 4p / 5p): EURUSD 1:1 +15 / +11R,
+1:2 −6 / −10R, 1:3 −2 / −6R; GBPUSD 1:1 +9 / +7R, 1:2 +5 / +3R, 1:3 −3 / −5R; USDJPY 1:1 +9 / +7R, 1:2 +12 / +10R,
+1:3 +3 / +1R. → 1:1 stays positive on all three (JPY best at 1:2); 1:3 ≈ 0. Still only 4 weeks.
