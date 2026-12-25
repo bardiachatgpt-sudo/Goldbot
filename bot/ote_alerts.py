@@ -171,7 +171,7 @@ class OteWatch:
             del self.state[key]
         return events
 
-    def caption(self, kind, ev, now=None):
+    def caption(self, kind, ev, now=None, rr=None):
         now = now or pd.Timestamp.now(tz="UTC")
         side = "🟢 BUY" if ev["side"] > 0 else "🔴 SELL"
         sym = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(self.sym, self.sym)
@@ -180,7 +180,8 @@ class OteWatch:
             return (f"❌ OTE · CANCELLED · {side} · {sym} M15 (entry was {ev['entry']:.2f})\n"
                     f"Reason: {ev['why']}.\n🕒 {tm}")
         lvl = f"📍 Entry ({'buy' if ev['side'] > 0 else 'sell'} limit): {ev['entry']:.2f}\n" \
-              f"🛑 SL: {ev['sl']:.2f}\n🎯 TP 1:1: {ev['tp']:.2f}   ·   TP 1:2: {ev['tp2']:.2f}   (risk {ev['risk']:.2f})"
+              f"🛑 SL: {ev['sl']:.2f}\n🎯 TP 1:1: {ev['tp']:.2f}   ·   TP 1:2: {ev['tp2']:.2f}   (risk {ev['risk']:.2f})" + \
+              (f"\n🎯 YOUR TP 1:{rr:g}: {ev['entry'] + ev['side'] * rr * ev['risk']:.2f}" if rr and rr not in (1, 2) else "")
         if kind == "ready":
             return (f"⏳ OTE · GET READY · {side} · {sym} M15\n{lvl}\n"
                     f"⌛ Valid until {ev['expires'].tz_convert(TEHRAN):%H:%M} Tehran; the entry moves "
@@ -272,7 +273,7 @@ def picture(m15, ev, title, m1=None, end=None, marks=(), tp_label="TP 1:1"):
     return buf.getvalue()
 
 
-def today_trades(m15, m1, now=None, start=None, pip=PIP):
+def today_trades(m15, m1, now=None, start=None, pip=PIP, rrs=(1, 2)):
     """OTE طلا از ساعت ۰۰:۰۰ تهران امروز تا الان (کاربر، ۷ دسامبر: «یک دکمه که بگوید امروز چند ورود، چند TP، چند SL»).
     از روی کندل‌ها دوباره حساب می‌شود (نه از پیام‌های فرستاده‌شده)، پس با ری‌استارت ربات هم درست است.
     ورود = لمس سطح روی M1 (مثل پیام ✅)؛ بعد از ورود اولین برخورد به TP یا SL روی M1؛ کندلی که هر دو را بزند = SL؛
@@ -295,7 +296,11 @@ def today_trades(m15, m1, now=None, start=None, pip=PIP):
         if t0 < day0:
             continue
         out = {}
-        for key, tpv in (("", s["tp"]), ("2", s["tp2"])):
+        R = abs(s["entry"] - s["sl"])
+        pairs = [("", s["tp"]), ("2", s["tp2"])] + [(f"_{rr:g}", round(s["entry"] + d * rr * R, 2)) for rr in rrs
+                                                     if rr not in (1, 2)]
+        for key, tpv in pairs:
+            out["tp" + key] = tpv
             res, t1 = "open", None
             for t, r in m1[m1.index >= t0].iterrows():
                 sl = r.Low <= s["sl"] if d > 0 else r.High >= s["sl"]
@@ -332,45 +337,57 @@ def today_text(m15, m1, sym="XAUUSD", now=None):
     return "\n".join(lines)
 
 
-def week_text(m15, m1, sym="XAUUSD", now=None):
-    """📊 OTE statement (user 25 Dec): today since 00:00 Tehran and this week since Monday 00:00 Tehran, at 1:1 AND 1:2,
-    recomputed from the candles with the same rules as the live OTE signals (research/ote2.py, MAX_BARS 10)."""
+def week_text(m15, m1, sym="XAUUSD", now=None, rr=None):
+    """📊 OTE statement (user 25 Dec): today since 00:00 Tehran and this week since Monday 00:00 Tehran, at 1:1, 1:2 and
+    the chat's own risk:reward, recomputed from the candles with the same rules as the live OTE signals."""
     from .gap import pip as _pip
     now = now or pd.Timestamp.now(tz="UTC")
+    rr = float(rr or OTE_RR.get(sym, 1))
+    rrs = sorted({1.0, 2.0, rr})
     loc = now.tz_convert(TEHRAN).normalize()
     day0 = loc.tz_convert("UTC")
     week0 = (loc - pd.Timedelta(days=loc.weekday())).tz_convert("UTC")
     first = max(m1.index[0], m15.index[min(30, len(m15) - 1)])
     name = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(sym, sym)
-    nd = 2
-    out = [f"📊 OTE statement · {name} M15 · no spread"]
+    out = [f"📊 OTE statement · {name} M15 · no spread · your risk:reward {rr_txt(rr)}"]
     trades_w = []
     for lab, t0 in (("Today (since 00:00 Tehran)", day0), ("This week (since Monday 00:00 Tehran)", week0)):
-        setups, trades = today_trades(m15, m1, now, start=t0, pip=_pip(sym))
+        setups, trades = today_trades(m15, m1, now, start=t0, pip=_pip(sym), rrs=rrs)
         trades_w = trades
         out += ["", f"🗓 {lab}", f"⏳ Setups: {len(setups)}   📍 Entries: {len(trades)}"]
-        for key, rr in (("", 1), ("2", 2)):
-            tp = sum(t["result" + key] == "TP" for t in trades)
-            sl = sum(t["result" + key] == "SL" for t in trades)
-            op = sum(t["result" + key] == "open" for t in trades)
-            out.append(f"1:{rr} → ✅ TP {tp}   ❌ SL {sl}   ⏸ open {op}   💰 {rr * tp - sl:+d}R")
+        for x in rrs:
+            k = rkey(x)
+            tp = sum(t["result" + k] == "TP" for t in trades)
+            sl = sum(t["result" + k] == "SL" for t in trades)
+            op = sum(t["result" + k] == "open" for t in trades)
+            out.append(f"{'👉 ' if x == rr else ''}{rr_txt(x)} → ✅ TP {tp}   ❌ SL {sl}   ⏸ open {op}   "
+                       f"💰 {x * tp - sl:+g}R")
         if t0 < first:
             out.append(f"(data only from {first.tz_convert(TEHRAN):%a %d %b %H:%M} Tehran)")
     mk = {"TP": "✅", "SL": "❌", "open": "⏸"}
     if trades_w:
-        out += ["", "Trades this week (Tehran) · result at 1:1 / 1:2:"]
+        out += ["", "Trades this week (Tehran) · result at " + " / ".join(rr_txt(x) for x in rrs) + ":"]
         for t in trades_w:
             out.append(f"{t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M} {'BUY ' if t['side'] > 0 else 'SELL'} "
-                       f"{t['entry']:.{nd}f} SL {t['sl']:.{nd}f} → {mk[t['result']]} / {mk[t['result2']]}")
+                       f"{t['entry']:.2f} SL {t['sl']:.2f} → " + " / ".join(mk[t["result" + rkey(x)]] for x in rrs))
     out.append("(all signals counted, also overlapping ones; not in the Off session; TP/SL from 1-min candles, "
-               "a candle touching both = SL)")
+               "a candle touching both = SL)\nChange your risk:reward: /oterr dow 3  (or /oterr 3 for all)")
     return "\n".join(out)
 
 
-OTE_RR = {"XAUUSD": 1, "US30": 2, "NAS100": 2}       # gold 1:1, Dow / Nasdaq 1:2 (best in the tests, 25 Dec)
+OTE_RR = {"XAUUSD": 1, "US30": 2, "NAS100": 2}
 
 
-def week_pdf(m15, m1, sym="XAUUSD", now=None):
+def rkey(rr):
+    """suffix of the result / exit / tp fields for a risk:reward (1 → '', 2 → '2', other → '_1.5')."""
+    return "" if rr == 1 else "2" if rr == 2 else f"_{rr:g}"
+
+
+def rr_txt(rr):
+    return f"1:{rr:g}"       # gold 1:1, Dow / Nasdaq 1:2 (best in the tests, 25 Dec)
+
+
+def week_pdf(m15, m1, sym="XAUUSD", now=None, rr=None):
     """📄 OTE PDF (user 25 Dec): every OTE trade since Monday 00:00 Tehran, wins and losses: page 1 = summary + table
     (1:1 and 1:2 results), then one page per trade (M15 picture with entry / SL / TP at the symbol's RR and the exit)."""
     import io
@@ -382,10 +399,10 @@ def week_pdf(m15, m1, sym="XAUUSD", now=None):
     now = now or pd.Timestamp.now(tz="UTC")
     loc = now.tz_convert(TEHRAN).normalize()
     week0 = (loc - pd.Timedelta(days=loc.weekday())).tz_convert("UTC")
-    setups, trades = today_trades(m15, m1, now, start=week0, pip=_pip(sym))
+    rr = float(rr or OTE_RR.get(sym, 1))
+    setups, trades = today_trades(m15, m1, now, start=week0, pip=_pip(sym), rrs=sorted({1.0, 2.0, rr}))
     name = {"XAUUSD": "GOLD", "US30": "DOW JONES", "NAS100": "NASDAQ"}.get(sym, sym)
-    rr = OTE_RR.get(sym, 1)
-    key = "" if rr == 1 else "2"
+    key = rkey(rr)
     nd = 2
     def stats(k, r):
         tp = sum(t["result" + k] == "TP" for t in trades); sl = sum(t["result" + k] == "SL" for t in trades)
@@ -393,19 +410,20 @@ def week_pdf(m15, m1, sym="XAUUSD", now=None):
     buf = io.BytesIO()
     with PdfPages(buf) as pdf:
         rows = [[str(i), f"{t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M}", "BUY" if t["side"] > 0 else "SELL",
-                 f"{t['entry']:.{nd}f}", f"{t['sl']:.{nd}f}", f"{t['tp']:.{nd}f}", f"{t['tp2']:.{nd}f}",
-                 t["result"], t["result2"]] for i, t in enumerate(trades, 1)]
+                 f"{t['entry']:.{nd}f}", f"{t['sl']:.{nd}f}", f"{t['tp' + key]:.{nd}f}",
+                 t["result"], t["result2"], t["result" + key]] for i, t in enumerate(trades, 1)]
         per = 34
         for p0 in range(0, max(1, len(rows)), per):
             fig = plt.figure(figsize=(8.27, 11.69))
             if p0 == 0:
-                a1, a2 = stats("", 1), stats("2", 2)
+                a1, a2, a3 = stats("", 1), stats("2", 2), stats(key, rr)
                 txt = (f"OTE M15 · {name} · since Monday {week0.tz_convert(TEHRAN):%d %b} 00:00 Tehran → "
                        f"{now.tz_convert(TEHRAN):%a %d %b %H:%M}\n"
                        f"Setups {len(setups)} · entries {len(trades)} · no spread\n"
                        f"1:1 → TP {a1[0]} · SL {a1[1]} · open {a1[2]} · {a1[3]:+d}R\n"
                        f"1:2 → TP {a2[0]} · SL {a2[1]} · open {a2[2]} · {a2[3]:+d}R\n"
-                       f"Pictures below use 1:{rr} ({'gold' if rr == 1 else 'index'} default)")
+                       f"YOUR {rr_txt(rr)} → TP {a3[0]} · SL {a3[1]} · open {a3[2]} · {a3[3]:+g}R\n"
+                       f"Pictures below use {rr_txt(rr)}")
                 fig.text(0.06, 0.95, txt, va="top", fontsize=10, family="monospace")
                 top = 0.80
             else:
@@ -413,11 +431,11 @@ def week_pdf(m15, m1, sym="XAUUSD", now=None):
             chunk = rows[p0:p0 + per]
             if chunk:
                 ax = fig.add_axes([0.04, 0.03, 0.92, top - 0.03]); ax.axis("off")
-                tb = ax.table(cellText=chunk, colLabels=["#", "entry (Tehran)", "side", "entry", "SL", "TP 1:1",
-                                                         "TP 1:2", "1:1", "1:2"], loc="upper center", cellLoc="center")
+                tb = ax.table(cellText=chunk, colLabels=["#", "entry (Tehran)", "side", "entry", "SL", f"TP {rr_txt(rr)}",
+                                                         "1:1", "1:2", rr_txt(rr)], loc="upper center", cellLoc="center")
                 tb.auto_set_font_size(False); tb.set_fontsize(7.5); tb.scale(1, 1.25)
                 for (r_, c_), cell in tb.get_celld().items():
-                    if r_ > 0 and c_ >= 7:
+                    if r_ > 0 and c_ >= 6:
                         v = cell.get_text().get_text()
                         cell.set_facecolor({"TP": "#DCFCE7", "SL": "#FEE2E2"}.get(v, "#F3F4F6"))
             elif p0 == 0:
@@ -425,7 +443,7 @@ def week_pdf(m15, m1, sym="XAUUSD", now=None):
             pdf.savefig(fig); plt.close(fig)
         for i, t in enumerate(trades, 1):
             res, xt = t["result" + key], t["exit_t" + key]
-            ev = dict(t, tp=t["tp" if rr == 1 else "tp2"])
+            ev = dict(t, tp=t["tp" + key])
             side = "BUY" if t["side"] > 0 else "SELL"
             lab = {"TP": "TP hit ✓", "SL": "SL hit ✗", "open": "open"}[res]
             marks = [(t["entry_t"], t["entry"], "#2563EB", "entry")]
@@ -433,8 +451,8 @@ def week_pdf(m15, m1, sym="XAUUSD", now=None):
                 marks.append((xt, ev["tp"] if res == "TP" else t["sl"], "#16A34A" if res == "TP" else "#DC2626", lab))
             try:
                 png = picture(m15, ev, f"#{i} · {name} M15 · {side} · {t['entry_t'].tz_convert(TEHRAN):%a %d %H:%M} "
-                              f"Tehran · 1:{rr} {res}", m1, end=xt if xt is not None else now, marks=marks,
-                              tp_label=f"TP 1:{rr}")
+                              f"Tehran · {rr_txt(rr)} {res}", m1, end=xt if xt is not None else now, marks=marks,
+                              tp_label=f"TP {rr_txt(rr)}")
                 from PIL import Image
                 im = Image.open(io.BytesIO(png)).convert("RGB")
                 im = im.resize((im.width * 2 // 3, im.height * 2 // 3), Image.LANCZOS)
@@ -442,8 +460,9 @@ def week_pdf(m15, m1, sym="XAUUSD", now=None):
                 img = _np.asarray(im)
                 fig = plt.figure(figsize=(11.69, 8.27))
                 ax = fig.add_axes([0, 0.06, 1, 0.94]); ax.imshow(img); ax.axis("off")
-                fig.text(0.03, 0.02, f"#{i} {side} · entry {t['entry']:.{nd}f} · SL {t['sl']:.{nd}f} · TP 1:{rr} "
-                         f"{ev['tp']:.{nd}f} · result 1:1 {t['result']} / 1:2 {t['result2']}", fontsize=10)
+                fig.text(0.03, 0.02, f"#{i} {side} · entry {t['entry']:.{nd}f} · SL {t['sl']:.{nd}f} · TP {rr_txt(rr)} "
+                         f"{ev['tp']:.{nd}f} · result {rr_txt(rr)} {res} (1:1 {t['result']} / 1:2 {t['result2']})",
+                         fontsize=10)
                 pdf.savefig(fig); plt.close(fig)
             except Exception as e:
                 print("ote pdf picture error:", e)

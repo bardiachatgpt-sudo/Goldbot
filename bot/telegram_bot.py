@@ -83,7 +83,8 @@ BIAS_HELP = ("🧭 Gold, Dow Jones and Nasdaq 1-min gap signals in the direction
              "💰 My account this week — what your amount (default $1000, send any number) on Monday would be now: each pair alone and all together.\n"
              "🎯 OTE signals — gold, Dow, Nasdaq 15-min OTE (limit at 70.5% of the leg, SL beyond the leg, TP 1:1 and 1:2): get ready / entry / cancelled, text only.\n"
              "📊 OTE statement — OTE setups, entries, TP and SL today and since Monday, at 1:1 and 1:2, for each pair.\n"
-             "📄 OTE PDF — every OTE trade of this week for one pair: table + one picture per trade.")
+             "📄 OTE PDF — every OTE trade of this week for one pair: table + one picture per trade.\n"
+             "🎯 OTE risk:reward for each pair: /oterr dow 3 · /oterr 1.5 (all) · /oterr reset.")
 
 
 def trigger_candles(sym, tf, n_bars=300):
@@ -773,7 +774,7 @@ class Telegram:
                     m1 = get_closed_candles(sym, 8000, 100, interval="1", timeout=60)
                     if m15 is None or m1 is None:
                         raise RuntimeError("no data")
-                    txt = week_text(m15, m1, sym)
+                    txt = week_text(m15, m1, sym, rr=self.ote_rr(chat_id, sym))
                 except Exception as e:
                     print("ote week error:", sym, e)
                     self.bot.send_message(chat_id, f"⚠️ {sym}: could not get candles right now, try again in a minute.")
@@ -784,11 +785,41 @@ class Telegram:
                     txt = txt[cut:].lstrip("\n")
         threading.Thread(target=run, daemon=True).start()
 
+    def ote_rr(self, chat, sym):
+        from .ote_alerts import OTE_RR
+        return float((self.prefs.get(chat) or {}).get("ote_rr", {}).get(sym, OTE_RR.get(sym, 1)))
+
+    def set_ote_rr(self, chat, text):
+        """/oterr 3 (all) · /oterr dow 3 · /oterr reset"""
+        from .ote_alerts import OTE_RR
+        xs = text.split()[1:]
+        p = self.prefs.setdefault(chat, {})
+        cur = dict(p.get("ote_rr", {}))
+        try:
+            if xs and xs[0].lower() == "reset":
+                cur = {}
+            elif len(xs) == 1:
+                v = self._num(xs[0]); cur = {s: v for s in OTE_SYMS}
+            elif len(xs) == 2 and SYM_ALIASES.get(xs[0].lower()) in OTE_SYMS:
+                cur[SYM_ALIASES[xs[0].lower()]] = self._num(xs[1])
+            elif xs:
+                raise ValueError
+        except Exception:
+            self.bot.send_message(chat, "⚠️ Like this: /oterr 3  (all)  ·  /oterr dow 3  ·  /oterr gold 1.5  ·  /oterr reset")
+            return
+        p["ote_rr"] = cur
+        self._save_json(PREFS_FILE, self.prefs)
+        self.bot.send_message(chat, "🎯 OTE risk:reward (signals, 📊 OTE statement, 📄 OTE PDF):\n" + "\n".join(
+            f"{SYM_LABEL.get(s, s)}: 1:{self.ote_rr(chat, s):g}" for s in OTE_SYMS) +
+            "\nChange: /oterr dow 3 · /oterr 3 (all) · /oterr reset")
+
     def ote_pdf_menu(self, chat_id):
         kb = types.InlineKeyboardMarkup()
         kb.row(*[types.InlineKeyboardButton(SYM_LABEL.get(x, x), callback_data=f"otepdf:{x}") for x in OTE_SYMS])
         self.bot.send_message(chat_id, "📄 OTE PDF — which one? Every OTE trade since Monday 00:00 Tehran (wins and "
-                              "losses): table with 1:1 and 1:2 results + one picture per trade.", reply_markup=kb)
+                              "losses): table with 1:1, 1:2 and your risk:reward + one picture per trade.\n"
+                              "Your risk:reward: " + " · ".join(f"{SYM_LABEL.get(s, s)} 1:{self.ote_rr(chat_id, s):g}"
+                                                               for s in OTE_SYMS) + "\nChange: /oterr dow 3", reply_markup=kb)
 
     def ote_pdf(self, chat_id, sym):
         def run():
@@ -801,7 +832,7 @@ class Telegram:
                 m1 = get_closed_candles(sym, 8000, 100, interval="1", timeout=60)
                 if m15 is None or m1 is None:
                     raise RuntimeError("no data")
-                data, n = week_pdf(m15, m1, sym)
+                data, n = week_pdf(m15, m1, sym, rr=self.ote_rr(chat_id, sym))
                 bio = io.BytesIO(data)
                 bio.name = f"OTE_{name.replace(' ', '_')}_week_{pd_now():%Y-%m-%d}.pdf"
                 self.bot.send_document(chat_id, bio, caption=f"📄 OTE · {name} · {n} trades this week")
@@ -835,10 +866,9 @@ class Telegram:
         if m1 is None:
             m1 = live_candles(watch.sym, n_bars=60)
         for kind, ev in watch.poll(m15, m1, now):
-            cap = watch.caption(kind, ev, now)               # فقط متن (کاربر، ۱۱ دسامبر: «OTE دیگر عکس نفرست»)
             for chat in list(self.ote_chats):
                 try:
-                    self.bot.send_message(chat, cap)
+                    self.bot.send_message(chat, watch.caption(kind, ev, now, rr=self.ote_rr(chat, watch.sym)))
                 except Exception as e:
                     print("ote send error:", chat, e)
 
@@ -1441,6 +1471,10 @@ class Telegram:
             parts = m.text.split()
             self.toggle_ote(m.chat.id, None if len(parts) < 2 else parts[1].lower() == "on")
 
+        @bot.message_handler(commands=["oterr"])
+        def on_oterr(m):
+            self.set_ote_rr(m.chat.id, m.text or "")
+
         @bot.message_handler(commands=["otepdf"])
         def on_otepdf(m):
             self.ote_pdf_menu(m.chat.id)
@@ -1565,7 +1599,8 @@ class Telegram:
                                       types.BotCommand("rr", "🎯 Risk : reward, e.g. gold 1.47"),
                                       types.BotCommand("ote", "🎯 OTE signals on/off (gold, Dow, Nasdaq)"),
                                       types.BotCommand("otestat", "📊 OTE statement: today + this week"),
-                                      types.BotCommand("otepdf", "📄 OTE PDF of this week")
+                                      types.BotCommand("otepdf", "📄 OTE PDF of this week"),
+                                      types.BotCommand("oterr", "🎯 OTE risk:reward, e.g. dow 3")
                                       ] if ONLY_BIAS else
                                      [types.BotCommand("start", "Menu"),
                                       types.BotCommand("alerts", "🔔 Gap alerts on/off"),

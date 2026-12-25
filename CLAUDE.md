@@ -827,6 +827,12 @@ button on the OTE row / `/otepdf` → inline Gold / Dow / Nasdaq (`otepdf:<sym>`
 side, entry, SL, TP 1:1, TP 1:2, result 1:1, result 1:2; green/red cells), then one page per trade = `picture()` with
 TP at the symbol's default RR (`OTE_RR`: gold 1:1, Dow / Nasdaq 1:2), entry dot and TP/SL-hit dot. Dow week to 24 Dec:
 15 trades, 4.5 MB. **Deployed 25 Dec.**
+**Any risk:reward for OTE (25 Dec, user: "Dow gave 1:3 too; let me get any RR I want"):** `/oterr 3` (all three) ·
+`/oterr dow 3` · `/oterr gold 1.5` · `/oterr reset` (defaults `OTE_RR`: gold 1, Dow / Nasdaq 2), kept in prefs
+`ote_rr` (prefs.json, lost on redeploy). 📊 OTE statement shows 1:1, 1:2 and the chat's RR (👉), each trade ✅/❌ at
+all three; 📄 OTE PDF table = TP at the chat's RR + results 1:1 / 1:2 / chosen, pictures at the chosen RR; live 🎯
+captions add "🎯 YOUR TP 1:x" when x ≠ 1/2 (`today_trades(rrs=)`, keys `result_<rr>` via `ote_alerts.rkey`).
+Dow week to 24 Dec at 1:3: 15 entries, TP 6 / SL 9, +9R (1:2 was +15R). NOT deployed yet.
 Also 23–25 Dec (research only, NOT in the bot): `research/engine3.py` = engine2 + correction/range WAIT + guard + sweep;
 11-month test in GOLD_FINDINGS (all negative; the M1 gap trigger is the problem).
 
