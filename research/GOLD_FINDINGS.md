@@ -417,3 +417,12 @@ Monthly correlation 0.1 (independent) but the sweep is rare (~1.7/week) → adds
 pessimistic), $1000, 0.5%:** 567 trades → $1,488 with gold spread 0.2 ($1,462 at 0.3, $1,541 at 0), max DD ~6%, every
 week up except none below the start (weeks 1,060 → 1,087 → 1,125 → 1,171 → 1,231 → 1,301 → 1,418 → 1,459 → 1,488).
 Dow + Nasdaq alone (1:2): $1,432; gold alone added 179 trades, +15R before spread.
+
+## 25 Dec: OTE M15 — where to put SL and TP (`research/ote_sltp.py gold|US30|NAS100`; gold 11 months broker M1 with spread, 965 trades; Dow/Nasdaq 4 weeks TradingView M5 exits, no spread)
+SL tried: leg low − 1 pipette (now), fib 79%, fib 88.6%, leg low + 10% / 25% of the leg. TP: 0.5–3R, leg high, fib −27%,
+fib −62%, each also with SL → entry after 1R. Gold, $1000 at 0.5%:
+- SL: the current leg-low stop is best; 79% / 88.6% (tighter) and wider stops are all worse (88.6% 1R $2,286 vs $2,925).
+- TP with the current stop is almost flat: 1R +217R 62% win 11/11 months $2,925; 1.5R +212R; 2R +199R; 3R+BE@1R +220R;
+  fib −62% (≈4.5R) +235R 23% win $3,042 (10/11); 0.75R +205R; 0.5R +159R. → keep 1:1 on gold (same money, steadiest).
+Dow (81 trades): best fib 88.6% stop + leg-high target + BE ($1,154) vs now 1R $1,110 — too few trades to choose.
+Nasdaq (88): leg high / 2R / 1.5R ≈ $1,100–1,110 vs 1R $1,082. No clear winner on the indices.
