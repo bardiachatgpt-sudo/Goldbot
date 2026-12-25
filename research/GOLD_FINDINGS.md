@@ -377,3 +377,12 @@ Every M1 gap with the engine's direction, M1 swing stop, no Off session; spread 
 | + range + sweep (wick beyond the extreme, close back → WAIT) | 15,654 | 47.5% | −782 | −1,354 | −583 | −1,155 | 0–1/11 |
 Lesson: the direction filters only remove trades (fewer losses), the win rate never moves from ~47%; the sweep rule adds nothing.
 The problem is the trigger (M1 gap + M1 swing stop), as in every earlier test.
+
+## 25 Dec: OTE M15 (bot rules, MAX_BARS 10) on the last 4 weeks, TradingView, no spread (fills/exits on M5 for older weeks — M1 only 1 week; this week M1 vs M5 almost equal)
+| week | gold 1:1 | gold 1:2 | Dow 1:1 | Dow 1:2 | Nasdaq 1:1 | Nasdaq 1:2 |
+| 30 Nov (from Mon 19:30) | 18 entries +6R | +6R | 18, −2R | −3R | 20, +4R | +10R |
+| 7 Dec | 19, +2R | +9R | 22, +6R | +8R | 22, +10R | +11R |
+| 14 Dec | 19, +3R | −1R | 21, +7R | +1R | 28, +2R | +5R |
+| 21 Dec (to Thu, M1) | 17, +3R | −2R | 15, +9R | +15R | 14, 0R | −5R |
+| total | +14R | +12R | +20R | +21R | +16R | +21R |
+Dow / Nasdaq: first look only (4 weeks); spread not included (index stops ~15 points).
